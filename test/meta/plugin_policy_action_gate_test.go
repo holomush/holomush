@@ -27,7 +27,7 @@ import (
 // The gate now also runs at INSTALL time (internal/plugin/policy_installer.go
 // actionGate), so a bad in-tree manifest would fail the plugin load rather than
 // bricking the corpus. This test is the earlier, cheaper signal: it turns RED in
-// the untagged `task test` lane instead of waiting for a plugin-loading
+// the untagged `mise run test` lane instead of waiting for a plugin-loading
 // integration test, and it reads the SHIPPED yaml rather than a fixture, so a
 // manifest edit cannot pass by never being loaded in a test.
 //

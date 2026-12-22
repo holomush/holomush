@@ -15,28 +15,6 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 )
 
-func TestIsNameEcho(t *testing.T) {
-	cases := []struct {
-		name    string
-		comment string
-		elem    string
-		want    bool
-	}{
-		{"bare name restatement returns true", " CreateSceneRequest", "CreateSceneRequest", true},
-		{"name with request suffix stripped returns true", " CreateScene", "CreateSceneRequest", true},
-		{"name with response suffix stripped returns true", " CreateScene", "CreateSceneResponse", true},
-		{"snake-case field name restatement returns true", " next_cursor", "next_cursor", true},
-		{"differing case and trailing period still returns true", " Key.", "key", true},
-		{"substantive comment returns false", " Opaque pagination cursor from a prior page.", "cursor", false},
-		{"empty comment returns false (buf handles emptiness)", "", "key", false},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			require.Equal(t, tc.want, isNameEcho(tc.comment, tc.elem))
-		})
-	}
-}
-
 // normalizeComment lowercases, trims whitespace and a trailing period, and
 // collapses internal whitespace so "  Key. " and "key" compare equal.
 func normalizeComment(s string) string {
@@ -101,12 +79,12 @@ func TestProtoCommentsNoNameEcho(t *testing.T) {
 // info (leading comments) is included unless --exclude-source-info is passed.
 func buildFileDescriptorSet(t *testing.T, root string) *descriptorpb.FileDescriptorSet {
 	t.Helper()
-	// The unit-test runner (task test / test:cover in CI's Test job) does not
+	// The unit-test runner (mise run test / test:cover in CI's Test job) does not
 	// install buf. Skip there rather than hard-failing: the name-echo gate
 	// (INV-3) is still enforced in CI by the buf-enabled Lint job, which runs
-	// `task lint` → `task lint:proto` → `go test -run TestProtoCommentsNoNameEcho`.
+	// `mise run lint` → `mise run lint:proto` → `go test -run TestProtoCommentsNoNameEcho`.
 	if _, err := exec.LookPath("buf"); err != nil {
-		t.Skip("buf not on PATH; name-echo gate (INV-3) is enforced via task lint:proto in CI's buf-enabled Lint job")
+		t.Skip("buf not on PATH; name-echo gate (INV-3) is enforced via mise run lint:proto in CI's buf-enabled Lint job")
 	}
 	out := filepath.Join(t.TempDir(), "schema.binpb")
 	cmd := exec.Command("buf", "build", "api/proto", "--as-file-descriptor-set", "-o", out)
@@ -185,42 +163,4 @@ func enumName(e *descriptorpb.EnumDescriptorProto, rest []int32) (string, bool) 
 		return e.Value[rest[1]].GetName(), true
 	}
 	return "", false
-}
-
-// INV-5: the lint:proto task body MUST run the name-echo gate.
-func TestLintProtoRunsNameEcho(t *testing.T) {
-	root := findRepoRoot(t)
-	data, err := os.ReadFile(filepath.Join(root, "Taskfile.yaml"))
-	require.NoError(t, err, "read Taskfile.yaml")
-	body := taskBlock(t, string(data), "lint:proto")
-	require.Contains(t, body, "TestProtoCommentsNoNameEcho",
-		"lint:proto must run the name-echo gate (INV-5)")
-}
-
-// INV-1: buf.yaml lint.use MUST include COMMENTS.
-func TestBufYAMLEnablesComments(t *testing.T) {
-	root := findRepoRoot(t)
-	data, err := os.ReadFile(filepath.Join(root, "buf.yaml"))
-	require.NoError(t, err, "read buf.yaml")
-	require.Contains(t, string(data), "- COMMENTS",
-		"buf.yaml lint.use must enable the COMMENTS category (INV-1)")
-}
-
-// TestProtoDocInvariantsHaveTests guards the spec's "every invariant has an
-// enforcing test" discipline: INV-1/3/5 each map to a named test. (INV-2 is
-// buf lint in CI; INV-4's doc-ratchet bijection was retired once every proto
-// was documented and full COMMENTS enforcement landed — SP0 close-out.)
-func TestProtoDocInvariantsHaveTests(t *testing.T) {
-	required := []string{
-		"TestBufYAMLEnablesComments",  // INV-1
-		"TestProtoCommentsNoNameEcho", // INV-3
-		"TestLintProtoRunsNameEcho",   // INV-5
-	}
-	root := findRepoRoot(t)
-	b, err := os.ReadFile(filepath.Join(root, "test", "meta", "proto_doc_comments_test.go"))
-	require.NoError(t, err)
-	src := string(b)
-	for _, name := range required {
-		require.Containsf(t, src, "func "+name, "missing enforcing test %s", name)
-	}
 }

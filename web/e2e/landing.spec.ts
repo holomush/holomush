@@ -6,98 +6,13 @@ import { test, expect, db } from './helpers/fixtures';
 // Content bootstrap on first boot may take a few extra seconds.
 const CONTENT_TIMEOUT = 15000;
 
-test.describe('Landing Page — Content', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/');
-  });
-
-  test('hero section displays "The Crossroads" as title', async ({ page }) => {
-    await expect(page.getByTestId('hero-title')).toHaveText('The Crossroads', {
-      timeout: CONTENT_TIMEOUT,
-    });
-  });
-
-  test('hero section displays tagline "Where worlds collide"', async ({ page }) => {
-    await expect(page.getByTestId('hero-tagline')).toHaveText('Where worlds collide', {
-      timeout: CONTENT_TIMEOUT,
-    });
-  });
-
-  test('pitch section contains rift/door narrative text', async ({ page }) => {
-    const pitch = page.getByTestId('pitch');
-    await expect(pitch).toBeVisible({ timeout: CONTENT_TIMEOUT });
-    // The crossroads plugin supplies copy about rifts or doors opening without warning.
-    const text = await pitch.textContent();
-    const hasRiftText =
-      text?.toLowerCase().includes('door') ||
-      text?.toLowerCase().includes('rift') ||
-      text?.toLowerCase().includes('without warning');
-    expect(hasRiftText, `Pitch text was: ${text}`).toBe(true);
-  });
-
-  test('all four feature cards are visible with correct titles', async ({ page }) => {
-    const expectedTitles = [
-      'Collaborative Storytelling',
-      'Any Character, Any World',
-      'Web & Telnet',
-      'Build Your Corner',
-    ];
-
-    const grid = page.getByTestId('feature-grid');
-    await expect(grid).toBeVisible({ timeout: CONTENT_TIMEOUT });
-
-    for (const title of expectedTitles) {
-      await expect(grid.locator('[data-slot="card-title"]', { hasText: title })).toBeVisible();
-    }
-  });
-
-  test('feature cards appear in correct order (1, 2, 3, 4)', async ({ page }) => {
-    const grid = page.getByTestId('feature-grid');
-    await expect(grid).toBeVisible({ timeout: CONTENT_TIMEOUT });
-
-    const titles = grid.locator('[data-slot="card-title"]');
-    const count = await titles.count();
-    expect(count).toBe(4);
-
-    const expectedOrder = [
-      'Collaborative Storytelling',
-      'Any Character, Any World',
-      'Web & Telnet',
-      'Build Your Corner',
-    ];
-
-    for (let i = 0; i < expectedOrder.length; i++) {
-      await expect(titles.nth(i)).toHaveText(expectedOrder[i]);
-    }
-  });
-
-  test('feature card bodies are non-empty', async ({ page }) => {
-    const grid = page.getByTestId('feature-grid');
-    await expect(grid).toBeVisible({ timeout: CONTENT_TIMEOUT });
-
-    const cards = grid.locator('[data-slot="card"]');
-    const count = await cards.count();
-    expect(count).toBe(4);
-
-    for (let i = 0; i < count; i++) {
-      const card = cards.nth(i);
-      const text = await card.textContent();
-      // Text content includes the title; strip title to check body is non-empty.
-      const title = await card.locator('[data-slot="card-title"]').textContent();
-      const body = text?.replace(title ?? '', '').trim();
-      expect(body?.length ?? 0, `Card ${i} body was empty`).toBeGreaterThan(0);
-    }
-  });
-
-  test('connect section is visible', async ({ page }) => {
-    await expect(page.getByTestId('connect')).toBeVisible({ timeout: CONTENT_TIMEOUT });
-  });
-});
-
 test.describe('Landing Page — Content from DB', () => {
   test('hero and pitch content matches content_items in database', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByTestId('hero-title')).toBeVisible({ timeout: CONTENT_TIMEOUT });
+
+    await expect(page.getByTestId('connect')).toBeVisible();
+    await expect(page.getByTestId('pitch')).toBeVisible();
 
     // DB: content_items table has entries for the landing page
     const items = await db.getContentItemsByPrefix('landing.');
@@ -133,18 +48,17 @@ test.describe('Landing Page — Content from DB', () => {
     const featureItems = await db.getContentItemsByPrefix('landing.features.');
     expect(featureItems.length, 'Expected landing.features.* content items in DB').toBeGreaterThan(0);
 
-    const cards = grid.locator('[data-slot="card"]');
-    const cardCount = await cards.count();
-    expect(featureItems.length).toBe(cardCount);
-
-    // Verify each feature's metadata.title appears as a card title on the page
-    for (const item of featureItems) {
-      const meta = item.metadata as Record<string, string>;
-      const title = meta.title ?? item.key;
-      await expect(
-        grid.locator('[data-slot="card-title"]', { hasText: title }),
-        `Expected feature card title "${title}" from DB key ${item.key}`,
-      ).toBeVisible();
+    const ordered = featureItems.sort((a, b) =>
+      Number(a.metadata.order ?? 99) - Number(b.metadata.order ?? 99),
+    );
+    await expect(grid.locator('[data-slot="card-title"]')).toHaveText(
+      ordered.map((item) => String(item.metadata.title ?? item.key)),
+    );
+    const bodies = grid.locator('[data-slot="card-content"]');
+    await expect(bodies).toHaveCount(ordered.length);
+    for (const body of await bodies.all()) {
+      await expect(body).toBeVisible();
+      await expect(body).toHaveText(/\S/);
     }
   });
 });

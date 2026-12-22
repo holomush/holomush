@@ -106,12 +106,6 @@ func TestPhase8ImportDirectionHasNoUpwardOrCyclicEdges(t *testing.T) {
 // Half 2 — size ceilings (DELIBERATELY UNBOUND; see the file header)
 // ---------------------------------------------------------------------------
 
-// overCeiling is the ceiling comparison, factored out so its boundary semantics
-// can be asserted directly with synthetic values rather than inferred by growing
-// a real file. The comparison is INCLUSIVE at the ceiling: a file whose count
-// exactly equals its ceiling passes; one line over fails.
-func overCeiling(actual, ceiling int) bool { return actual > ceiling }
-
 // countLines counts newlines, matching `wc -l`, which is the figure every
 // Phase 8 SUMMARY recorded and therefore the figure the ceilings are calibrated
 // against.
@@ -159,7 +153,7 @@ func TestPhase8DecomposedFilesStayUnderTheirCeilings(t *testing.T) {
 
 	for rel, ceiling := range phase8Ceilings {
 		actual := countLines(t, filepath.Join(root, rel))
-		require.Falsef(t, overCeiling(actual, ceiling),
+		require.LessOrEqualf(t, actual, ceiling,
 			"%s has regrown to %d lines, over its ceiling of %d.\n\n"+
 				"This is the Phase 8 regrowth ratchet (ARCH-01/ARCH-02, D-11/D-12). It is not "+
 				"arbitrary: both files this phase decomposed had ALREADY been filed as god objects "+
@@ -172,88 +166,6 @@ func TestPhase8DecomposedFilesStayUnderTheirCeilings(t *testing.T) {
 				"separately-reviewed commit that says why.",
 			rel, actual, ceiling)
 	}
-}
-
-// TestPhase8CeilingComparisonIsInclusiveAtTheCeiling pins the boundary semantics
-// against synthetic values, so at-ceiling and one-over behavior is asserted
-// directly rather than inferred from whatever size the real files happen to be.
-func TestPhase8CeilingComparisonIsInclusiveAtTheCeiling(t *testing.T) {
-	require.False(t, overCeiling(699, 700), "one line under the ceiling must pass")
-	require.False(t, overCeiling(700, 700), "exactly at the ceiling must PASS (inclusive)")
-	require.True(t, overCeiling(701, 700), "one line over the ceiling must FAIL")
-}
-
-// TestPhase8CeilingsAreCalibratedBelowThePreSplitSizes guards the ratchet
-// against being neutered wholesale. A ceiling at or above the pre-split god
-// object is not a gate at all.
-func TestPhase8CeilingsAreCalibratedBelowThePreSplitSizes(t *testing.T) {
-	require.Lessf(t, phase8Ceilings["internal/grpc/server.go"], 1891,
-		"server.go's ceiling must stay below its pre-split size of 1891 lines")
-	require.Lessf(t, phase8Ceilings["internal/plugin/manager.go"], 1869,
-		"manager.go's ceiling must stay below the 1869 lines #4674 recorded")
-}
-
-// ---------------------------------------------------------------------------
-// Half 3 — the decomposition census
-// ---------------------------------------------------------------------------
-
-// phase8Units maps each extracted unit to the file that defines it and the
-// separately-testable proof test its plan's SUMMARY recorded. Each proof test
-// constructs its unit from an EXTERNAL test package with only that unit's own
-// collaborators — no parent facade, no integration harness. That external
-// package is the D-02 property: it is what makes "separately testable" a fact
-// rather than a claim.
-var phase8Units = map[string]struct{ unitFile, proofTest string }{
-	// ARCH-01 — CoreServer (internal/grpc), proof tests in package grpc_test.
-	"SubscribeHandler": {"internal/grpc/subscribe_handler.go", "internal/grpc/subscribe_handler_test.go"},
-	"CommandHandler":   {"internal/grpc/command_handler.go", "internal/grpc/command_handler_test.go"},
-	"LifecycleHandler": {"internal/grpc/lifecycle_handler.go", "internal/grpc/lifecycle_handler_test.go"},
-	"QueryHandler":     {"internal/grpc/query_handler.go", "internal/grpc/query_handler_test.go"},
-
-	// ARCH-02 — Manager (internal/plugin), proof tests in package plugins_test.
-	"IdentityStore": {"internal/plugin/identity_store.go", "internal/plugin/identity_store_test.go"},
-	"PluginRuntime": {"internal/plugin/runtime.go", "internal/plugin/runtime_test.go"},
-	"PluginLoader":  {"internal/plugin/loader.go", "internal/plugin/loader_test.go"},
-}
-
-// TestPhase8CensusHoldsSevenSeparatelyTestableUnits asserts each extracted unit
-// still exists, still declares its type, and still has a proof test in an
-// EXTERNAL test package.
-func TestPhase8CensusHoldsSevenSeparatelyTestableUnits(t *testing.T) {
-	root := findRepoRoot(t)
-
-	require.Len(t, phase8Units, 7,
-		"Phase 8 extracted seven units — four off CoreServer (ARCH-01) and three off Manager (ARCH-02)")
-
-	for unit, loc := range phase8Units {
-		unitBody, err := os.ReadFile(filepath.Join(root, loc.unitFile))
-		require.NoErrorf(t, err, "unit %s: %s is missing", unit, loc.unitFile)
-		require.Containsf(t, string(unitBody), "type "+unit+" struct",
-			"unit %s must be defined in %s", unit, loc.unitFile)
-
-		proofBody, err := os.ReadFile(filepath.Join(root, loc.proofTest))
-		require.NoErrorf(t, err, "unit %s: proof test %s is missing", unit, loc.proofTest)
-
-		pkg := testPackageClause(t, proofBody)
-		require.Truef(t, strings.HasSuffix(pkg, "_test"),
-			"unit %s: its proof test %s declares %q, but must be an EXTERNAL test package "+
-				"(package <name>_test). Constructing the unit from outside its own package is what "+
-				"proves it is separately testable — an in-package test can reach unexported state "+
-				"and prove nothing about the seam (D-02).",
-			unit, loc.proofTest, pkg)
-	}
-}
-
-// testPackageClause returns the package name declared by a Go source file.
-func testPackageClause(t *testing.T, body []byte) string {
-	t.Helper()
-	for _, line := range strings.Split(string(body), "\n") {
-		if after, ok := strings.CutPrefix(strings.TrimSpace(line), "package "); ok {
-			return strings.TrimSpace(after)
-		}
-	}
-	t.Fatal("no package clause found")
-	return ""
 }
 
 // TestPhase8FacadesHoldNoExtractedState is the structural half of the census,

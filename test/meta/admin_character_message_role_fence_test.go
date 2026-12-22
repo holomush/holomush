@@ -26,7 +26,7 @@ import (
 // The risk §10.6 names is a FUTURE field on a GENERATED message. A grep over the
 // hand-written handler in internal/grpc/admin_characters_write.go cannot see one:
 // adding `repeated string roles = 90;` to AdminCharacter in the .proto and
-// running `task proto` produces a fully-wired accessor with no edit to any Go
+// running `mise run proto` produces a fully-wired accessor with no edit to any Go
 // file this repository hand-writes. Only the descriptor sees it.
 //
 // The paired allowlist test is TestAdminProfileMaskAllowlistMatchesSpec, in
