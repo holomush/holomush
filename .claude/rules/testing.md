@@ -1,8 +1,3 @@
-<!--
-  ~ SPDX-License-Identifier: Apache-2.0
-  ~ Copyright 2026 HoloMUSH Contributors
--->
-
 ---
 paths:
   - "**/*_test.go"
@@ -160,4 +155,4 @@ See [site/src/content/docs/contributing/how-to/quarantine.md](../../site/src/con
 mise run test:int
 ```
 
-Deep reference: .claude/rules/references/testing-detail.md (read on demand).
+Deep reference: .claude/references/testing-detail.md (read on demand).

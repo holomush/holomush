@@ -1,8 +1,3 @@
-<!--
-  ~ SPDX-License-Identifier: Apache-2.0
-  ~ Copyright 2026 HoloMUSH Contributors
--->
-
 ---
 paths:
   - "docs/architecture/invariants.yaml"
@@ -95,4 +90,4 @@ The frozen GSD archive under `.planning/` is also outside the walk. Its
 `INV-<SCOPE>-N` ids were hand-registered in `docs/architecture/invariants.yaml`;
 no new spec work lands there.
 
-Deep reference: `.claude/rules/references/invariants-detail.md` (read on demand).
+Deep reference: `.claude/references/invariants-detail.md` (read on demand).

@@ -1,11 +1,8 @@
-<!--
-  ~ SPDX-License-Identifier: Apache-2.0
-  ~ Copyright 2026 HoloMUSH Contributors
--->
-
 ---
 paths:
   - "internal/access/policy/attribute/**"
+  - "internal/plugin/attribute_proxy.go"
+  - "plugins/**/resolver.go"
 ---
 
 # ABAC AttributeProvider Invariants

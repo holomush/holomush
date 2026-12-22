@@ -2,7 +2,7 @@
 # Copyright 2026 HoloMUSH Contributors
 #
 # license-eye (Apache SkyWalking Eyes) config — replaces addlicense.
-# Licenses code AND functional markdown (specs/plans/ADRs/rules). User-facing
+# Licenses code AND functional markdown (specs/plans/ADRs). User-facing
 # rendered content (plugin landing/MOTD, player-facing site docs) is excluded.
 header:
   license:
@@ -22,9 +22,11 @@ header:
     - "plugins/**"
     - "scripts/**"
     - "docs/**"
-    - ".claude/rules/**"
     - "*.md"
   paths-ignore:
+    # Claude Code reads `paths:` frontmatter only when `---` is line 1. A header
+    # above it makes every rule load in every session, unscoped.
+    - ".claude/rules/**"
     - "**/*.pb.go"
     # Generated LuaLS editor stub: `---@meta` MUST stay on line 1 (LuaLS + the
     # bead acceptance require it), so no SPDX header can be prepended.

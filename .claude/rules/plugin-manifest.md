@@ -1,12 +1,9 @@
-<!--
-  ~ SPDX-License-Identifier: Apache-2.0
-  ~ Copyright 2026 HoloMUSH Contributors
--->
-
 ---
 paths:
   - "plugins/*/plugin.yaml"
   - "plugins/*/manifest.yaml"
+  - "schemas/plugin.schema.json"
+  - "internal/plugin/manifest*.go"
 ---
 
 # Plugin Manifest Conventions

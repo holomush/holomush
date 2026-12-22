@@ -96,6 +96,13 @@ check`.
 - The `LICENSE_DIRS` Taskfile variable is superseded by `.licenserc.yaml`
   `paths`.
 
+## Amendments
+
+- **2026-12-22:** `.claude/rules/**` is excluded from header coverage
+  (`.licenserc.yaml` `paths-ignore`). Claude Code reads the `paths:` frontmatter
+  of a rule file only when `---` is on line 1. The header above it made every
+  rule load in every session, unscoped.
+
 ## References
 
 - [Retire lefthook + license-eye Migration Design — §4 (Replace addlicense), §5 (Markdown scope)](../superpowers/specs/2026-05-25-retire-lefthook-license-eye-design.md)

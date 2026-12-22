@@ -1,8 +1,3 @@
-<!--
-  ~ SPDX-License-Identifier: Apache-2.0
-  ~ Copyright 2026 HoloMUSH Contributors
--->
-
 # Landing the Plane (Session Completion)
 
 When ending a work session, work is **NOT complete until changes are pushed**. VCS is **native git** — commit on a feature branch in your worktree and push.
