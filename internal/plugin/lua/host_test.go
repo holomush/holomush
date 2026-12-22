@@ -72,7 +72,7 @@ end
 // TestLuaHostConfigDeliveryRaceFree pins the INV-PC config-snapshot fix
 // (holomush-4ytd5; CodeRabbit thread on PR #4284): delivery paths MUST read
 // h.mergedConfigs under h.mu, not unlocked, or a concurrent Load triggers a
-// "concurrent map read and map write" panic. Run under -race (the task test
+// "concurrent map read and map write" panic. Run under -race (the mise run test
 // default) — without the snapshot-under-RLock guard the detector fires.
 func TestLuaHostConfigDeliveryRaceFree(t *testing.T) {
 	dir := t.TempDir()

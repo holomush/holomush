@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 HoloMUSH Contributors
+#MISE description="Write a release note with Changie"
+set -euo pipefail
+changie new "$@"

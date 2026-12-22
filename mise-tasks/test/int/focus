@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 HoloMUSH Contributors
+#MISE description="Run focused integration tests with Ginkgo focus filter (pass -ginkgo.focus=\"...\" after --)"
+#MISE depends=["plugin:build:host"]
+set -euo pipefail
+gotestsum --format pkgname -- -race -tags=integration -count=1 -timeout 8m github.com/holomush/holomush/test/integration/plugin "$@"

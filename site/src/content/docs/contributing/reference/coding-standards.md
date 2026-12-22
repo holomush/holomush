@@ -4,7 +4,7 @@ title: "Coding Standards"
 
 This reference is for contributors writing or reviewing HoloMUSH code. It covers
 Go conventions, testing requirements, build commands, and code style — the rules
-that `task lint` enforces and that reviewers check. For the broader development
+that `mise run lint` enforces and that reviewers check. For the broader development
 workflow (spec-first, PR process, issue tracking), see the
 [Pull Request Guide](/contributing/how-to/pr-guide/).
 
@@ -121,7 +121,7 @@ slog.Info("plugin loaded", "plugin", name)
 
 Bare `slog.Info`/`slog.Warn` are only acceptable in `main`, `init`, or
 bare goroutines where no context is reachable. The `sloglint` linter
-(run by `task lint`) enforces this and will flag violations.
+(run by `mise run lint`) enforces this and will flag violations.
 
 ### Naming
 
@@ -146,7 +146,7 @@ package foo
 Headers are auto-added by the pre-commit hook, or manually with:
 
 ```bash
-task license:add
+mise run license:add
 ```
 
 ## Testing
@@ -161,7 +161,7 @@ task license:add
 Verify coverage before completing work:
 
 ```bash
-task test:cover
+mise run test:cover
 ```
 
 ### Test Organization
@@ -249,7 +249,7 @@ var _ = Describe("Feature Name", func() {
 Run integration tests:
 
 ```bash
-task test:int
+mise run test:int
 ```
 
 ## Build Commands
@@ -257,11 +257,11 @@ task test:int
 Use `task` for all build operations. Do not run Go commands directly:
 
 ```bash
-task lint      # Run all linters
-task fmt       # Format all files
-task test      # Run tests
-task build     # Build binary
-task dev       # Run dev server
+mise run lint      # Run all linters
+mise run fmt       # Format all files
+mise run test      # Run tests
+mise run build     # Build binary
+mise run dev       # Run dev server
 ```
 
 These commands ensure consistent tooling and configuration.
@@ -287,7 +287,7 @@ Prefer readable code over clever solutions:
 Match existing project patterns:
 
 - Follow the conventions in nearby code
-- Use consistent formatting (enforced by `task fmt`)
+- Use consistent formatting (enforced by `mise run fmt`)
 - Match naming patterns used elsewhere
 
 ## Directory Structure

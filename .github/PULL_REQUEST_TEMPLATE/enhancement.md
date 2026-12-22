@@ -52,8 +52,8 @@ Closes #
 
 ### Checks run
 
-- [ ] `task pr-prep` run locally and green — **this is the gate**
-- [ ] `task test:int` / `task test:e2e` — only if your change touches those surfaces (CI runs both regardless)
+- [ ] `mise run pr-prep` run locally and green — **this is the gate**
+- [ ] `mise run test:int` / `mise run test:e2e` — only if your change touches those surfaces (CI runs both regardless)
 
 ### Platforms tested
 
@@ -90,7 +90,7 @@ Documentation lives in `site/src/content/docs/`, organized by audience.
   - Plugin-facing change → `extending/`
   - Architectural change → `contributing/explanation/` and/or `docs/adr/`
   - Changed invariant → `docs/architecture/invariants.yaml` (then `go run ./cmd/inv-render`)
-- [ ] Proto changes regenerated and committed (`task proto && task web:generate`)
+- [ ] Proto changes regenerated and committed (`mise run proto && mise run web:generate`)
 - [ ] If genuinely no documentation impact (the improvement is not observable in any doc), explain why in this PR
 
 ## Checklist
@@ -99,7 +99,7 @@ Documentation lives in `site/src/content/docs/`, organized by audience.
 - [ ] Changes are scoped to the approved enhancement — nothing extra included
 - [ ] New or updated tests cover the enhanced behavior
 - [ ] PR title follows [Conventional Commits](https://www.conventionalcommits.org/) (`type(scope): description`)
-- [ ] `task fmt` run and any resulting edits committed (SPDX headers, table reflow)
+- [ ] `mise run fmt` run and any resulting edits committed (SPDX headers, table reflow)
 - [ ] No unnecessary dependencies added
 - [ ] No CI-skip directive in any commit on this branch (the words `ci skip` or `skip ci` in square brackets; see `.claude/rules/landing-the-plane.md`)
 

@@ -48,7 +48,7 @@ You MUST NOT edit files here. Concurrent agent sessions share this one working t
 so their uncommitted edits clobber each other (last write wins on the filesystem).
 Before editing ANY file, isolate this session in its own git worktree first:
 
-- **Agents (or humans without the function):** run `task workspace:new -- <name>`, then `cd <printed-path>` and do all work there.
+- **Agents (or humans without the function):** run `mise run workspace:new -- <name>`, then `cd <printed-path>` and do all work there.
 - **Humans:** run `claude-iso <name>` (the shell function in `~/.config/fish/config.fish` or `~/.bashrc` — see CLAUDE.md "Session isolation").
 
 Read-only work (search, reads, answering questions) is fine to continue here.

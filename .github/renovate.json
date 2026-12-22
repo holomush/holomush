@@ -15,6 +15,14 @@
   "customManagers": [
     {
       "customType": "regex",
+      "managerFilePatterns": ["/^hk\\.pkl$/"],
+      "matchStrings": ["(?:/v|hk@)(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "jdx/hk",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
       "description": "Track web/buf.gen.yaml BSR codegen plugin pins via their inline `# renovate:` annotations",
       "managerFilePatterns": [
         "/(^|/)web/buf\\.gen\\.yaml$/"
@@ -39,7 +47,7 @@
   ],
   "packageRules": [
     {
-      "description": "Propose bumps of the go.mod `go` directive (depType golang). Renovate skips these by default (docs: modules/manager/gomod#updating-of-go-mod-and-toolchain-directives), but the required Vuln check runs govulncheck under the Go version setup-go reads from this directive, so a stdlib CVE fixed only in a newer 1.x patch leaves main red until the directive moves. groupName keeps the directive OUT of the all-non-major groups: PR #5014 showed a go 1.26 -> 1.27 bump riding that group and breaking every job (x/net drops http2.TrailerPrefix under go1.27 build tags). allowedVersions caps it below 1.27 until the pinned golangci-lint/staticcheck build (.custom-gcl.yml, honnef v0.7.0) supports Go 1.27 — it panics in buildir today; lift the cap together with that bump.",
+      "description": "Propose bumps of the go.mod `go` directive (depType golang). Renovate skips these by default (docs: modules/manager/gomod#updating-of-go-mod-and-toolchain-directives), but the required Vuln check runs govulncheck under the Go version mise checks against this directive, so a stdlib CVE fixed only in a newer 1.x patch leaves main red until the directive moves. groupName keeps the directive OUT of the all-non-major groups: PR #5014 showed a go 1.26 -> 1.27 bump riding that group and breaking every job (x/net drops http2.TrailerPrefix under go1.27 build tags). allowedVersions caps it below 1.27 until the pinned golangci-lint/staticcheck build (.custom-gcl.yml, honnef v0.7.0) supports Go 1.27 — it panics in buildir today; lift the cap together with that bump.",
       "matchManagers": ["gomod"],
       "matchDepNames": ["go"],
       "matchDepTypes": ["golang"],
@@ -88,7 +96,7 @@
       "addLabels": ["npm"]
     },
     {
-      "description": "Docs site (site/: bun + .bun-version) bumps get their own PR and are never auto-merged. The Starlight plugins are pre-1.0 (every minor is the breaking channel) and the site build (site.yml `Build site`) is NOT a required check, so inside the all-non-major group a broken docs build rode in unseen on PR #5014. A human runs `task docs:build` on this group's PR.",
+      "description": "Docs site (site/: bun + .bun-version) bumps get their own PR and are never auto-merged. The Starlight plugins are pre-1.0 (every minor is the breaking channel) and the site build (site.yml `Build site`) is NOT a required check, so inside the all-non-major group a broken docs build rode in unseen on PR #5014. A human runs `mise run docs:build` on this group's PR.",
       "matchManagers": ["bun", "bun-version"],
       "groupName": "docs site",
       "automerge": false,
@@ -146,7 +154,7 @@
       "addLabels": ["major-update"]
     },
     {
-      "description": "Group the web/buf.gen.yaml bufbuild/es pin with its @bufbuild/protoc-gen-es web/package.json devDependency so they bump together in one PR (holomush-ai3o5). A pin bump doesn't regenerate the committed _pb.ts stubs, so CI's Lint job runs `task web:generate:check` and goes red until the regenerated stubs are pushed to the bump PR; minor/patch auto-merge is granted by the codegen automerge rule below (#5059).",
+      "description": "Group the web/buf.gen.yaml bufbuild/es pin with its @bufbuild/protoc-gen-es web/package.json devDependency so they bump together in one PR (holomush-ai3o5). A pin bump doesn't regenerate the committed _pb.ts stubs, so CI's Lint job runs `mise run web:generate:check` and goes red until the regenerated stubs are pushed to the bump PR; minor/patch auto-merge is granted by the codegen automerge rule below (#5059).",
       "matchPackageNames": [
         "@bufbuild/protoc-gen-es"
       ],
@@ -154,7 +162,7 @@
       "addLabels": ["codegen", "web"]
     },
     {
-      "description": "Group the Go buf.gen.yaml / buf.gen.internal.yaml BSR codegen plugin pins with their go.mod runtimes so each bumps in lockstep: protocolbuffers/go↔google.golang.org/protobuf, connectrpc/go↔connectrpc.com/connect (both ship the generator in the runtime module, same version); protoc-gen-go-grpc tracks its own google.golang.org/grpc/cmd/protoc-gen-go-grpc submodule, independent of the google.golang.org/grpc runtime. A pin bump doesn't regenerate the committed *.pb.go stubs, so CI's Lint job runs `task proto:check` and goes red until the regenerated stubs are pushed to the bump PR; minor/patch auto-merge is granted by the codegen automerge rule below (#5059). Placed after the broader gomod auto-merge and 'Google Go' grouping rules so it overrides them for these packages (holomush-9vyc3).",
+      "description": "Group the Go buf.gen.yaml / buf.gen.internal.yaml BSR codegen plugin pins with their go.mod runtimes so each bumps in lockstep: protocolbuffers/go↔google.golang.org/protobuf, connectrpc/go↔connectrpc.com/connect (both ship the generator in the runtime module, same version); protoc-gen-go-grpc tracks its own google.golang.org/grpc/cmd/protoc-gen-go-grpc submodule, independent of the google.golang.org/grpc runtime. A pin bump doesn't regenerate the committed *.pb.go stubs, so CI's Lint job runs `mise run proto:check` and goes red until the regenerated stubs are pushed to the bump PR; minor/patch auto-merge is granted by the codegen automerge rule below (#5059). Placed after the broader gomod auto-merge and 'Google Go' grouping rules so it overrides them for these packages (holomush-9vyc3).",
       "matchPackageNames": [
         "google.golang.org/protobuf",
         "connectrpc.com/connect",
@@ -164,7 +172,7 @@
       "addLabels": ["codegen", "go"]
     },
     {
-      "description": "Codegen pin bumps from the two groups above auto-merge for minor/patch/digest: CI's Lint job runs `task proto:check` + `task web:generate:check`, which regenerate the committed stubs and fail on drift, so a pin that does not match the committed output can no longer merge green (#5059). Listed explicitly because the buf.gen*.yaml pins come from the regex customManager and inherit nothing from the gomod/npm auto-merge rules. Majors stay manual via the major-update rule above.",
+      "description": "Codegen pin bumps from the two groups above auto-merge for minor/patch/digest: CI's Lint job runs `mise run proto:check` + `mise run web:generate:check`, which regenerate the committed stubs and fail on drift, so a pin that does not match the committed output can no longer merge green (#5059). Listed explicitly because the buf.gen*.yaml pins come from the regex customManager and inherit nothing from the gomod/npm auto-merge rules. Majors stay manual via the major-update rule above.",
       "matchPackageNames": [
         "google.golang.org/protobuf",
         "connectrpc.com/connect",
@@ -180,6 +188,31 @@
         "typescript"
       ],
       "allowedVersions": "<7"
+    },
+    {
+      "matchManagers": ["mise"],
+      "automerge": false
+    },
+    {
+      "matchManagers": ["mise", "custom.regex"],
+      "matchDepNames": ["hk", "jdx/hk"],
+      "groupName": "hk and Pkl imports"
+    },
+    {
+      "matchManagers": ["mise"],
+      "matchDepNames": ["go"],
+      "allowedVersions": "<1.27",
+      "groupName": "Go toolchain"
+    },
+    {
+      "matchManagers": ["mise", "bun-version"],
+      "matchDepNames": ["bun"],
+      "groupName": "docs site"
+    },
+    {
+      "matchManagers": ["mise", "npm"],
+      "matchDepNames": ["pnpm"],
+      "groupName": "pnpm"
     }
   ],
   "vulnerabilityAlerts": {

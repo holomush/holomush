@@ -51,7 +51,7 @@ crypto:
       description: "In-character scene post; private when the scene is closed."
 ```
 
-The `description` field is optional but gets picked up by `task docs:gen-events`
+The `description` field is optional but gets picked up by `mise run docs:gen-events`
 to populate the auto-generated event reference. It's worth filling in.
 
 If your plugin emits events but omits the `crypto` block entirely, the runtime

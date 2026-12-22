@@ -2,7 +2,7 @@
 // Copyright 2026 HoloMUSH Contributors
 
 // Command nats-floor-guard is a deterministic supply-chain compensating control
-// wired into `task lint:vuln`. It fails the build when go.mod pins
+// wired into `mise run lint:vuln`. It fails the build when go.mod pins
 // github.com/nats-io/nats-server/v2 below the security floor v2.14.3.
 //
 // Why a bespoke guard instead of relying on the scanners: the nats-server

@@ -20,7 +20,7 @@ plugins:
   # Remote plugin versions are pinned (not bare `buf.build/protocolbuffers/go`)
   # so `buf generate` is a pure function of checked-in inputs. A bare reference
   # resolves to whatever is latest on the BSR at run time; when buf.build
-  # publishes a newer generator, an unrelated `task proto` run re-stamps every
+  # publishes a newer generator, an unrelated `mise run proto` run re-stamps every
   # `*.pb.go` ahead of the go.mod runtime pin (same drift class fixed for the
   # web stubs in holomush-h6aj1). Keep each pin in lockstep with its go.mod
   # runtime: protocolbuffers/go ↔ google.golang.org/protobuf,
@@ -33,7 +33,7 @@ plugins:
   # (both same version as the runtime), protoc-gen-go-grpc in its own
   # google.golang.org/grpc/cmd/protoc-gen-go-grpc submodule. See
   # .github/renovate.json customManagers + "buf codegen go" packageRule
-  # (holomush-9vyc3). CI's Lint job runs `task proto:check`, which regenerates
+  # (holomush-9vyc3). CI's Lint job runs `mise run proto:check`, which regenerates
   # and fails on drift, so a pin bump MUST land together with the regenerated
   # `*.pb.go` (#5059).
   # renovate: datasource=go depName=google.golang.org/protobuf

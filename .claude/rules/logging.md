@@ -69,7 +69,7 @@ func main() {
 ## Enforcement
 
 This rule is enforced mechanically by the `sloglint` linter (golangci-lint v2,
-`bin/custom-gcl`, `task lint:go`) with the Tier C policy:
+`bin/custom-gcl`, `mise run lint:go`) with the Tier C policy:
 
 | Check | Effect |
 | ----- | ------ |

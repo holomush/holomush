@@ -6,7 +6,7 @@
 #
 # INV-1 parity:      every content slug (all .md/.mdx under site/src/content/docs
 #                    except the root index.mdx) resolves to a built page
-#                    site/dist/<slug>/index.html (run `task docs:build` first).
+#                    site/dist/<slug>/index.html (run `mise run docs:build` first).
 # INV-2 one-bucket:  no non-index .md/.mdx sits directly under an audience dir;
 #                    every non-index doc is under <audience>/<mode>/… (reference/
 #                    is flat by design and exempt).

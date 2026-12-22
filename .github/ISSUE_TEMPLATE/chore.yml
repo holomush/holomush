@@ -13,7 +13,7 @@ body:
         - Test suite refactoring or standardization
         - Refactoring, code quality, or linting changes
         - Tech debt paydown
-        - Build system or `Taskfile` tooling updates
+        - Build system or `mise` tooling updates
 
         If this changes how HoloMUSH **works** for players, operators, or plugin developers, use
         [Enhancement](https://github.com/holomush/holomush/issues/new?template=enhancement.yml) or
@@ -23,7 +23,7 @@ body:
         > **Already exempt?** Dependency-only, repo-config-only (`.github/**`, but **not**
         > `CODEOWNERS`), and documentation-only PRs bypass the issue-first gate — you can open those
         > directly without filing here, and they do not use a typed PR template. File them here only
-        > if you want the work tracked. `Taskfile.yaml` and `scripts/**` are **not** exempt and do
+        > if you want the work tracked. `mise.toml` and `scripts/**` are **not** exempt and do
         > belong here — except a file under `scripts/` matching one of the listed
         > **lockfile** shapes, which is exempt; a manifest there is not, and neither is a
         > lockfile whose shape is unlisted. Full path lists:
@@ -63,7 +63,7 @@ body:
         - Test quality (coverage, patterns, harness)
         - Refactoring / code quality
         - Tech debt
-        - Build system / tooling (Taskfile, scripts)
+        - Build system / tooling (mise, scripts)
         - CI/CD pipeline
         - Dependency update
         - Documentation infrastructure
@@ -94,7 +94,7 @@ body:
       placeholder: |
         - Rename the 41 non-conforming test functions to ACE sentence form
         - Add a `test/meta/` guard asserting no `Test[A-Za-z]+_` outside the subtest exception
-        - Verify `task test` and `task test:int` still pass
+        - Verify `mise run test` and `mise run test:int` still pass
     validations:
       required: true
 
@@ -107,7 +107,7 @@ body:
       placeholder: |
         - [ ] All test functions follow ACE naming or the documented subtest exception
         - [ ] Meta-test fails on a deliberately misnamed fixture (negative control)
-        - [ ] `task pr-prep` green
+        - [ ] `mise run pr-prep` green
         - [ ] No change to user-facing behavior
     validations:
       required: true
@@ -119,7 +119,7 @@ body:
       options:
         - Test suite
         - CI/CD
-        - Build system / Taskfile
+        - Build system / mise
         - Core library code
         - Plugins
         - Database / migrations

@@ -59,7 +59,7 @@ func (fakeRelayEventBus) Publisher(_ ...eventbus.PublishOption) eventbus.Publish
 
 // TestOutboxRelaySubsystemIdentity gives the subsystem wiring gating-CI seam
 // coverage (no containers): its SubsystemID and declared dependencies. A
-// regression in the wiring is caught in the normal `task test` run rather
+// regression in the wiring is caught in the normal `mise run test` run rather
 // than only under integration.
 func TestOutboxRelaySubsystemIdentity(t *testing.T) {
 	s := NewOutboxRelaySubsystem(OutboxRelaySubsystemConfig{})

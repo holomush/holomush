@@ -1,0 +1,613 @@
+[env]
+GOTOOLCHAIN = "local"
+
+[tools]
+go = "1.26.12"
+node = "24.21.0"
+pnpm = "11.28.9"
+bun = "1.3.14"
+python = "3.13.11"
+shellcheck = "0.12.0"
+uv = "0.14.0"
+hk = "2.18.0"
+"npm:@fission-ai/openspec" = "2.4.1"
+changie = "1.27.0"
+cocogitto = "7.0.0"
+buf = "1.67.0"
+"go:github.com/pseudomuto/protoc-gen-doc/cmd/protoc-gen-doc" = "1.5.1"
+gotestsum = "1.13.0"
+gofumpt = "0.10.0"
+golangci-lint = "2.11.4"
+actionlint = "1.7.10"
+yamlfmt = "0.21.0"
+dprint = "0.51.1"
+rumdl = "0.2.30"
+ripgrep = "15.1.0"
+yq = "4.53.2"
+jq = "1.8.1"
+bats = "1.14.0"
+mockery = "2.53.5"
+"go:github.com/apache/skywalking-eyes/cmd/license-eye" = "0.8.0"
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.6.0"
+osv-scanner = "2.4.0"
+goreleaser = "2.20.6"
+cosign = "3.1.7"
+syft = "1.58.0"
+
+[tasks."default"]
+description = "List commands"
+run = "mise tasks"
+
+[tasks."dev"]
+description = "Start full stack (Postgres + core + gateway) — rebuilds on each run"
+depends = ["docker:build"]
+run = "docker compose up --force-recreate --remove-orphans"
+
+[tasks."dev:down"]
+description = "Stop the dev stack"
+run = "docker compose down"
+
+[tasks."dev:clean"]
+description = "Stop the dev stack and wipe the database"
+run = "docker compose down -v"
+
+[tasks."dev:obs"]
+description = "Start dev environment with observability stack (Grafana, Jaeger, Prometheus, Dozzle)"
+depends = ["docker:build"]
+run = '''
+set -eu
+echo "▸ Observability UIs (start after services are up):"
+echo "    Jaeger    http://localhost:16686"
+echo "    Grafana   http://localhost:3001"
+echo "    Dozzle    http://localhost:8888"
+echo "    Prom      http://localhost:9090  (internal to backend; expose via grafana)"
+echo "▸ Web-side traces: run 'mise run web:dev:obs' in another shell"
+
+COMPOSE_PROFILES=observability docker compose up --force-recreate --remove-orphans
+'''
+
+[tasks."test:gorules"]
+description = "Run analysistest unit tests for the gorules analyzer module"
+dir = "gorules"
+run = "go test ./..."
+
+[tasks."lint"]
+description = "Run all linters"
+depends = [
+  "lint:go",
+  "lint:proto",
+  "lint:markdown",
+  "lint:yaml",
+  "lint:actions",
+  "lint:access-migration",
+  "lint:test-helpers",
+  "lint:plugin-manifests",
+  "lint:docs-symmetry",
+  "lint:adr",
+  "lint:no-timestamptz",
+  "lint:no-microsecond-truncate",
+  "lint:no-unixnano-in-repos",
+  "lint:invariants",
+]
+
+[tasks."lint:invariants"]
+description = "Verify invariants.md is up to date with invariants.yaml (generate-and-diff)"
+run = "go run ./cmd/inv-render -check"
+
+[tasks."invariants:render"]
+description = "Render docs/architecture/invariants.md from invariants.yaml"
+run = "go run ./cmd/inv-render"
+
+[tasks."lint:adr"]
+description = "Run docs/adr/ health check (adr-doctor.sh)"
+run = "scripts/adr-doctor.sh"
+
+[tasks."fmt"]
+description = "Format all files and apply license headers"
+run = [
+  { task = "fmt:go" },
+  { task = "fmt:yaml" },
+  { task = "fmt:markdown" },
+  { task = "fmt:dprint" },
+  { task = "license:add" },
+]
+
+[tasks."test:cover"]
+description = "Run tests with coverage report"
+depends = ["test:gorules"]
+run = '''
+set -eu
+gotestsum --format pkgname -- -race -coverprofile=coverage.out -covermode=atomic -coverpkg=./... ./...
+go tool cover -html=coverage.out -o coverage.html
+'''
+
+[tasks."soak:eventbus"]
+description = "Run nightly event bus soak tests"
+run = "gotestsum --format standard-verbose -- -race -tags='integration,soak' -count=1 -timeout=20m -v ./test/integration/eventbus_e2e/..."
+
+[tasks."quarantine:audit"]
+description = "Fail if any quarantined spec's tracking GitHub issue is closed (needs gh). INV-3."
+run = "bash scripts/quarantine-audit.sh"
+
+[tasks."test:bats"]
+description = "Run bats shell tests under scripts/tests/"
+run = "bats scripts/tests/"
+
+[tasks."test:bench"]
+description = "Run benchmarks"
+run = "go test -bench=. -benchmem -count=\"${BENCH_COUNT:-3}\" -benchtime=\"${BENCH_TIME:-1s}\" -run=\"^$\" \"${BENCH_PACKAGE:-./internal/access/policy/}\""
+
+[tasks."test:fuzz"]
+description = "Run fuzz tests"
+run = "go test -fuzz=FuzzParse -fuzztime=\"${FUZZ_TIME:-30s}\" \"${FUZZ_PACKAGE:-./internal/access/policy/dsl/}\""
+
+[tasks."build"]
+description = "Build the server binary with the real SvelteKit bundle embedded"
+depends = ["web:embed", "tools:check"]
+run = "go build -tags realweb -o holomush ./cmd/holomush"
+
+[tasks."build:all"]
+description = "Whole-tree production compile (go build ./...) — the wave-gate for interface-change blast radius"
+run = "go build ./..."
+
+[tasks."plugin:build-all"]
+description = "Discover and compile all binary plugins (host + linux/amd64 + linux/arm64)"
+run = "./scripts/build-plugins.sh"
+
+[tasks."plugin:build:host"]
+description = "Compile binary plugins for the host platform only (test path — no cross-compile)"
+wait_for = ["plugin:build-all"]
+env = { PLUGIN_PLATFORMS = "host" }
+run = "./scripts/build-plugins.sh"
+
+[tasks."docker:build"]
+description = "Build Docker image from locally-compiled Linux binary"
+wait_for = ["test:int"]
+depends = ["web:embed", "plugin:build-all"]
+run = '''
+set -eu
+CGO_ENABLED=0 GOOS=linux go build -tags realweb -ldflags="-s -w" -o build/holomush ./cmd/holomush
+docker build --build-arg BINARY=build/holomush --build-arg TARGETARCH=$(go env GOARCH) -t holomush .
+'''
+
+[tasks."docker:build:cover"]
+description = "Build Docker image with coverage instrumentation"
+depends = ["web:embed", "plugin:build-all"]
+run = '''
+set -eu
+CGO_ENABLED=0 GOOS=linux go build -tags realweb -cover -o build/holomush ./cmd/holomush
+docker build --build-arg BINARY=build/holomush -t holomush .
+'''
+
+[tasks."proto"]
+description = "Generate Go code from protobuf definitions (public and internal modules)."
+run = '''
+set -eu
+buf generate
+buf generate --template buf.gen.internal.yaml
+'''
+
+[tasks."proto:check"]
+description = "Check committed Go protobuf clients and servers"
+depends = ["proto"]
+run = '''
+set -eu
+DRIFT=$(git status --porcelain -- 'pkg/proto/*.pb.go' 'pkg/proto/*.connect.go' 'internal/eventbus/cursor/cursorv1/*.pb.go')
+if [ -n "$DRIFT" ]; then
+  echo "$DRIFT" >&2
+  echo "Generated Go protobuf code out of sync with api/proto + buf.gen*.yaml pins. Run 'mise run proto' and commit." >&2
+  exit 1
+fi
+'''
+
+[tasks."generate:schema"]
+description = "Generate plugin JSON Schema from Go types"
+run = "go generate ./internal/plugin/"
+
+[tasks."generate:confusables"]
+description = "Generate the UTS"
+run = "go generate ./internal/charname/"
+
+[tasks."generate:luabridge"]
+description = "Generate typed Lua host-capability bindings (bindings_gen.go)"
+run = "go generate ./internal/plugin/luabridge/"
+
+[tasks."generate:ebnf"]
+description = "Generate EBNF grammar and railroad diagram from DSL parser"
+run = "go generate ./internal/access/policy/dsl/"
+
+[tasks."generate:ebnf:check"]
+description = "Verify generated EBNF grammar + railroad diagram are current"
+run = '''
+set -eu
+EBNF=site/public/reference/policy-dsl.ebnf
+RAIL=site/public/reference/policy-dsl-railroad.html
+BEFORE=$(sha256sum "$EBNF" "$RAIL" | sha256sum)
+mise run generate:ebnf
+AFTER=$(sha256sum "$EBNF" "$RAIL" | sha256sum)
+if [ "$BEFORE" != "$AFTER" ]; then
+  echo "EBNF/railroad out of sync. Run 'mise run generate:ebnf' and commit." >&2
+  exit 1
+fi
+'''
+
+[tasks."mocks:generate"]
+description = "Generate mocks with mockery"
+run = "mockery"
+
+[tasks."web:install"]
+description = "Install web client dependencies"
+dir = "web"
+run = "pnpm install --frozen-lockfile"
+
+[tasks."web:generate"]
+description = "Generate TypeScript ConnectRPC clients from proto"
+dir = "web"
+run = "buf generate"
+
+[tasks."web:generate:check"]
+description = "Check committed web Connect clients"
+depends = ["web:generate"]
+run = '''
+set -eu
+DRIFT=$(git status --porcelain -- 'web/src/lib/connect/*_pb.ts')
+if [ -n "$DRIFT" ]; then
+  echo "$DRIFT" >&2
+  echo "Generated web Connect clients out of sync with api/proto + web/buf.gen.yaml pin. Run 'mise run web:generate' and commit." >&2
+  exit 1
+fi
+'''
+
+[tasks."web:build"]
+description = "Build SvelteKit static site"
+depends = ["web:install"]
+wait_for = ["web:generate"]
+dir = "web"
+run = "pnpm build"
+
+[tasks."web:test"]
+description = "Run web unit/component tests (vitest) and the svelte-check type pass"
+wait_for = ["test", "build", "web:generate"]
+depends = ["web:install"]
+dir = "web"
+run = '''
+set -eu
+pnpm test:unit
+pnpm check
+'''
+
+[tasks."web:embed"]
+description = "Copy SvelteKit build to internal/web/dist for go:embed"
+depends = ["web:build"]
+run = '''
+set -eu
+rm -rf internal/web/dist
+cp -r web/build internal/web/dist
+'''
+
+[tasks."web:dev"]
+description = "Run SvelteKit dev server (frontend only)"
+depends = ["web:install"]
+wait_for = ["web:generate"]
+dir = "web"
+run = "pnpm dev"
+
+[tasks."web:dev:obs"]
+description = "Run SvelteKit dev server with OTel tracing enabled (pairs with `mise run dev:obs`)"
+depends = ["web:install"]
+wait_for = ["web:generate"]
+dir = "web"
+run = "PUBLIC_OTEL_ENDPOINT=http://localhost:4318 pnpm dev"
+
+[tasks."lint:go"]
+description = "Lint Go code (uses bin/custom-gcl with the holomushrules plugin)"
+depends = ["lint:build-custom-gcl"]
+run = "./bin/custom-gcl run"
+
+[tasks."lint:build-custom-gcl"]
+description = "Build the custom-gcl binary if missing or stale"
+sources = [".custom-gcl.yml", "gorules/**/*.go", "gorules/go.mod", "gorules/go.sum"]
+outputs = ["./bin/custom-gcl"]
+run = "golangci-lint custom"
+
+[tasks."lint:proto"]
+description = "Lint protobuf definitions (matches CI's Buf Lint check)"
+run = '''
+set -eu
+buf lint
+buf format --diff --exit-code
+go test ./test/meta/ -run TestProtoCommentsNoNameEcho
+'''
+
+[tasks."lint:markdown"]
+description = "Lint Markdown files"
+run = '''
+set -eu
+rumdl check .
+rumdl check --config site/.rumdl.toml site/
+'''
+
+[tasks."lint:yaml"]
+description = "Check YAML formatting"
+run = "yamlfmt -lint ."
+
+[tasks."lint:actions"]
+description = "Lint GitHub Actions workflows"
+run = "actionlint -config-file .github/actionlint.yaml .github/workflows/*"
+
+[tasks."lint:test-helpers"]
+description = "Verify no test helper imports in production code"
+run = '''
+set -eu
+IMPORTS=$(grep -rn --include="*.go" --exclude="*_test.go" --exclude="*.pb.go" \
+  -E '(import|").*policytest' internal/ pkg/ 2>/dev/null | grep -v '^\s*//' | grep -v '/testutil/' || true)
+if [ -n "$IMPORTS" ]; then
+  echo "ERROR: Found test helper imports in production code:"
+  echo "$IMPORTS"
+  exit 1
+fi
+'''
+
+[tasks."lint:plugin-manifests"]
+description = "Lint plugin.yaml manifests for actor_kinds_claimable coverage (spec ec22.1)."
+run = "go run ./cmd/lint-plugin-manifests"
+
+[tasks."lint:docs-symmetry"]
+description = "Verify AGENTS.md is a symlink to CLAUDE.md (single source of truth — drift structurally impossible)."
+run = "test -f CLAUDE.md && test \"$(readlink AGENTS.md)\" = CLAUDE.md"
+
+[tasks."lint:no-microsecond-truncate"]
+description = "Reject .Truncate(time.Microsecond) in Go code (INV-STORE-3)"
+run = '''
+set -eu
+if rg -n "Truncate\(time\.Microsecond\)" --type=go . \
+     | rg -v "pgnanos-exempt:" ; then
+  echo "FAIL: .Truncate(time.Microsecond) found. Persistent timestamps are BIGINT-ns; truncation is no longer needed."
+  echo "If you have a non-PG external system that requires µs, annotate with '// pgnanos-exempt: <reason>' on the same line."
+  exit 1
+fi
+'''
+
+[tasks."lint:vuln"]
+description = "Supply-chain vuln gate: nats version-floor guard + govulncheck (Go vuln DB) + OSV-Scanner v2 (OSV/GHSA DB). NOT in the lint: umbrella (scanners fetch DBs). OPS-03 / D-04."
+run = '''
+set -eu
+go run ./cmd/nats-floor-guard
+govulncheck ./...
+osv-scanner scan source -L go.mod --config=osv-scanner.toml
+'''
+
+[tasks."fmt:go"]
+description = "Format Go code"
+run = "gofumpt -w ."
+
+[tasks."fmt:markdown"]
+description = "Format Markdown files"
+run = '''
+set -eu
+rumdl fmt .
+rumdl fmt --config site/.rumdl.toml site/
+'''
+
+[tasks."fmt:yaml"]
+description = "Format YAML files"
+run = "yamlfmt ."
+
+[tasks."fmt:dprint"]
+description = "Format with dprint"
+run = "dprint fmt"
+
+[tasks."fmt:check"]
+description = "Check formatting without modifying"
+run = '''
+set -eu
+dprint check
+rumdl fmt --check .
+rumdl fmt --check --config site/.rumdl.toml site/
+drift=$(gofumpt -l .)
+if [ -n "$drift" ]; then
+  echo "gofumpt formatting drift in:" >&2
+  echo "$drift" >&2
+  echo "Run 'mise run fmt' to fix." >&2
+  exit 1
+fi
+'''
+
+[tasks."license:check"]
+description = "Check SPDX license headers (code + functional markdown)"
+run = "license-eye header check"
+
+[tasks."license:add"]
+description = "Add missing SPDX license headers (code + functional markdown)"
+run = "license-eye header fix"
+
+[tasks."pr-prep"]
+description = "Run local checks for this change"
+run = "python3 scripts/gate.py fast"
+
+[tasks."pr-prep:full"]
+description = "Run the full local gate"
+run = "python3 scripts/gate.py full"
+
+[tasks."pr-prep:docs"]
+description = "Run the documentation gate"
+run = "python3 scripts/gate.py docs"
+
+[tasks."setup"]
+description = "Install repository hooks"
+depends = ["tools:check"]
+run = "hk install --mise"
+
+[tasks."deps"]
+description = "Download and tidy Go dependencies"
+run = '''
+set -eu
+go mod download
+go mod tidy
+'''
+
+[tasks."migrate:up"]
+description = "Apply all pending migrations"
+run = "go run ./cmd/holomush migrate up"
+
+[tasks."migrate:down"]
+description = "Rollback one migration"
+run = "go run ./cmd/holomush migrate down"
+
+[tasks."migrate:status"]
+description = "Show migration status"
+run = "go run ./cmd/holomush migrate status"
+
+[tasks."migrate:plugin-actors-cutover"]
+description = "One-time cutover for holomush-w9ml (TRUNCATE events_audit + JS PurgeStream)"
+run = "go run ./cmd/holomush-cutover"
+
+[tasks."release:check"]
+description = "Validate goreleaser config"
+run = "goreleaser check"
+
+[tasks."release:snapshot"]
+description = "Build archives and inventories locally"
+run = '''
+set -eu
+goreleaser release --snapshot --clean --skip=publish,sign,docker
+python3 scripts/release.py matrix "$(jq -r .version dist/metadata.json)"
+'''
+
+[tasks."docs:setup"]
+description = "Set up documentation dev environment"
+dir = "site"
+run = "bun install --frozen-lockfile"
+
+[tasks."docs:gen-events"]
+description = "Regenerate site/src/content/docs/reference/events/<plugin>.md from plugin manifests"
+run = "./scripts/gen-event-docs.sh"
+
+[tasks."docs:build"]
+description = "Build documentation site"
+depends = ["docs:gen-events", "docs:setup"]
+dir = "site"
+run = "bunx astro build"
+
+[tasks."docs:serve"]
+description = "Start documentation dev server"
+depends = ["docs:setup"]
+dir = "site"
+run = "bunx astro dev"
+
+[tasks."docs:linkcheck"]
+description = "Check internal links in the built docs site (INV-2)"
+depends = ["docs:build"]
+dir = "site"
+run = "bunx linkinator@8.1.0 dist --recurse --silent --skip \"^https?://(?!127\\.0\\.0\\.1|localhost)\""
+
+[tasks."docs:proto"]
+description = "Generate gRPC API reference from proto files"
+run = '''
+set -eu
+buf generate --template buf.gen.docs.yaml
+perl -pi -e 's|\[google\.protobuf\.([A-Za-z]+)\]\(#google-protobuf-[A-Za-z]+\)|"[google.protobuf.$1](https://protobuf.dev/reference/protobuf/google.protobuf/#" . lc($1) . ")"|ge' site/src/content/docs/reference/grpc-api.md
+perl -i -0pe 's/\A\s*#[^\n]*\n+/---\ntitle: "gRPC API Reference"\n---\n\n/' site/src/content/docs/reference/grpc-api.md
+'''
+
+[tasks."clean"]
+description = "Clean build artifacts"
+run = '''
+set -eu
+rm -rf dist/
+rm -rf build/
+rm -f holomush
+rm -f coverage.out coverage.html
+rm -rf web/build
+rm -rf internal/web/dist
+'''
+
+[tasks."check"]
+description = "Run the fast local gate"
+depends = [
+  "generated:check",
+  "license:check",
+  "lint",
+  "fmt:check",
+  "test:scripts",
+  "test",
+  "web:test",
+  "build",
+  "plugin:build-all",
+]
+run = "mise run test:bats"
+
+[tasks."check:docs"]
+description = "Validate documentation and registry bindings"
+depends = [
+  "lint:markdown",
+  "lint:yaml",
+  "lint:docs-symmetry",
+  "lint:adr",
+  "lint:invariants",
+  "fmt:check",
+  "license:check",
+  "test:registry",
+]
+
+[tasks."check:full"]
+description = "Include integration and browser tests"
+depends = ["check", "test:int", "test:e2e"]
+
+[tasks."generated:check"]
+description = "Regenerate and check committed outputs"
+depends = [
+  "proto:check",
+  "web:generate:check",
+  "generate:ebnf:check",
+  "generate:schema:check",
+  "generate:luabridge:check",
+]
+
+[tasks."release:prepare"]
+description = "Build embedded client and Linux plugins"
+depends = ["web:embed", "plugin:build-all"]
+
+[tasks."release:preview"]
+description = "Preview the next release"
+run = "changie batch auto --dry-run --allow-no-changes=false"
+
+[tasks."test:registry"]
+description = "Check invariant ownership and bindings"
+run = "go test ./test/meta/ -run 'TestEveryRegistryInvariantHasBinding|TestProvenanceGuard|TestOwnedPathsPartition'"
+
+[tasks."test:scripts"]
+description = "Run Python tooling tests"
+run = "uv run --locked --project scripts --group dev pytest scripts/tests"
+
+[tasks."generate:schema:check"]
+description = "Check the plugin schema"
+depends = ["generate:schema"]
+run = "git diff --exit-code HEAD -- schemas/plugin.schema.json"
+
+[tasks."generate:luabridge:check"]
+description = "Check the Lua bridge"
+depends = ["generate:luabridge"]
+run = "git diff --exit-code HEAD -- internal/plugin/luabridge/bindings_gen.go pkg/plugin/luastubs/holomush.lua"
+
+[tasks."tools:check"]
+description = "Check runtime compatibility"
+run = '''
+set -eu
+test "$(bun --version)" = "$(cat site/.bun-version)"
+test "$(go env GOVERSION)" = "go$(awk '$1=="go"{print $2}' go.mod)"
+test "$(go env GOVERSION)" = "go$(awk '$1=="go"{print $2}' gorules/go.mod)"
+test "pnpm@$(pnpm --version)" = "$(jq -r .packageManager web/package.json)"
+test "v$(golangci-lint version --short)" = "$(yq .version .custom-gcl.yml)"
+'''
+
+[tasks."lint:docs-paths-sync"]
+description = "Exercise path routing and issue exemptions"
+run = """
+uv run --locked --project scripts --group dev pytest scripts/tests/test_gate.py
+bats scripts/tests/pr-gate-paths.bats
+"""
+
+[tasks."lint:specs"]
+description = "Validate the OpenSpec changes and capability specs"
+run = "openspec validate --all --strict --no-interactive"

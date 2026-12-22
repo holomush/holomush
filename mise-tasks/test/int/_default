@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 HoloMUSH Contributors
+#MISE description = "Run integration tests (needs Docker for testcontainers)"
+#MISE depends = ["plugin:build:host"]
+#MISE wait_for = ["check"]
+set -euo pipefail
+export HOLOMUSH_REQUIRE_PLUGINS=1
+gotestsum --format pkgname -- ${RACE:-} -tags=integration -count=1 -coverprofile=coverage-int.out -covermode=atomic -coverpkg=./... "${@:-./...}"

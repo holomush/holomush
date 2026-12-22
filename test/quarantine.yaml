@@ -7,7 +7,7 @@
 # fails the build if a marker lacks a row or a row lacks a marker. Tokens for
 # pre-2026-07 entries are historical beads-tracker ids; NEW entries mint
 # `holomush-i<issue-number>` (same grammar, no tracker needed).
-# `task quarantine:audit` (run where gh is reachable) flags rows whose GitHub
+# `mise run quarantine:audit` (run where gh is reachable) flags rows whose GitHub
 # issue is closed. See docs/superpowers/specs/2026-05-25-tier-split-quality-gates-design.md.
 #
 # entries: list of { id, kind (go|ginkgo|playwright), bead (marker token),

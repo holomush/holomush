@@ -96,7 +96,7 @@ Other test engines: `AllowAllEngine()`, `DenyAllEngine()`, `NewErrorEngine(err)`
 plugins via `setup.PluginSubsystem` → `Manager.LoadAll` (INV-5, INV-WS-1). The
 `test/integration/wholesystem/` census suite (`holomush-0f0f4`) asserts the full
 plugin set loads and the `help` command is registered. Requires binary artifacts
-(`task plugin:build-all`; automatic in `task test:int`). See
+(`mise run plugin:build-all`; automatic in `mise run test:int`). See
 `site/src/content/docs/contributing/how-to/integration-tests.md#whole-system-plugin-tier-withintreeplugins`
 for the full capability doc.
 
@@ -113,7 +113,7 @@ Quarantine is for **genuinely intermittent failures without a reproducible cause
 
 `Integration Test` failures showing `connection refused` / `unexpected EOF` / testcontainer-start errors are usually a **transient Postgres testcontainer drop under CI load**, not a code defect. Before filing a bug or quarantining: check whether the **parent commit's** CI also failed the same way, then re-run the job. Treat it as a real failure only if it reproduces on a clean parent.
 
-To un-quarantine: fix the flake, remove the marker and the `test/quarantine.yaml` row, then verify `task quarantine:audit` is clean.
+To un-quarantine: fix the flake, remove the marker and the `test/quarantine.yaml` row, then verify `mise run quarantine:audit` is clean.
 
 ## Plugin Tests (`internal/plugin`)
 

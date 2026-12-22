@@ -4,182 +4,21 @@ sidebar:
   order: 3
 ---
 
-This guide explains how to verify the authenticity and integrity of HoloMUSH releases.
-
-## Prerequisites
-
-Install [Cosign](https://docs.sigstore.dev/system_config/installation/) for signature verification:
+Fetch tags in a trusted checkout. Install the GitHub CLI and Docker Buildx. Authenticate to GitHub with read access to the repository, attestations and images. Run `mise install --locked` and replace `vX.Y.Z` with the published tag.
 
 ```bash
-# macOS
-brew install cosign
-
-# Linux (via Go)
-go install github.com/sigstore/cosign/v2/cmd/cosign@latest
-
-# Or download from GitHub releases
-# https://github.com/sigstore/cosign/releases
+git fetch origin --tags
+mise run release:verify -- vX.Y.Z
 ```
 
-Install [GitHub CLI](https://cli.github.com/) for downloading releases and attestation verification:
+The command authenticates the checksum file against the release workflow and the exact tag. It compares all four downloaded archives to those hashes. It verifies provenance for each archive and the signed Linux image index against the tag commit. The output includes the commit and immutable image digest.
 
-```bash
-# macOS
-brew install gh
+The v0.13.0 workflow signed the checksums from the main branch. Its identity differs from the required tag identity, so this deployment gate rejects v0.13.0. Older releases can also lack attestations. If verification fails, stop. Do not treat missing evidence as a successful result.
 
-# Linux (Debian/Ubuntu)
-sudo apt install gh
+## Sandbox deployment
 
-# Or see https://github.com/cli/cli#installation
-```
+Use the provider console to read the host public key with `cat /etc/ssh/ssh_host_ed25519_key.pub`. Set `SANDBOX_SSH_HOST_KEY` to the public key in the secret scopes used by bootstrap and the prod environment. On a new host, rerun bootstrap after you record the key. If a key changes, stop and confirm the replacement in the console before you rotate the secret.
 
-## Verifying Binary Releases
+After approval, run `mise run release:deploy -- vX.Y.Z`. The workflow verifies the release before SSH. It snapshots PostgreSQL, checks out the verified commit, migrates, and checks both services against the same digest before it probes readiness. A failed snapshot stops deployment.
 
-Each release includes:
-
-- Binary archives (`.tar.gz`) for multiple platforms
-- Source archive (`.tar.gz`) containing the repository snapshot
-- A checksums file (`checksums.txt`) with SHA256 hashes
-- A signature file (`checksums.txt.sig`) signing the checksums
-- A certificate file (`checksums.txt.sig.cert`) with the signing identity
-- Binary SBOM files in CycloneDX and SPDX formats (per platform)
-- Source SBOM files in CycloneDX and SPDX formats
-
-### Download and Verify
-
-```bash
-# Download the release assets
-VERSION="v1.0.0"
-ARCH="linux_amd64"  # or: darwin_amd64, darwin_arm64, linux_arm64
-
-# Using GitHub CLI (recommended)
-gh release download "${VERSION}" -R holomush/holomush \
-  -p "holomush_${VERSION#v}_${ARCH}.tar.gz" \
-  -p "checksums.txt" \
-  -p "checksums.txt.sig" \
-  -p "checksums.txt.sig.cert"
-
-# Or using curl
-BASE_URL="https://github.com/holomush/holomush/releases/download/${VERSION}"
-curl -LO "${BASE_URL}/holomush_${VERSION#v}_${ARCH}.tar.gz"
-curl -LO "${BASE_URL}/checksums.txt"
-curl -LO "${BASE_URL}/checksums.txt.sig"
-curl -LO "${BASE_URL}/checksums.txt.sig.cert"
-
-# Verify the checksums signature
-cosign verify-blob \
-  --certificate checksums.txt.sig.cert \
-  --signature checksums.txt.sig \
-  --certificate-identity-regexp "https://github.com/holomush/holomush/.*" \
-  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-  checksums.txt
-
-# Verify the archive checksum
-# Linux
-sha256sum --check --ignore-missing checksums.txt
-
-# macOS (BSD shasum doesn't support --ignore-missing)
-# Option 1: Verify specific file
-grep "holomush_${VERSION#v}_${ARCH}.tar.gz" checksums.txt | shasum -a 256 -c -
-
-# Option 2: Install GNU coreutils and use gsha256sum
-# brew install coreutils
-# gsha256sum --check --ignore-missing checksums.txt
-```
-
-A successful verification shows:
-
-```text
-Verified OK
-holomush_1.0.0_linux_amd64.tar.gz: OK
-```
-
-## Verifying Container Images
-
-Container images are signed and stored in the GitHub Container Registry (ghcr.io).
-
-```bash
-# Verify the container signature
-cosign verify \
-  --certificate-identity-regexp "https://github.com/holomush/holomush/.*" \
-  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-  ghcr.io/holomush/holomush:v1.0.0
-```
-
-### View Build Provenance
-
-Using GitHub CLI:
-
-```bash
-gh attestation verify oci://ghcr.io/holomush/holomush:v1.0.0 --owner holomush
-```
-
-Using Cosign:
-
-```bash
-cosign verify-attestation \
-  --type slsaprovenance \
-  --certificate-identity-regexp "https://github.com/holomush/holomush/.*" \
-  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-  ghcr.io/holomush/holomush:v1.0.0
-```
-
-## Using SBOMs for Vulnerability Scanning
-
-Each release includes Software Bill of Materials (SBOM) files in both CycloneDX and SPDX formats.
-
-### Scan Binary SBOMs
-
-Download the SBOM and scan with [Grype](https://github.com/anchore/grype):
-
-```bash
-# Install grype
-brew install grype  # or: curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
-
-# Download and scan
-curl -LO "https://github.com/holomush/holomush/releases/download/v1.0.0/holomush_1.0.0_linux_amd64.tar.gz.sbom.cyclonedx.json"
-grype sbom:holomush_1.0.0_linux_amd64.tar.gz.sbom.cyclonedx.json
-```
-
-### Scan Container Images Directly
-
-```bash
-grype ghcr.io/holomush/holomush:v1.0.0
-```
-
-## What Gets Verified
-
-| Check                  | What It Proves                                             |
-| ---------------------- | ---------------------------------------------------------- |
-| Signature verification | Artifact was signed by the HoloMUSH CI pipeline            |
-| Certificate identity   | Signature came from the holomush/holomush repository       |
-| OIDC issuer            | Signature was created during a GitHub Actions workflow     |
-| Transparency log       | Signature is recorded in the public Rekor log              |
-| Build provenance       | Exact commit, workflow, and runner that produced the build |
-
-## Troubleshooting
-
-### "no matching signatures" Error
-
-Ensure you're using the correct certificate identity and OIDC issuer. The identity must match
-the GitHub repository that produced the build.
-
-### Attestation Verification Fails
-
-If `gh attestation verify` fails, try fetching the attestation from the OCI registry:
-
-```bash
-gh attestation verify oci://ghcr.io/holomush/holomush:v1.0.0 --owner holomush --bundle-from-oci
-```
-
-### Certificate Expired
-
-Cosign certificates are short-lived but the signature remains valid because it was recorded
-in the Rekor transparency log at signing time. Verification checks this log entry.
-
-### Network Issues
-
-Verification requires network access to:
-
-- `rekor.sigstore.dev` (transparency log)
-- `fulcio.sigstore.dev` (certificate authority)
+For rollback, confirm that the previous verified release supports the current schema. If it does, dispatch its tag. Otherwise follow the [sandbox restore procedure](/operating/how-to/sandbox/sandbox-restore/) before you restart the old release.

@@ -27,7 +27,7 @@ Closes #
 >
 > Dependency-only, repo-config-only (`.github/**`, but **not** `CODEOWNERS`), and
 > documentation-only PRs are exempt from the gate entirely and do not use this template.
-> `Taskfile.yaml` and `scripts/**` are **not** exempt — except a file under `scripts/`
+> `mise.toml` and `scripts/**` are **not** exempt — except a file under `scripts/`
 > matching one of the listed **lockfile** shapes, which is exempt; a manifest there is
 > not, and neither is a lockfile whose shape is unlisted. Full path lists:
 > [CONTRIBUTING.md](https://github.com/holomush/holomush/blob/main/CONTRIBUTING.md#exempt-by-file-path).
@@ -61,8 +61,8 @@ Closes #
 
 ### Checks run
 
-- [ ] `task pr-prep` run locally and green — **this is the gate**
-- [ ] `task test:int` / `task test:e2e` — only if your change touches those surfaces (CI runs both regardless)
+- [ ] `mise run pr-prep` run locally and green — **this is the gate**
+- [ ] `mise run test:int` / `mise run test:e2e` — only if your change touches those surfaces (CI runs both regardless)
 
 ### Platforms tested
 
@@ -92,7 +92,7 @@ Closes #
 - [ ] Issue linked above with `Closes #NNN`, and it carries `approved-chore`
 - [ ] Every acceptance condition from the issue's "Done when" is met
 - [ ] PR title follows [Conventional Commits](https://www.conventionalcommits.org/) (`type(scope): description`)
-- [ ] `task fmt` run and any resulting edits committed (SPDX headers, table reflow)
+- [ ] `mise run fmt` run and any resulting edits committed (SPDX headers, table reflow)
 - [ ] No unnecessary dependencies added
 - [ ] No CI-skip directive in any commit on this branch (the words `ci skip` or `skip ci` in square brackets; see `.claude/rules/landing-the-plane.md`)
 

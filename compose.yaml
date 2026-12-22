@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 HoloMUSH Contributors
 #
-# Local development stack. Build with: task docker:build
-# Run with: task docker:up
+# Local development stack. Build with: mise run docker:build
+# Run with: mise run dev
 
 services:
   postgres:
@@ -80,7 +80,7 @@ services:
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
       # Same-origin browser trace relay (/api/otlp/v1/traces). Empty by
-      # default: the dev observability flow (`task dev` + `task dev:obs`) points
+      # default: the dev observability flow (`mise run dev` + `mise run dev:obs`) points
       # PUBLIC_OTEL_ENDPOINT straight at localhost:4318, so the relay isn't on
       # the dev path. Set to http://otel-collector:4318 to exercise the relay
       # in compose — the collector is on both networks, so otel-collector:4318

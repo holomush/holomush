@@ -4,7 +4,7 @@
 // This file is intentionally NOT build-tagged `//go:build integration`, unlike
 // the rest of this package. It is a source-scanning meta-test that only reads
 // plugins.go as a file (no integration symbols, no DB/bus/Docker), so it runs in
-// the fast `task test` lane to guard INV-PLUGIN-18 on every build.
+// the fast `mise run test` lane to guard INV-PLUGIN-18 on every build.
 
 package integrationtest
 

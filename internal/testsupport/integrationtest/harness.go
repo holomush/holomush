@@ -756,7 +756,7 @@ func Start(t *testing.T, opts ...StartOption) *Server {
 
 	// Presence emitter with a no-op publisher. gameID resolves from the SAME
 	// bus production does (bus.Bus.GameID), not a hardcoded "main" — otherwise
-	// task test:int would assert a subject production could never emit.
+	// mise run test:int would assert a subject production could never emit.
 	presenceEmitter := presence.NewEmitter(&noopPublisher{}, bus.Bus.GameID)
 
 	// HistoryReader: minimal wiring against the embedded bus's JetStream

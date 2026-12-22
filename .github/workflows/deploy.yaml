@@ -16,6 +16,8 @@ on:
 
 permissions:
   contents: read
+  attestations: read
+  packages: read
 
 jobs:
   deploy-sandbox:
@@ -28,24 +30,39 @@ jobs:
     environment:
       name: prod
       url: https://game.holomush.dev
-    if: vars.SANDBOX_DEPLOY_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && vars.SANDBOX_DEPLOY_ENABLED == 'true'
     concurrency:
       group: deploy-sandbox
       cancel-in-progress: false
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Verify the published release before SSH
+        id: verified
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: mise run release:verify -- "$TAG"
+
       - name: Install doctl
         uses: digitalocean/action-doctl@3cb3953159719656269e044e0e24ca16dd2a690f # v2.5.2
         with:
+          version: "1.155.0"
           token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
 
       - name: Configure SSH
         env:
+          HOST_KEY: ${{ secrets.SANDBOX_SSH_HOST_KEY }}
           SSH_PRIVATE_KEY: ${{ secrets.DIGITALOCEAN_SSH_PRIVATE_KEY }}
         run: |
           mkdir -p ~/.ssh
           echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H "$(doctl compute droplet get holomush-sandbox-game --format PublicIPv4 --no-header)" >> ~/.ssh/known_hosts
+          IP=$(doctl compute droplet get holomush-sandbox-game --format PublicIPv4 --no-header)
+          printf '%s %s\n' "$IP" "${HOST_KEY:?Missing pinned host key}" > ~/.ssh/known_hosts
 
       - name: Resolve droplet IP
         id: droplet
@@ -56,10 +73,12 @@ jobs:
       - name: Pre-deploy Postgres safety snapshot
         env:
           DROPLET_IP: ${{ steps.droplet.outputs.ip }}
+          DIGEST: ${{ steps.verified.outputs.digest }}
+          COMMIT: ${{ steps.verified.outputs.commit }}
           DISPATCH_TAG: ${{ inputs.tag }}
         run: |
           VERSION="$DISPATCH_TAG"
-          ssh -o StrictHostKeyChecking=yes "holomush@${DROPLET_IP}" \
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "holomush@${DROPLET_IP}" \
             bash -s -- "${VERSION}" <<'EOF'
             set -euo pipefail
             VERSION="$1"
@@ -71,10 +90,12 @@ jobs:
       - name: Pull + migrate + restart
         env:
           DROPLET_IP: ${{ steps.droplet.outputs.ip }}
+          DIGEST: ${{ steps.verified.outputs.digest }}
+          COMMIT: ${{ steps.verified.outputs.commit }}
           DISPATCH_TAG: ${{ inputs.tag }}
         run: |
           VERSION="$DISPATCH_TAG"
-          ssh -o StrictHostKeyChecking=yes "holomush@${DROPLET_IP}" bash -s -- "${VERSION}" <<'EOF'
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "holomush@${DROPLET_IP}" bash -s -- "$VERSION" "$DIGEST" "$COMMIT" <<'EOF'
             set -euo pipefail
             VERSION="$1"
             if ! command -v git >/dev/null 2>&1; then
@@ -84,6 +105,7 @@ jobs:
             rm -rf /tmp/holomush-release
             git clone --depth 1 --branch "${VERSION}" \
               https://github.com/holomush/holomush.git /tmp/holomush-release
+            test "$(git -C /tmp/holomush-release rev-parse HEAD)" = "$3"
             cp /tmp/holomush-release/compose.prod.yaml /opt/holomush/compose.yaml
             rm -rf /opt/holomush/docker /opt/holomush/deploy
             cp -r /tmp/holomush-release/docker /opt/holomush/docker
@@ -92,6 +114,8 @@ jobs:
 
             cd /opt/holomush
             IMAGE_VERSION="${VERSION#v}"
+            sed -i '/^HOLOMUSH_IMAGE=/d' .env
+            echo "HOLOMUSH_IMAGE=ghcr.io/holomush/holomush@$2" >> .env
             sed -i "s/^HOLOMUSH_VERSION=.*/HOLOMUSH_VERSION=${IMAGE_VERSION}/" .env
             docker compose --profile tunnel --profile backups pull core gateway cloudflared
             docker compose --profile tunnel --profile backups build backup
@@ -160,14 +184,13 @@ jobs:
       - name: Verify deployed version + health
         env:
           DROPLET_IP: ${{ steps.droplet.outputs.ip }}
+          DIGEST: ${{ steps.verified.outputs.digest }}
+          COMMIT: ${{ steps.verified.outputs.commit }}
           DISPATCH_TAG: ${{ inputs.tag }}
         run: |-
-          VERSION="$DISPATCH_TAG"
-          IMAGE_VERSION="${VERSION#v}"
-          ssh -o StrictHostKeyChecking=yes "holomush@${DROPLET_IP}" bash -s -- "${IMAGE_VERSION}" <<'EOF'
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "holomush@${DROPLET_IP}" bash -s -- "$DIGEST" <<'EOF'
             set -euo pipefail
-            IMAGE_VERSION="$1"
-            EXPECTED="ghcr.io/holomush/holomush:${IMAGE_VERSION}"
+            EXPECTED="ghcr.io/holomush/holomush@$1"
             cd /opt/holomush
             # Assert core+gateway actually run the deployed image. A recreate
             # failure leaves a stale container that still passes readiness, so
@@ -175,7 +198,8 @@ jobs:
             # `compose exec` here gets `-T` (no TTY) AND `</dev/null` so it can't
             # drain the heredoc that is this script's stdin (see deploy step).
             for svc in core gateway; do
-              running="$(docker compose -f compose.yaml ps --format '{{.Image}}' "$svc")"
+              container=$(docker compose -f compose.yaml ps -q "$svc")
+              running=$(docker inspect --format '{{.Config.Image}}' "$container")
               if [ "$running" != "$EXPECTED" ]; then
                 echo "::error::$svc is running '$running' but expected '$EXPECTED' — deploy did not recreate to the target version"
                 exit 1

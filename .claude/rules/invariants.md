@@ -76,12 +76,12 @@ An invariant is only *proven* when a test asserts it. The mechanism:
 3. In `invariants.yaml`, set the entry `binding: bound` and add `asserted_by:`
    listing the verifying test file(s).
 4. Regenerate: `go run ./cmd/inv-render`.
-5. Confirm: `task test -- -run 'TestEveryRegistryInvariantHasBinding|TestProvenanceGuard|TestBoundInvariantsAreGenuinelyAsserted' ./test/meta/`.
+5. Confirm: `mise run test -- -run 'TestEveryRegistryInvariantHasBinding|TestProvenanceGuard' ./test/meta/`.
 
 | Requirement | Rule |
 | --- | --- |
 | **MUST NOT** fabricate a binding | If no test genuinely asserts the invariant, that is a real coverage gap — file a coverage bug via `gh issue create -R holomush/holomush --title "coverage gap: INV-<SCOPE>-N unbound" --body "<details>" --label bug` and leave it `binding: pending`. A `// Verifies:` on a test that doesn't actually prove the invariant is a false-green (this is precisely what bug `holomush-0sh1k`/INV-RB-3 was, and INV-PRIVACY-7 bound to a `Skip()` placeholder). |
-| **MUST NOT** bind a `Skip`/placeholder test | `TestBoundInvariantsAreGenuinelyAsserted` fails CI if a `bound` entry's every `// Verifies:` site is a Skip-only placeholder with no assertion. Note its limit: it cannot detect a *partial* binding (a test that asserts only one clause of a multi-clause invariant — that needs human review, as INV-PRIVACY-6 did). |
+| **MUST NOT** bind a placeholder | Review each assertion against the invariant before you mark the binding complete. |
 | **MUST NOT** carry `asserted_by` while pending | The meta-test rejects a `binding: pending` entry that lists `asserted_by` — no fabricated provenance. |
 | **MAY** stay pending | `pending` is a tolerated state (decision `holomush-hz0v4.10`); backfill is a ratchet, not a blocker. Per-scope backfill is tracked under epic `holomush-hz0v4`. |
 

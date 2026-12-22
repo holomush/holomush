@@ -1,5 +1,5 @@
-# Runtime-only image — binary is built locally via `task build`
-# Use `task docker:build` to build this image.
+# Runtime-only image with a prebuilt Linux server
+# Use `mise run docker:build` to build this image.
 FROM alpine:3.24.3@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a
 
 WORKDIR /app
@@ -13,8 +13,9 @@ RUN adduser -D -g '' holomush && \
     chown -R holomush:holomush /home/holomush
 USER holomush
 
-# Copy pre-built binary (built by `task build`)
-COPY holomush .
+# GoReleaser supplies the archive binary. Local builds use a Linux staging path.
+ARG BINARY=holomush
+COPY ${BINARY} ./holomush
 
 # Copy plugins so bootstrap can discover setting/core plugins
 COPY --chown=holomush:holomush plugins/ /home/holomush/.local/share/holomush/plugins/

@@ -48,7 +48,7 @@ func TestThePinnedUnicodeVersionAndTheGeneratedConstantAgree(t *testing.T) {
 	pinned := readMatch(t, generatorPath, pinnedVersionRe)
 
 	assert.Equal(t, pinned, generated,
-		"the generator pins Unicode %s but the committed table declares %s — run `task generate:confusables` and commit the result",
+		"the generator pins Unicode %s but the committed table declares %s — run `mise run generate:confusables` and commit the result",
 		pinned, generated)
 }
 

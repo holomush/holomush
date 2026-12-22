@@ -19,8 +19,8 @@ All code changes go through pull requests. This ensures:
 
 | Requirement          | Description                                        |
 | -------------------- | -------------------------------------------------- |
-| Tests pass           | Run `task test` locally                            |
-| Linting passes       | Run `task lint` to catch issues early              |
+| Tests pass           | Run `mise run test` locally                            |
+| Linting passes       | Run `mise run lint` to catch issues early              |
 | Follow commit format | Use conventional commits (see [Commits](#commits)) |
 | Keep PRs focused     | One logical change per PR                          |
 
@@ -28,15 +28,15 @@ All code changes go through pull requests. This ensures:
 
 Before creating a PR, verify:
 
-- [ ] Tests pass locally (`task test`)
-- [ ] Linting passes (`task lint`)
-- [ ] Code is formatted (`task fmt`)
+- [ ] Tests pass locally (`mise run test`)
+- [ ] Linting passes (`mise run lint`)
+- [ ] Code is formatted (`mise run fmt`)
 - [ ] New code has appropriate test coverage (codecov targets 80% on changed lines)
 - [ ] Documentation updated if behavior changed
 - [ ] No debug code or commented-out code left behind
 - [ ] Code is as simple as possible
 
-Before pushing to a PR branch, run `task pr-prep` to mirror every CI job
+Before pushing to a PR branch, run `mise run pr-prep` to mirror every CI job
 locally. The gate is serialized via a lockfile under `${TMPDIR:-/tmp}/holomush-pr-prep/`
 — on macOS this is typically per-user (because `$TMPDIR` is user-scoped); on
 Linux it is typically machine-global (because `/tmp` is shared). If you see an
@@ -178,9 +178,9 @@ All merges to main use squash merge to maintain a clean, linear history:
 
 | Issue         | Solution                                   |
 | ------------- | ------------------------------------------ |
-| Test failures | Run `task test` locally, fix failing tests |
-| Lint errors   | Run `task lint`, address each error        |
-| Format issues | Run `task fmt`, commit formatted files     |
+| Test failures | Run `mise run test` locally, fix failing tests |
+| Lint errors   | Run `mise run lint`, address each error        |
+| Format issues | Run `mise run fmt`, commit formatted files     |
 | Coverage drop | Add tests for new code paths               |
 
 ### Review Delays
@@ -197,9 +197,9 @@ If your PR isn't getting reviewed:
 
 ```bash
 # Run before creating PR
-task test           # Run tests
-task lint           # Run linters
-task fmt            # Format code
+mise run test           # Run tests
+mise run lint           # Run linters
+mise run fmt            # Format code
 
 # Create PR
 gh pr create --title "type(scope): description" --body "..."

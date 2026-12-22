@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 HoloMUSH Contributors
+#MISE description="Verify a published tag and resolve its signed image digest"
+set -euo pipefail
+exec python3 scripts/release.py verify "$@"

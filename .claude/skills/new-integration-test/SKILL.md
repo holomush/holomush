@@ -80,7 +80,7 @@ Where `<domain>` is the test domain (e.g., `auth`, `plugin`, `access`).
 5. **Verify** the suite bootstraps:
 
    ```bash
-   task test:integration
+   mise run test:integration
    ```
 
 ## Conventions

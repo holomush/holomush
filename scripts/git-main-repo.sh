@@ -7,7 +7,7 @@
 #   MAIN_REPO  — absolute path to the main repo root (the primary worktree)
 #   WORKTREES  — absolute path to the .worktrees parent dir
 #
-# Usage (from a Taskfile cmd or a hook script):
+# Usage (from a mise cmd or a hook script):
 #   . "$(git rev-parse --show-toplevel 2>/dev/null || pwd)/scripts/git-main-repo.sh"
 #
 # Detection: git's SHARED repository dir (`--git-common-dir`) lives inside the

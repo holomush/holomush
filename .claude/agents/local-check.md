@@ -1,8 +1,8 @@
 ---
 name: local-check
 description: |
-  MUST be dispatched instead of running `task test`, `task lint`, `task build`,
-  `task test:int`, or `task test:cover` inline in the main session — inline runs
+  MUST be dispatched instead of running `mise run test`, `mise run lint`, `mise run build`,
+  `mise run test:int`, or `mise run test:cover` inline in the main session — inline runs
   flood the main context with raw output (hook-enforced; `# offload-exempt`
   overrides only when raw output is genuinely needed in-thread). Give it a check
   kind — test | lint | build | int | cover — plus optional package / `-run`
@@ -29,11 +29,11 @@ The caller names a kind and optional args. Kind → command:
 
 | Kind    | Command                                      |
 | ------- | -------------------------------------------- |
-| `test`  | `task test [-- <pkg> / -run='…' <pkg>]`      |
-| `lint`  | `task lint`                                  |
-| `build` | `task build`                                 |
-| `int`   | `task test:int [-- <pkg>]` (requires Docker) |
-| `cover` | `task test:cover`                            |
+| `test`  | `mise run test [-- <pkg> / -run='…' <pkg>]`      |
+| `lint`  | `mise run lint`                                  |
+| `build` | `mise run build`                                 |
+| `int`   | `mise run test:int [-- <pkg>]` (requires Docker) |
+| `cover` | `mise run test:cover`                            |
 
 No kind given → ask nothing; infer from the caller's wording (e.g. "does it
 build" → build); if genuinely ambiguous, run `test`.

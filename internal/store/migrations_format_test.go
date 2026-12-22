@@ -319,7 +319,7 @@ func TestStatementBlockViolationsFlagsDollarQuotesOutsideStatementBlocks(t *test
 // that happens to be valid standalone SQL applies partially either way.
 //
 // This file carries NO build constraint, deliberately, and MUST NOT grow one:
-// `task test` does not compile integration-tagged files, and the whole point of
+// `mise run test` does not compile integration-tagged files, and the whole point of
 // this guard is that a mis-wrapped migration fails the fast lane that gates every
 // PR rather than surviving to review or to a Docker-only job. (The token itself
 // is left unspelled here so a text gate asserting this file's freedom from a

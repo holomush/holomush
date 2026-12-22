@@ -27,17 +27,8 @@ name: Issue Gate
 #                           back to draft gets its check turned green again
 #                           rather than left red.
 #
-# There is deliberately NO `paths` / `paths-ignore` filter on this workflow, and
-# there must never be one. Exemption has to mean the check reports GREEN FROM
-# THIS SAME JOB. A path-filtered workflow does not run at all on a filtered PR,
-# which leaves its required context permanently `Pending` — GitHub then reports
-# the PR as BLOCKED with nothing failing to point at. That is the #4878 failure
-# mode recorded verbatim in ci-docs-skip.yaml:12-17.
-#
-# It follows that this workflow needs NO ci-docs-skip.yaml-style stand-in, and
-# must not be given one: GitHub merges same-named checks across workflows, so a
-# stand-in job named `Issue Gate` would produce two check runs under one
-# required context and the ruleset would require both.
+# Never filter paths here. This job must report its own exemption verdict.
+
 on:
   pull_request_target:
     branches: [main]
@@ -116,13 +107,25 @@ jobs:
 
       # Checks out the BASE ref (the `pull_request_target` default), i.e.
       # trusted code already on main. The PR head is never fetched or checked
-      # out. `persist-credentials: false` mirrors ci-docs-skip.yaml:68-73
-      # (zizmor artipacked hardening).
+      # out. The checkout does not retain credentials.
       - name: Check out base ref
         if: github.event.pull_request.draft != true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+
+      - name: Authenticate a generated release tree from the base checkout
+        if: github.event.pull_request.draft != true && github.event.pull_request.head.ref == 'automation/release'
+        uses: ./.github/actions/setup
+      - id: release
+        if: github.event.pull_request.draft != true && github.event.pull_request.head.ref == 'automation/release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_APP_LOGIN: ${{ vars.RELEASE_APP_LOGIN }}
+        run: |-
+          python3 scripts/release.py eligible
+          echo "exact=true" >> "$GITHUB_OUTPUT"
 
       - name: Collect changed files
         id: files
@@ -134,37 +137,14 @@ jobs:
         run: |-
           set -euo pipefail
           out="$RUNNER_TEMP/changed-files.txt"
-          gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename' > "$out"
+          gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | [.filename, .previous_filename] | map(select(. != null)) | @json' > "$out.json"
+          jq -r '.[] | if test("[\\r\\n]") then error("Invalid filename") else . end' "$out.json" > "$out"
 
-          # TRUNCATION GUARD. The REST files endpoint caps at 3000 files, and a
-          # silently under-reported list would make a large PR look exempt —
-          # failing in the permissive direction, which is the one failure
-          # direction this gate must never have. Compare against the PR's own
-          # declared count and fail LOUD on any mismatch.
-          declared="$(gh api "repos/$REPO/pulls/$PR" --jq '.changed_files')"
-          collected="$(wc -l < "$out" | tr -d ' ')"
-          echo "changed files: declared=$declared collected=$collected"
-
-          # Validate BOTH operands are integers before comparing. `[ x -ne y ]`
-          # exits 2 on a non-integer, and because it is an `if` CONDITION,
-          # `set -e` is suspended there and 2 reads as FALSE. So a `declared` of
-          # `null` — which `--jq '.changed_files'` yields on an HTTP 200 whose
-          # body lacks the field — would make this guard silently no-op and let
-          # a short or empty list through to the matcher, which reports
-          # `exempt: empty changed-file list`. That is fail-OPEN inside the very
-          # guard written to prevent fail-open. Verified:
-          #   declared=null collected=3 → "[: null: integer expected", NOT TRIPPED, step exit 0
-          case "$declared$collected" in
-            *[!0-9]* | "")
-              echo "ERROR: non-numeric changed-file count (declared='$declared', collected='$collected')." >&2
-              echo "Refusing to evaluate the gate against an uncountable diff." >&2
-              exit 1
-              ;;
-          esac
-
-          if [ "$declared" -ne "$collected" ]; then
-            echo "ERROR: changed-file list is incomplete (declared $declared, collected $collected)." >&2
-            echo "Refusing to evaluate the gate against a partial diff." >&2
+          # Count records before expanding renames. The REST endpoint caps the result at 3000.
+          declared=$(gh api "repos/$REPO/pulls/$PR" --jq '.changed_files')
+          collected=$(wc -l < "$out.json" | tr -d ' ')
+          if [[ ! "$declared" =~ ^[0-9]+$ || "$declared" != "$collected" || "$collected" == 0 ]]; then
+            echo "Incomplete file list (expected $declared, received $collected)." >&2
             exit 1
           fi
           echo "list=$out" >> "$GITHUB_OUTPUT"
@@ -173,11 +153,16 @@ jobs:
         id: paths
         if: github.event.pull_request.draft != true
         env:
+          EXACT: ${{ steps.release.outputs.exact }}
           LIST: ${{ steps.files.outputs.list }}
         run: |-
           # No `set -e` here: the matcher's non-zero exits are VERDICTS, not
           # failures, and must be inspected rather than aborted on.
           set -uo pipefail
+          if [[ "$EXACT" == true ]]; then
+            echo "exempt=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           verdict="$RUNNER_TEMP/path-verdict.txt"
           rc=0
           scripts/pr-gate-paths.sh < "$LIST" > "$verdict" 2>&1 || rc=$?

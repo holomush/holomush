@@ -1,7 +1,7 @@
 # OSV-Scanner allowlist — suppresses OSV-Scanner (`scan source`) findings ONLY.
 #
-# Scope & policy (see Taskfile.yaml `lint:vuln` and 06-03-SUMMARY):
-#   - This allowlist applies to the OSV-Scanner leg of `task lint:vuln` ONLY.
+# Scope & policy (see mise.toml `lint:vuln` and 06-03-SUMMARY):
+#   - This allowlist applies to the OSV-Scanner leg of `mise run lint:vuln` ONLY.
 #     govulncheck has NO finding-suppression mechanism (golang/go#59507), so any
 #     REACHABLE Go vuln it reports is a HARD STOP — remediate (bump/patch), never
 #     suppress. Do not expect this file to silence govulncheck.
@@ -15,7 +15,7 @@
 #
 # ── Currently allowlisted: NOTHING ──
 # This file intentionally carries zero [[IgnoredVulns]] entries. The OSV-Scanner
-# leg of `task lint:vuln` is green with no suppressions at all.
+# leg of `mise run lint:vuln` is green with no suppressions at all.
 #
 # History: five test-only github.com/docker/docker advisories (enumerated in
 # holomush#4817 — deliberately NOT repeated here, so a text search for those ids

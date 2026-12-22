@@ -42,7 +42,7 @@ import (
 // 07-10's original revision added the reverse edge "EventBus depends on
 // CryptoChainVerifier" to encode a since-retracted reading of MEDIUM-11.
 // Every existing gate passed: 07-09's superset-DependsOn unit test passed
-// (each consumer DID declare the required set), `task test` passed, and the
+// (each consumer DID declare the required set), `mise run test` passed, and the
 // plan checker returned 0 blockers. The defect was a CROSS-PLAN interaction
 // invisible to any single-plan proof — topoSort refuses the cycle only at
 // runtime, and no unit test exercised the REAL, post-07-09 production graph
@@ -304,7 +304,7 @@ func TestProductionSubsystemsTopologicalStartOrderIsPinned(t *testing.T) {
 // existed on main before this phase — has no cycle and no dangling edge
 // (07-10 Task 4). This is the guard that would have caught rev 4's
 // EventBus -> CryptoChainVerifier -> EventBus cycle: every other gate in
-// the phase (07-09's superset-DependsOn test, task test, the plan checker)
+// the phase (07-09's superset-DependsOn test, mise run test, the plan checker)
 // passed with that cycle present, because none of them ran the REAL,
 // post-07-09 graph through topoSort. See the file-level doc comment.
 func TestProductionSubsystemGraphIsAcyclic(t *testing.T) {

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 HoloMUSH Contributors
+#MISE description="Run E2E tests with binary coverage instrumentation"
+#MISE depends=["docker:build:cover"]
+set -euo pipefail
+COVER=1 bash scripts/e2e.sh "$@"

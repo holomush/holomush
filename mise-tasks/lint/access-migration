@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 HoloMUSH Contributors
+#MISE description="Verify no legacy AccessControl.Check() calls remain"
+set -euo pipefail
+LEGACY_CALLS=$(grep -rn --include="*.go" --exclude="*_test.go" --exclude="*.pb.go" \
+  -E 'AccessControl\.Check\(ctx,' internal/ pkg/ 2>/dev/null | grep -v '^\s*//' || true)
+if [ -n "$LEGACY_CALLS" ]; then
+  echo "ERROR: Found legacy AccessControl.Check() calls:"
+  echo "$LEGACY_CALLS"
+  exit 1
+fi
+CHAR_PREFIX=$(grep -rn --include="*.go" --exclude="*_test.go" --exclude="*.pb.go" \
+  -E '"char:' internal/ pkg/ 2>/dev/null | grep -v '^\s*//' | grep -v '"character:' || true)
+if [ -n "$CHAR_PREFIX" ]; then
+  echo "ERROR: Found legacy \"char:\" prefix:"
+  echo "$CHAR_PREFIX"
+  exit 1
+fi

@@ -196,7 +196,7 @@ Captured <N> ADRs:
   - <adr-id> <title> → docs/adr/<adr-id>-<slug>.md
   ...
 
-Spec marker written. Run `task fmt` then commit when ready.
+Spec marker written. Run `mise run fmt` then commit when ready.
 ```
 
 Skill MUST NOT commit. User does that.

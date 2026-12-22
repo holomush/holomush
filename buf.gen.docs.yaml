@@ -1,7 +1,7 @@
 # buf.gen.docs.yaml — gRPC API reference generation for the PUBLIC
 # schema module (api/proto).
 #
-# Drives `task docs:proto`, which renders every service, message, enum,
+# Drives `mise run docs:proto`, which renders every service, message, enum,
 # and field across the whole public module into a single Markdown
 # reference at site/src/content/docs/reference/grpc-api.md.
 #
@@ -18,7 +18,7 @@
 # Only the public module is documented; deps (googleapis, protovalidate)
 # are include-only and never rendered as their own sections.
 #
-# protoc-gen-doc is a LOCAL plugin (installed by `task setup`).
+# protoc-gen-doc is a LOCAL plugin (installed by `mise run setup`).
 # `strategy: all` feeds every proto to the plugin in a single invocation —
 # protoc-gen-doc must see the whole module at once to emit one combined
 # document; the default per-directory strategy would clobber the single
@@ -26,7 +26,7 @@
 #
 # Managed mode is irrelevant here (it rewrites file options such as
 # go_package) and is left off. The two post-processing perl passes in
-# `task docs:proto`
+# `mise run docs:proto`
 # (well-known-type link rewrite + H1-strip/frontmatter prepend) run after
 # this template.
 version: v2

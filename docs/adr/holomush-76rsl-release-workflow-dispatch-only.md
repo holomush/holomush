@@ -4,7 +4,7 @@
 # Release Workflow is Dispatch-Only
 
 **Date:** 2026-05-29
-**Status:** Accepted
+**Status:** Superseded by holomush-i5145
 **Decision:** holomush-76rsl
 **Deciders:** HoloMUSH Contributors
 

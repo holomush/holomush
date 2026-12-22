@@ -19,7 +19,7 @@ import (
 // The embedded FS root is selected at compile time via build tags: the default
 // build (no tags) embeds internal/web/placeholder/ as a tracked stub so
 // `go build ./cmd/holomush` compiles on a fresh checkout; builds with
-// `-tags realweb` embed internal/web/dist/ after `task web:embed` has
+// `-tags realweb` embed internal/web/dist/ after `mise run web:embed` has
 // populated it with the real SvelteKit bundle. See static_placeholder.go and
 // static_realweb.go.
 func FileServer(webDir string) http.Handler {

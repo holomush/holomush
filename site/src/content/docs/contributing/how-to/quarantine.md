@@ -68,29 +68,29 @@ entries:
     reason: brief description of the flake
 ```
 
-Where: `id` = the test identifier (Go func name, Ginkgo spec phrase, or Playwright test title); `kind` = the stack (`go`|`ginkgo`|`playwright`); `bead` = the marker token — **required**, this is the key the bijection reads (mint `holomush-i<issue#>` for new rows); `issue` = the open GitHub issue number — **required**, this is what `task quarantine:audit` checks; `since` = ISO date; `reason` = short flake description.
+Where: `id` = the test identifier (Go func name, Ginkgo spec phrase, or Playwright test title); `kind` = the stack (`go`|`ginkgo`|`playwright`); `bead` = the marker token — **required**, this is the key the bijection reads (mint `holomush-i<issue#>` for new rows); `issue` = the open GitHub issue number — **required**, this is what `mise run quarantine:audit` checks; `since` = ISO date; `reason` = short flake description.
 
-The bijection meta-test (INV-2) at `test/meta/quarantine_registry_test.go` checks that every marker has a registry row and every registry row has a matching marker. It runs as part of `task test`, so CI will catch a mismatch immediately.
+The bijection meta-test (INV-2) at `test/meta/quarantine_registry_test.go` checks that every marker has a registry row and every registry row has a matching marker. It runs as part of `mise run test`, so CI will catch a mismatch immediately.
 
 ### Step 3: Verify
 
 ```bash
-task test -- ./test/meta/ -run TestQuarantineRegistryBijection
-task quarantine:audit
+mise run test -- ./test/meta/ -run TestQuarantineRegistryBijection
+mise run quarantine:audit
 ```
 
-Both should be clean. `task quarantine:audit` is the standalone check that flags registry rows whose cited GitHub issue is already closed.
+Both should be clean. `mise run quarantine:audit` is the standalone check that flags registry rows whose cited GitHub issue is already closed.
 
 ## How quarantined specs run
 
-Quarantined specs are **excluded from gating CI** and from `task pr-prep:full`. They run in two circumstances:
+Quarantined specs are **excluded from gating CI** and from `mise run pr-prep:full`. They run in two circumstances:
 
 - **Nightly**: the nightly soak workflow (`.github/workflows/nightly-soak.yml`) runs with `HOLOMUSH_RUN_QUARANTINED=1`.
 - **Locally**: set `HOLOMUSH_RUN_QUARANTINED=1` before running any test command to include quarantined specs.
 
 ```bash
-HOLOMUSH_RUN_QUARANTINED=1 task test:int
-HOLOMUSH_RUN_QUARANTINED=1 task test:e2e
+HOLOMUSH_RUN_QUARANTINED=1 mise run test:int
+HOLOMUSH_RUN_QUARANTINED=1 mise run test:e2e
 ```
 
 This lets you reproduce and debug the flake without affecting CI.
@@ -101,12 +101,12 @@ When you fix the root cause:
 
 1. Remove the marker from the test file.
 2. Remove the row from `test/quarantine.yaml`.
-3. Run `task quarantine:audit` — expect clean output.
+3. Run `mise run quarantine:audit` — expect clean output.
 4. Run the test with and without `HOLOMUSH_RUN_QUARANTINED=1` to confirm it passes reliably.
 5. Close the tracking GitHub issue.
 
 ## Notes
 
 - Production code MUST NOT import `quarantinetest`. This is enforced by the depguard rule in `.golangci.yaml`.
-- Every `test/quarantine.yaml` row must cite an open GitHub issue (`issue:` field). `task quarantine:audit` flags stale rows (closed issue); remove those rows when you close the issue.
+- Every `test/quarantine.yaml` row must cite an open GitHub issue (`issue:` field). `mise run quarantine:audit` flags stale rows (closed issue); remove those rows when you close the issue.
 - The `test/quarantine.yaml` registry and its meta-test (INV-2) are the authoritative list of quarantined specs. Comments in test files are informational only.

@@ -22,9 +22,7 @@
 // # Generated data
 //
 // confusables_table_gen.go is emitted by cmd/internal/gen-confusables from a
-// pinned, content-addressed confusables.txt. Do not hand-edit it: `task
-// generate` plus the Taskfile's sources:/generates: declaration make a stale or
-// edited table a visible diff in CI.
+// pinned, content-addressed confusables.txt. Do not hand-edit it: `mise run generate:confusables` regenerates the table.
 //
 //go:generate go run github.com/holomush/holomush/cmd/internal/gen-confusables
 package charname

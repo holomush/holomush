@@ -42,7 +42,7 @@ Thumbs.db
 /build/
 /bin/
 
-# golangci-lint module-plugin custom binary (built via `task lint:build-custom-gcl`)
+# golangci-lint module-plugin custom binary (built via `mise run lint:build-custom-gcl`)
 /bin/custom-gcl
 
 # Node (for web client)
@@ -70,11 +70,11 @@ tmp/
 # goreleaser
 dist/
 # internal/web/dist/ is a generated build artifact produced by
-# `task web:embed` (runs `pnpm build` and copies web/build/ into it).
+# `mise run web:embed` (runs `pnpm build` and copies web/build/ into it).
 # It is ignored entirely. The default `go build` uses
 # internal/web/placeholder/ via `//go:build !realweb`, so a fresh checkout
 # compiles without requiring the SvelteKit pipeline to have run yet.
-# `task build` / `task docker:build` pass `-tags realweb` to embed the
+# `mise run build` / `mise run docker:build` pass `-tags realweb` to embed the
 # real bundle from dist/ after web:embed has populated it.
 
 # dprint cache
@@ -82,7 +82,6 @@ dist/
 
 # worktrees
 .worktrees/
-.task/
 
 # MCP server state
 .serena/

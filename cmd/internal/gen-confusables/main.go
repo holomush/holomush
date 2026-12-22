@@ -8,9 +8,9 @@
 //
 //	//go:generate go run github.com/holomush/holomush/cmd/internal/gen-confusables
 //
-// or via the Taskfile:
+// or via mise:
 //
-//	task generate:confusables
+//	mise run generate:confusables
 //
 // # Why generated rather than a dependency
 //
@@ -37,9 +37,8 @@
 //  2. Review the diff against the currently pinned version.
 //  3. Update confusablesURL, pinnedUnicodeVersion and confusablesSHA256 below
 //     (shasum -a 256 /tmp/confusables.txt).
-//  4. Re-run `task generate:confusables` and commit the regenerated table
-//     together with this file's constants — Taskfile's sources:/generates:
-//     declaration and CI's drift check make that a single change or a red build.
+//  4. Re-run `mise run generate:confusables` and commit the regenerated table
+//     together with this file's constants — the generated table must match its inputs.
 //
 // # Usage
 //
@@ -158,8 +157,8 @@ func generate(cfg config) error {
 	// but gofmt aligns the values of a contiguous map literal to the widest key
 	// in the run — and this table mixes 4-digit and 5-digit keys, so nearly
 	// every line gains padding. Without this pass the generated file is
-	// permanently gofumpt-dirty: `task fmt` reformats it, `task fmt:check`
-	// (and therefore `task pr-prep`) fails on a clean tree, and re-running the
+	// permanently gofumpt-dirty: `mise run fmt` reformats it, `mise run fmt:check`
+	// (and therefore `mise run pr-prep`) fails on a clean tree, and re-running the
 	// generator silently reverts the formatting again. Formatting HERE makes
 	// "generated" and "formatted" the same bytes, so the drift gate compares
 	// what it claims to compare.

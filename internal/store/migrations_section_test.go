@@ -13,7 +13,7 @@ import (
 
 // Deliberately NO //go:build integration tag: this covers the pure parsing
 // behavior of the MigrationSectionForTest seam, so it must run under plain
-// `task test` (which does not compile integration-tagged files at all).
+// `mise run test` (which does not compile integration-tagged files at all).
 
 func TestMigrationSectionForTest(t *testing.T) {
 	const (

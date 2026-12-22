@@ -18,7 +18,7 @@ import (
 // site-4 coverage gap from the 02.2-04 compilation-site inventory.
 //
 // abactest.go is a non-_test.go, untagged file that compiles the FULL
-// policy.SeedPolicies() corpus, so it runs in the UNIT tier — `task test`, on
+// policy.SeedPolicies() corpus, so it runs in the UNIT tier — `mise run test`, on
 // every developer machine and every CI run. Before 02.2-04 its registry was real
 // but carried no `action` namespace, so HasNamespace("action") was false, the
 // compiler's hard-error branch was skipped, and a seed with a typo'd action.* key

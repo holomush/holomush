@@ -276,7 +276,7 @@ For development or customization, build from source.
 ```bash
 git clone https://github.com/holomush/holomush.git
 cd holomush
-task build
+mise run build
 ```
 
 The binary is created at `./holomush`.
@@ -286,7 +286,7 @@ The binary is created at `./holomush`.
 For development, install additional tooling:
 
 ```bash
-task setup
+mise run setup
 ```
 
 ## Systemd Service

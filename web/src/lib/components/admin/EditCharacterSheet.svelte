@@ -60,7 +60,7 @@
   //   2. each constructor below must EMIT one of these two identifiers. The
   //      guard parses the maxBytes expression each one puts on the field it
   //      builds and resolves it — so a number typed in place of SHORT or LONG
-  //      fails `task test`, naming the path and both numbers, instead of being
+  //      fails `mise run test`, naming the path and both numbers, instead of being
   //      echoed into every counter that field renders.
   //
   // (2) is what makes (1) worth having. Pinning only the declarations left the

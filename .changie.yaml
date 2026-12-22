@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+changesDir: .changes
+unreleasedDir: unreleased
+headerPath: header.tpl.md
+changelogPath: CHANGELOG.md
+versionExt: md
+versionFormat: '## {{.Version}}'
+kindFormat: '### {{.Kind}}'
+changeFormat: '- {{.Body}}'
+fragmentFileFormat: '{{.Kind}}-{{.Time.Format "20060102-150405.000000000"}}'
+kinds:
+  - label: Breaking
+    auto: minor
+  - label: Features
+    auto: minor
+  - label: Fixes
+    auto: patch
+  - label: Performance
+    auto: patch
+  - label: Security
+    auto: patch
+  - label: Dependencies
+    auto: patch
+newlines:
+  afterChangelogHeader: 1
+  beforeChangelogVersion: 1
+  beforeChangelogKind: 1
+  beforeChangelogChange: 1
+  endOfVersion: 1
+envPrefix: CHANGIE_

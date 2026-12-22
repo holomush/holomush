@@ -99,7 +99,7 @@ the Sentry browser SDK.
 
 Because the web client ships as an `adapter-static` bundle embedded into the
 Go binary via `go:embed`, **every `PUBLIC_*` value is frozen at
-`task web:build` (`pnpm build`) time** — there is no runtime server to inject
+`mise run web:build` (`pnpm build`) time** — there is no runtime server to inject
 `$env/dynamic/public`. Setting `PUBLIC_OTEL_ENDPOINT` (or `PUBLIC_SENTRY_DSN`)
 in the *deployed* container's runtime environment has **no effect**; the
 release pipeline (`.github/workflows/release.yaml`) injects these at build
@@ -136,8 +136,8 @@ SENTRY_DSN=https://<public-key>@<org>.ingest.us.sentry.io/<project>
 SENTRY_ENVIRONMENT=dev-local
 SENTRY_TRACES_SAMPLE_RATE=1.0
 
-# Browser side — read by Vite at web-bundle build time (`task web:build`)
-# and by the SvelteKit dev server (`task web:dev:obs`). Same DSN is fine.
+# Browser side — read by Vite at web-bundle build time (`mise run web:build`)
+# and by the SvelteKit dev server (`mise run web:dev:obs`). Same DSN is fine.
 PUBLIC_SENTRY_DSN=https://<public-key>@<org>.ingest.us.sentry.io/<project>
 PUBLIC_SENTRY_ENVIRONMENT=dev-local
 PUBLIC_SENTRY_TRACES_SAMPLE_RATE=1.0
@@ -149,7 +149,7 @@ How the two halves get picked up:
   root for `${VAR}` interpolation in `compose.yaml` — no extra step.
 - **Browser bundle**: Vite reads env vars from the shell environment at
   build time. `.env` values need to be exported to the shell before
-  `task dev:obs` or `task web:dev:obs` runs. Pick whichever exposure
+  `mise run dev:obs` or `mise run web:dev:obs` runs. Pick whichever exposure
   mechanism fits your shell:
 
     ```bash
@@ -163,15 +163,15 @@ How the two halves get picked up:
     for line in (string match -v '#*' < .env); set -gx (string split = $line); end
     ```
 
-Then `task dev:obs` / `task web:dev:obs` work normally and Sentry picks
+Then `mise run dev:obs` / `mise run web:dev:obs` work normally and Sentry picks
 up both halves.
 
 ### When the bundle is rebuilt
 
 `PUBLIC_*` values are inlined by Vite at build time (adapter-static does
-not support runtime env injection). Concretely: a `task dev:obs` with the
+not support runtime env injection). Concretely: a `mise run dev:obs` with the
 `.env` exposed will bake the DSN into the bundle that ships in the docker
-image. If you later run `task dev:obs` *without* the vars exposed, the
+image. If you later run `mise run dev:obs` *without* the vars exposed, the
 freshly-rebuilt bundle has Sentry disabled — even if the server side is
 still emitting.
 

@@ -70,7 +70,7 @@ silent, partial variant is one annotation away. `000052_events_audit_partition.s
 example in-tree.
 
 **Enforced by** `TestEveryDollarQuotedMigrationBodyIsWrappedInStatementBeginEnd`
-(`internal/store/migrations_format_test.go`), which runs in the untagged `task test` lane.
+(`internal/store/migrations_format_test.go`), which runs in the untagged `mise run test` lane.
 
 ### `ENVSUB` is declined on purpose
 
@@ -87,7 +87,7 @@ this prohibition has no backstop other than the scan below.
 **Enforced by** the same `TestEveryDollarQuotedMigrationBodyIsWrappedInStatementBeginEnd`
 (`internal/store/migrations_format_test.go`), which rejects either annotation anywhere in an embedded
 migration — inside a statement block as well as outside, because goose reads its annotations the same
-way — in the untagged `task test` lane.
+way — in the untagged `mise run test` lane.
 
 ### Transactions
 
@@ -105,7 +105,7 @@ that the migration is then no longer atomic.
 - **No long-running data backfills inside the migration** — issue a separate one-shot job if you
   need backfill. Migrations should stay cheap to run repeatedly.
 - Timestamp-class columns MUST be `BIGINT` epoch-nanoseconds, never `TIMESTAMPTZ`/`TIMESTAMP`
-  (INV-STORE-1, enforced by `task lint:no-timestamptz`)
+  (INV-STORE-1, enforced by `mise run lint:no-timestamptz`)
 
 ## Down migrations
 
@@ -135,10 +135,10 @@ Both the registration requirement and the `goose-no-tx` marker are enforced by
 
 Before opening a PR with a new migration:
 
-1. Run `task test` — the format and registration guards run in the untagged lane
-2. Run `task test:int` — integration tests run against a fresh DB and exercise migrations
+1. Run `mise run test` — the format and registration guards run in the untagged lane
+2. Run `mise run test:int` — integration tests run against a fresh DB and exercise migrations
 3. Roll the migration up and down locally on a scratch DB to confirm reversibility
-4. Check `task lint:access-migration` if your migration touches access-control tables (CI runs this
+4. Check `mise run lint:access-migration` if your migration touches access-control tables (CI runs this
    gate)
 
 ## See also

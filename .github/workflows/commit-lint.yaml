@@ -1,44 +1,41 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 HoloMUSH Contributors
-
 name: Commit Lint
-
-# No paths-ignore: every PR's title is validated, because squash-merge uses the
-# PR title as the commit subject on main (squash_merge_commit_title=PR_TITLE),
-# which cog bump parses for version derivation. A malformed title on ANY PR
-# (including docs-only) would break release version derivation.
 on:
   pull_request:
     branches: [main]
-
+    types: [opened, edited, reopened, synchronize]
 permissions:
   contents: read
-
 jobs:
   commit-lint:
     name: Conventional Commit (PR title)
     runs-on: namespace-profile-linux-amd64-2x4
     steps:
-      # Check out the PR branch so the local composite action resolves against
-      # it. The owner/repo@main form cannot be used: install-cog is introduced
-      # in this same change, so @main predates it until this PR merges.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 0
           persist-credentials: false
-
-      - name: Install cog
-        uses: ./.github/actions/install-cog
-
-      - name: Verify PR title is a conventional commit
+      - name: Select trusted policy and tool pins
         env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: git checkout --detach "$BASE"
+      - if: hashFiles('.github/actions/setup/action.yml') != ''
+        uses: ./.github/actions/setup
+      - if: hashFiles('.github/actions/setup/action.yml') == ''
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: "2026.12.14"
+          tool_versions: |
+            cocogitto 7.0.0
+      - env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |-
-          set -euo pipefail
-          # cog verify reads the git committer identity from the checked-out
-          # repo; a fresh checkout has none configured and the pinned cog binary
-          # aborts ("config value 'user.name' was not found"). Set a throwaway
-          # identity — no commit is made, this only satisfies cog's config read.
           git config user.name "holomush-ci"
           git config user.email "ci@holomush.dev"
-          echo "Validating PR title: ${PR_TITLE}"
-          cog verify "${PR_TITLE}"
+          cog verify "$PR_TITLE"
+      - if: hashFiles('scripts/release.py') != ''
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RELEASE_APP_LOGIN: ${{ vars.RELEASE_APP_LOGIN }}
+        run: python3 scripts/release.py policy "$BASE" "$HEAD_SHA"

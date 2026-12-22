@@ -6,7 +6,7 @@
 # This is the scoped "is any bare subject-string parameter left on a world
 # command?" question the caller-model flip is gated on.
 #
-# Prerequisite: ast-grep 0.45.1 or later. It is NOT installed by `task setup`
+# Prerequisite: ast-grep 0.45.1 or later. It is NOT installed by `mise run setup`
 # and is NOT present in CI — this is a local developer step, never a CI gate.
 #
 # ⚠️  THIS PROBE DECLARES NO REWRITE KEY AND MUST NOT BE RUN WITH -U.
@@ -31,7 +31,7 @@
 # parameter_declaration with NO `name` field, so this probe cannot see it. A
 # double declared `GetLocation(context.Context, string, ulid.ULID)` is invisible
 # to this census. The probe returning 8 is therefore NECESSARY BUT NOT
-# SUFFICIENT; the compiler and `task test:int` are what close that gap. Eight
+# SUFFICIENT; the compiler and `mise run test:int` are what close that gap. Eight
 # such declarations are known and hand-migrated — see
 # scripts/codemod/README.md § Hand-migrated surfaces.
 id: probe-subject-param

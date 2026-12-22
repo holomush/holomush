@@ -42,7 +42,7 @@ import (
 var suiteT *testing.T
 
 // TestWorldModelResilience is the Ginkgo entry point. The name is stable so
-// `task test:int -- -run TestWorldModelResilience ./test/integration/resilience/`
+// `mise run test:int -- -run TestWorldModelResilience ./test/integration/resilience/`
 // selects it. It gates FIRST on quarantinetest.Enabled(): with the env unset
 // (the required Integration Test PR lane) it skips before booting anything, so
 // zero specs run and no CI resources are consumed (D-05).

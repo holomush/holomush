@@ -16,7 +16,7 @@ To prevent collisions, every Claude Code session runs in its own git worktree un
 
 ## Creating a worktree
 
-`task workspace:new -- <name>` is the canonical entry point. It:
+`mise run workspace:new -- <name>` is the canonical entry point. It:
 
 - Resolves the main repo from any cwd (via `git rev-parse`)
 - Runs `git fetch origin` first so `origin/main` is fresh
@@ -24,32 +24,32 @@ To prevent collisions, every Claude Code session runs in its own git worktree un
 - Is idempotent on re-invocation (just prints the existing path)
 
 ```bash
-task workspace:new -- my-feature
+mise run workspace:new -- my-feature
 # → /Volumes/Code/github.com/holomush/.worktrees/my-feature
 ```
 
 ## For agents
 
-Run `task workspace:new -- <name>`, then `cd` into the printed path. Sub-agents launched via the `Task` tool inherit the parent's worktree; the parent MUST NOT dispatch parallel `Task` calls that edit the same files.
+Run `mise run workspace:new -- <name>`, then `cd` into the printed path. Sub-agents launched via the `Task` tool inherit the parent's worktree; the parent MUST NOT dispatch parallel `Task` calls that edit the same files.
 
 ## For humans
 
-Use a `claude-iso` shell function that wraps `task workspace:new` + `cd` + `exec claude` in one command. Drop one of the snippets below into your shell rc.
+Use a `claude-iso` shell function that wraps `mise run workspace:new` + `cd` + `exec claude` in one command. Drop one of the snippets below into your shell rc.
 
 ### fish (`~/.config/fish/config.fish`)
 
 ```fish
 # IMPORTANT: `set var (cmd | tail -n 1); or ...` does NOT propagate the
 # failure of `cmd` because the pipeline's exit status is `tail`'s, not
-# `cmd`'s. We therefore call `task workspace:new` twice — first to check
+# `cmd`'s. We therefore call `mise run workspace:new` twice — first to check
 # the exit status, then again inside command substitution to capture the
 # path. The second call is idempotent and just prints the path for an
 # existing worktree.
 function claude-iso
     set name $argv[1]
-    task workspace:new -- $name >/dev/null
+    mise run workspace:new -- $name >/dev/null
     or return $status
-    set ws (task workspace:new -- $name | tail -n 1)
+    set ws (mise run workspace:new -- $name | tail -n 1)
     cd $ws
     or return $status
     exec claude
@@ -63,9 +63,9 @@ end
 # cmd's. Two-call pattern; second call is idempotent.
 claude-iso() {
   local name="$1"
-  task workspace:new -- "$name" >/dev/null || return $?
+  mise run workspace:new -- "$name" >/dev/null || return $?
   local ws
-  ws="$(task workspace:new -- "$name" | tail -n 1)"
+  ws="$(mise run workspace:new -- "$name" | tail -n 1)"
   cd "$ws" || return $?
   exec claude
 }
@@ -102,6 +102,6 @@ git branch -d <name>
 
 ## Troubleshooting
 
-**Stale `origin/main`** — `task workspace:new` always runs `git fetch origin` first, so creating a fresh worktree is the easiest way to get a fresh starting point.
+**Stale `origin/main`** — `mise run workspace:new` always runs `git fetch origin` first, so creating a fresh worktree is the easiest way to get a fresh starting point.
 
-**Two sessions in the main checkout** — exit one, run `task workspace:new -- <name>` for the other.
+**Two sessions in the main checkout** — exit one, run `mise run workspace:new -- <name>` for the other.

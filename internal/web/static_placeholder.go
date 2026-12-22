@@ -5,11 +5,11 @@
 
 // Default build: embed the tracked placeholder directory. This lets
 // `go build ./cmd/holomush` succeed on a fresh checkout without requiring
-// `task web:embed` to have populated internal/web/dist/ first.
+// `mise run web:embed` to have populated internal/web/dist/ first.
 //
 // The resulting binary serves a static "web bundle not built" page at / and
 // returns 404 for every other path. To produce a binary with the real
-// SvelteKit UI, use `task build` / `task docker:build` which run
+// SvelteKit UI, use `mise run build` / `mise run docker:build` which run
 // `web:embed` first and then pass `-tags realweb` to `go build`.
 
 package web

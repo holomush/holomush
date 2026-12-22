@@ -139,11 +139,11 @@ Binary plugins (`core-scenes`, `test-abac-widget`) must be compiled before
 running the whole-system suite:
 
 ```bash
-task plugin:build-all   # compile all binary plugins for linux/amd64
+mise run plugin:build-all   # compile all binary plugins for linux/amd64
 ```
 
-`task test:int` runs `plugin:build-all` automatically, so CI always has fresh
-artifacts. If you run integration tests outside `task test:int` without prior
+`mise run test:int` runs `plugin:build-all` automatically, so CI always has fresh
+artifacts. If you run integration tests outside `mise run test:int` without prior
 builds, the harness skips: locally it calls `t.Skip`; when
 `HOLOMUSH_REQUIRE_PLUGINS=1` is set (as in CI), it calls `t.Fatalf` so CI
 never silently green-skips past missing binaries.
@@ -175,7 +175,7 @@ they seed the roles their actions require — see
 
 ## Session-store testing (Docker required)
 
-Tests in `internal/grpc/`, `internal/grpc/focus/`, `internal/command/handlers/`, and `internal/session/` that exercise `session.Store`-touching logic require Docker even under `task test` — they use the `internal/testsupport/sessiontest.NewStore(t)` helper, which is backed by a fresh database on the shared Postgres testcontainer. This is the **deliberate exception** to the "SharedPostgres tests MUST be `//go:build integration`" convention (`session.Store` has exactly one implementation — `store.PostgresSessionStore` — so there is no in-memory fake to test against). See [docs/superpowers/specs/2026-05-23-remove-session-memstore-design.md](https://github.com/holomush/holomush/blob/main/docs/superpowers/specs/2026-05-23-remove-session-memstore-design.md) for the rationale.
+Tests in `internal/grpc/`, `internal/grpc/focus/`, `internal/command/handlers/`, and `internal/session/` that exercise `session.Store`-touching logic require Docker even under `mise run test` — they use the `internal/testsupport/sessiontest.NewStore(t)` helper, which is backed by a fresh database on the shared Postgres testcontainer. This is the **deliberate exception** to the "SharedPostgres tests MUST be `//go:build integration`" convention (`session.Store` has exactly one implementation — `store.PostgresSessionStore` — so there is no in-memory fake to test against). See [docs/superpowers/specs/2026-05-23-remove-session-memstore-design.md](https://github.com/holomush/holomush/blob/main/docs/superpowers/specs/2026-05-23-remove-session-memstore-design.md) for the rationale.
 
 | Requirement                                | Description                                                                                              |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |

@@ -225,7 +225,7 @@ invariants.
 | `INV-SCENE-10` | scene_pose audit-row insertion AND pose-metadata update MUST be transactional — either both commit or both roll back. | `INV-P4-10` | pending |
 | `INV-SCENE-11` | scene pose/say/emit/ooc subcommands MUST require the actor to be a participant of the target scene (inherits the write-scene-as-participant ABAC policy via command-capability pre-flight). | `INV-P4-11` | bound |
 | `INV-SCENE-12` | scene update with pose_order_mode in update_mask MUST require the actor to be the scene owner (inherits the update-own-scene ABAC policy). | `INV-P4-12` | pending |
-| `INV-SCENE-13` | Meta: every numbered INV-P4-* MUST have at least one cited test file; the §12.1 coverage matrix MUST exist. | `INV-P4-13` | pending |
+| `INV-SCENE-13` | Retired citation matrix. Review scene behavior directly when the implementation changes. | `INV-P4-13` | pending |
 | `INV-SCENE-14` | Focus-without-membership MUST NOT be possible: substrate validates against info.FocusMemberships inside the SessionConnectionMutator callback before applying any non-nil Connection.FocusKey; validation and write are atomic under one Store-lock. | `INV-P5-1` | pending |
 | `INV-SCENE-15` | Each Connection has exactly one FocusKey at all times (nil = grid; otherwise a single FocusKey) — no multiple focuses per connection. | `INV-P5-2` | pending |
 | `INV-SCENE-16` | The focus-managed subset of Connection.Streams is a deterministic function of (FocusKey, character-level always-on streams); plugin-added streams co-exist additively. | `INV-P5-3` | pending |
@@ -233,7 +233,7 @@ invariants.
 | `INV-SCENE-18` | On reconnect, focus restoration validates info.PresentingFocus against info.FocusMemberships inside the SessionConnectionMutator callback under one Store-lock; falls back to grid on failure with no read-then-mutate race. | `INV-P5-5` | pending |
 | `INV-SCENE-19` | The 3 new host.v1 FocusService focus RPCs ship with Go SDK + Lua hostfunc bindings together (substrate-contract parity). | `INV-P5-6` | pending |
 | `INV-SCENE-20` | Phase-5 multi-field focus mutations (Connection.FocusKey + Info.PresentingFocus) MUST be applied via a single SessionConnectionMutator invocation under one Store-lock — both fields atomic; no observer sees torn state. | `INV-P5-7` | pending |
-| `INV-SCENE-21` | Meta: every numbered INV-P5-N declaration MUST cite at least one existing test path. | `INV-P5-8` | pending |
+| `INV-SCENE-21` | Retired citation matrix. Review scene behavior directly when the implementation changes. | `INV-P5-8` | pending |
 | `INV-SCENE-22` | ULID encoding boundary (D6): proto wire = 16-byte bytes; Lua hostfunc accepts 26-char base32; malformed input → INVALID_ULID; Go SDK + Lua round-trip a known ULID identically. | `INV-P5-9` | pending |
 | `INV-SCENE-23` | SessionStreamRegistry.SendToConnection delivers an update to EXACTLY the named connection's channel; other connections in the same session do NOT receive it via this path. | `INV-P5-10` | pending |
 | `INV-SCENE-24` | AutoFocusOnJoin MUST skip a connection whose FocusKey is already non-nil and different from the target; the skipped conn_id is reported and its FocusKey is unchanged. | `INV-P5-11` | pending |

@@ -81,8 +81,8 @@ ensure_image() {
   if "${DOCKER}" image inspect "${image}" >/dev/null 2>&1; then
     return 0
   fi
-  log "image ${image} absent; building via 'task docker:build'"
-  (cd "${REPO_ROOT}" && task docker:build)
+  log "image ${image} absent; building via 'mise run docker:build'"
+  (cd "${REPO_ROOT}" && mise run docker:build)
   "${DOCKER}" tag holomush "${image}"
 }
 
@@ -178,7 +178,7 @@ main() {
   export DATA_DIR="${SMOKE_DATA_DIR}"
 
   # Install teardown BEFORE ensure_image: SMOKE_DATA_DIR is already minted, and a
-  # failure inside ensure_image (e.g. task docker:build) would exit via set -e
+  # failure inside ensure_image (e.g. mise run docker:build) would exit via set -e
   # before the trap exists, leaking the freshly minted temp dir under /tmp.
   trap teardown EXIT
   ensure_image

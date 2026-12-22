@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 HoloMUSH Contributors
+#MISE description = "Run unit tests (parent module + gorules analyzer module; pass package/test args after --)"
+#MISE depends = ["test:gorules"]
+set -euo pipefail
+gotestsum --format pkgname -- -race -count=1 "${@:-./...}"

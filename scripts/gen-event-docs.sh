@@ -43,7 +43,7 @@ for plugin_path in "$plugin_dir"/*/; do
     out="$out_dir/$plugin.md"
     {
         printf -- '---\ntitle: "%s — events"\n---\n\n' "$plugin"
-        printf "_Auto-generated from \`plugins/%s/plugin.yaml\` by \`task docs:gen-events\`. Do not edit._\n\n" "$plugin"
+        printf "_Auto-generated from \`plugins/%s/plugin.yaml\` by \`mise run docs:gen-events\`. Do not edit._\n\n" "$plugin"
         printf "| Event type | Sensitivity | Description |\n"
         printf "| --- | --- | --- |\n"
         echo "$listing" | awk '{
@@ -67,7 +67,7 @@ done
     for plugin_md in "$out_dir"/*.md; do
         [[ -f "$plugin_md" ]] || continue
         plugin="$(basename "$plugin_md" .md)"
-        printf -- "- [%s](events/%s.md)\n" "$plugin" "$plugin"
+        printf -- "- [%s](/reference/events/%s/)\n" "$plugin" "$plugin"
     done
 } > "$repo_root/site/src/content/docs/reference/events.md"
 

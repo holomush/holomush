@@ -5,7 +5,7 @@
 
 // This file adds the single-principal subject-scoping proof (CLUSTER-02) to the
 // external-mode boot suite. It proves scoping from BOTH sides in one CI-backed
-// package (gated by `task test:int`, D-06), with no runbook-manual fallback:
+// package (gated by `mise run test:int`, D-06), with no runbook-manual fallback:
 //
 //   - Case A (over-scoped): a plain NATS node with no account restrictions is
 //     default-open, so VerifyAccountScoping refuses it with

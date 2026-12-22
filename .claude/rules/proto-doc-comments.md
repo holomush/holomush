@@ -13,7 +13,7 @@ paths:
 Every message, field, RPC, service, enum, and enum value MUST carry a leading
 doc comment. Enforced unconditionally by buf's `COMMENTS` lint category plus a
 name-echo quality gate (`test/meta/proto_doc_comments_test.go`), both run by
-`task lint:proto`. There is no exemption mechanism: a new proto element with no
+`mise run lint:proto`. There is no exemption mechanism: a new proto element with no
 leading comment fails the build.
 
 ## What a good comment says
@@ -43,8 +43,8 @@ change the schema as part of SP0.
 
 There is no ratchet — enforcement is unconditional. A new proto (or any new
 element on an existing one) MUST be fully documented in the same change that
-introduces it; `task lint:proto` fails otherwise. Document every element,
-ground each comment in its Go handler, then confirm `task lint:proto` is green.
+introduces it; `mise run lint:proto` fails otherwise. Document every element,
+ground each comment in its Go handler, then confirm `mise run lint:proto` is green.
 
 > The SP0 rollout used a temporary per-proto `lint.ignore_only.COMMENTS` ratchet
 > plus an `api/proto/doc-ratchet.yaml` registry to bring the existing 14 protos

@@ -49,40 +49,40 @@ DENY_PAT='"permissionDecision": *"deny"'
 
 # --- deny mode: each matched task name in the MAIN session is denied ---
 for name in test test:int test:cover lint build; do
-  expect_case "deny-$name" deny "$(mkinput "task $name")" 0 "$DENY_PAT" ""
+  expect_case "deny-$name" deny "$(mkinput "mise run $name")" 0 "$DENY_PAT" ""
 done
-expect_case "deny-test-with-args" deny "$(mkinput 'task test -- ./internal/command/')" 0 "$DENY_PAT" ""
-expect_case "deny-chained" deny "$(mkinput 'cd foo && task test')" 0 "$DENY_PAT" ""
-expect_case "deny-names-local-check" deny "$(mkinput 'task lint')" 0 'local-check' ""
+expect_case "deny-test-with-args" deny "$(mkinput 'mise run test -- ./internal/command/')" 0 "$DENY_PAT" ""
+expect_case "deny-chained" deny "$(mkinput 'cd foo && mise run test')" 0 "$DENY_PAT" ""
+expect_case "deny-names-local-check" deny "$(mkinput 'mise run lint')" 0 'local-check' ""
 
 # --- NOT matched: excluded names run untouched ---
 for name in test:verbose test:e2e lint:go lint:proto docs:build fmt; do
-  expect_case "allow-$name" deny "$(mkinput "task $name")" 0 "" ""
+  expect_case "allow-$name" deny "$(mkinput "mise run $name")" 0 "" ""
 done
 
 # --- subagent (agent_id present): all offload rules skipped ---
-expect_case "subagent-skip" deny "$(mkinput 'task test' 'agent-abc123')" 0 "" ""
+expect_case "subagent-skip" deny "$(mkinput 'mise run test' 'agent-abc123')" 0 "" ""
 
 # --- escape hatch ---
-expect_case "exempt" deny "$(mkinput 'task test # offload-exempt')" 0 "" ""
+expect_case "exempt" deny "$(mkinput 'mise run test # offload-exempt')" 0 "" ""
 
 # --- pr-prep family: never denied, soft stderr nudge only ---
 for name in pr-prep pr-prep:full pr-prep:docs; do
-  expect_case "prprep-$name" deny "$(mkinput "task $name")" 0 "" 'local-pr-prep'
+  expect_case "prprep-$name" deny "$(mkinput "mise run $name")" 0 "" 'local-pr-prep'
 done
 
 # --- nudge mode: matched names nudge on stderr, no deny JSON ---
-expect_case "nudge-mode" nudge "$(mkinput 'task test')" 0 "" 'local-check'
+expect_case "nudge-mode" nudge "$(mkinput 'mise run test')" 0 "" 'local-check'
 
 # --- pre-existing rules unaffected: raw go test still exit-2 blocked ---
-expect_case "go-test-still-blocked" deny "$(mkinput 'go test ./...')" 2 "" "task test"
+expect_case "go-test-still-blocked" deny "$(mkinput 'go test ./...')" 2 "" "mise run test"
 
 # --- documented-limitation pins (Known limitations block in the hook) ---
 # Control-flow body exemption: task inside do…done is depth>0, not matched.
-expect_case "loopbody-exempt-documented" deny "$(mkinput 'for i in 1; do task test; done')" 0 "" ""
+expect_case "loopbody-exempt-documented" deny "$(mkinput 'for i in 1; do mise run test; done')" 0 "" ""
 # Exempt token is a raw-command substring check: a quoted occurrence anywhere
 # exempts all task segments in the command.
-expect_case "exempt-substring-documented" deny "$(mkinput 'git commit -m "see # offload-exempt docs" && task test')" 0 "" ""
+expect_case "exempt-substring-documented" deny "$(mkinput 'git commit -m "see # offload-exempt docs" && mise run test')" 0 "" ""
 
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

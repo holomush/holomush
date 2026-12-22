@@ -4,7 +4,7 @@
 # E2E test overlay. Adds a Playwright container that runs tests against
 # the gateway over the internal Docker network — no host port mapping needed.
 #
-# Usage: task test:e2e
+# Usage: mise run test:e2e
 
 services:
   postgres:
