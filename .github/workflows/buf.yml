@@ -21,6 +21,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: mise run lint:proto
-      - run: buf push
+      - run: buf push --exclude-unnamed
         env:
           BUF_TOKEN: ${{ secrets.BUF_TOKEN }}
