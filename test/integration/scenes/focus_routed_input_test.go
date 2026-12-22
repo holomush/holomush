@@ -292,7 +292,7 @@ var _ = Describe("holomush-g1qcw.6: focus-routed pose keeps grid routing when un
 
 // holomush-g1qcw.8: verify.substitute-for-E2E — the web TERMINAL surface was
 // not exercised by a Playwright spec here because the compose e2e stack
-// (task test:e2e) requires a from-scratch `task docker:build` (web:embed +
+// (mise run test:e2e) requires a from-scratch `mise run docker:build` (web:embed +
 // plugin:build-all + a full image build) — disproportionate for a
 // verify-only bead whose real question ("does the redirect cover raw
 // terminal input, sigils included?") is already answered at this

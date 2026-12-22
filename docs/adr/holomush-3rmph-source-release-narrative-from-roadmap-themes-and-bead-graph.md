@@ -9,7 +9,7 @@
 # Source release narrative from roadmap themes and bead graph, not raw-commit clustering
 
 **Date:** 2026-06-28
-**Status:** Accepted
+**Status:** Superseded by holomush-i5145
 **Decision:** holomush-3rmph
 **Deciders:** HoloMUSH Contributors
 

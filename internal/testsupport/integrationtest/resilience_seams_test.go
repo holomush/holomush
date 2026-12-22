@@ -18,7 +18,7 @@ import (
 // and shared-database seams, but it self-skips off the gating CI lane
 // (quarantinetest.Enabled(), D-05). These tests give the seams gating-CI
 // coverage directly — a deterministic single/two-replica boot with no chaos —
-// so a regression in the harness wiring is caught in the normal `task test:int`
+// so a regression in the harness wiring is caught in the normal `mise run test:int`
 // run rather than only nightly.
 
 // TestStartOptionsApplyToConfig verifies each resilience StartOption mutates the

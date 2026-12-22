@@ -5,7 +5,7 @@
 # command call from a bare subject string to HumanCaller(<subject>), UNQUALIFIED,
 # in files declaring `package world`.
 #
-# Prerequisite: ast-grep 0.45.1 or later. It is NOT installed by `task setup`
+# Prerequisite: ast-grep 0.45.1 or later. It is NOT installed by `mise run setup`
 # and is NOT present in CI — this is a local developer step, never a CI gate.
 #
 # Preview:  ast-grep scan -r scripts/codemod/world-caller-arg2-internal.yml .

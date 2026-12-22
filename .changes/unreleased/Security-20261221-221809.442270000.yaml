@@ -1,0 +1,3 @@
+kind: Security
+body: Sandbox deployments now require a release signed from its exact tag and a trusted SSH host key. Set SANDBOX_SSH_HOST_KEY before deployment. Releases signed from main cannot pass the new verification step.
+time: 2026-12-21T22:18:09.44227-05:00

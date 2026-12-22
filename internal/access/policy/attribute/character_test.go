@@ -45,7 +45,7 @@ func (m *mockCharacterRepository) Get(ctx context.Context, id ulid.ULID) (*world
 
 // Create carries the charname.Admitted admission token because
 // world.CharacterRepository's only name parameters are tokens. This mock is
-// HAND-WRITTEN — mockery never generated it, so `task mocks:generate` does not
+// HAND-WRITTEN — mockery never generated it, so `mise run mocks:generate` does not
 // repair it, and it is untagged, so only ./internal/access/... compiles it.
 func (m *mockCharacterRepository) Create(_ context.Context, _ *world.Character, _ charname.Admitted) (*wmodel.MutationDelta, error) {
 	return nil, errors.New("not implemented")

@@ -70,11 +70,11 @@ func TestSloglintPolicyMatchesSpec(t *testing.T) {
 // MUST be referenced by a test or a documented gate.
 func TestInvariantsHaveTests(t *testing.T) {
 	// INV-LP1 → TestSloglintPolicyMatchesSpec (this file).
-	// INV-LP2 → the `task lint:go` gate in CI/pr-prep (not a Go unit test;
+	// INV-LP2 → the `mise run lint:go` gate in CI/pr-prep (not a Go unit test;
 	//           the config-guard above pins the policy the gate enforces).
 	invariants := map[string]string{
 		"INV-LP1": "TestSloglintPolicyMatchesSpec",
-		"INV-LP2": "task lint:go gate (pr-prep)",
+		"INV-LP2": "mise run lint:go gate (pr-prep)",
 	}
 	for id, ref := range invariants {
 		assert.NotEmpty(t, ref, "invariant %s must have a referencing test or gate", id)

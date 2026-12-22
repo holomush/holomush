@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 HoloMUSH Contributors
+**/go.sum
+**/pnpm-lock.yaml
+**/bun.lock
+**/uv.lock
+mise.lock
+.mise/locks/**
+**/go.mod
+**/package.json
+**/pyproject.toml
+**/pnpm-workspace.yaml
+Dockerfile
+**/Dockerfile
+compose.yaml
+compose.prod.yaml
+compose.cluster.yaml

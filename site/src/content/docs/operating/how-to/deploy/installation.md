@@ -266,27 +266,26 @@ For development or customization, build from source.
 
 ### Prerequisites
 
-| Requirement | Version |
-| ----------- | ------- |
-| Go          | 1.24+   |
-| Task        | Latest  |
+Install Git and [mise](https://mise.jdx.dev/). The repository pins the build tools.
 
 ### Build
 
 ```bash
 git clone https://github.com/holomush/holomush.git
 cd holomush
-task build
+mise trust
+mise install --locked
+mise run build
 ```
 
 The binary is created at `./holomush`.
 
-### Install Development Tools
+### Install Git hooks
 
-For development, install additional tooling:
+If you plan to contribute, install the repository hooks.
 
 ```bash
-task setup
+mise run setup
 ```
 
 ## Systemd Service

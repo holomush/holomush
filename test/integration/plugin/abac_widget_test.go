@@ -121,13 +121,13 @@ var _ = Describe("Plugin ABAC Trust Boundary", func() {
 		BeforeEach(func() {
 			_, binaryPath := abacWidgetBinaryPath()
 			if _, err := os.Stat(binaryPath); os.IsNotExist(err) {
-				Skip(fmt.Sprintf("test-abac-widget binary not found at %s — run 'task plugin:build-all' first",
+				Skip(fmt.Sprintf("test-abac-widget binary not found at %s — run 'mise run plugin:build-all' first",
 					binaryPath))
 			}
 
 			pluginDir, _ := abacWidgetBinaryPath()
 			if _, err := os.Stat(filepath.Join(pluginDir, "plugin.yaml")); os.IsNotExist(err) {
-				Skip(fmt.Sprintf("plugin.yaml not found at %s/plugin.yaml — run 'task plugin:build-all' first", pluginDir))
+				Skip(fmt.Sprintf("plugin.yaml not found at %s/plugin.yaml — run 'mise run plugin:build-all' first", pluginDir))
 			}
 
 			ctx, cancel = context.WithTimeout(context.Background(), 2*time.Minute)
@@ -222,13 +222,13 @@ var _ = Describe("Plugin ABAC Trust Boundary", func() {
 		BeforeEach(func() {
 			_, binaryPath := abacWidgetBinaryPath()
 			if _, err := os.Stat(binaryPath); os.IsNotExist(err) {
-				Skip(fmt.Sprintf("test-abac-widget binary not found at %s — run 'task plugin:build-all' first",
+				Skip(fmt.Sprintf("test-abac-widget binary not found at %s — run 'mise run plugin:build-all' first",
 					binaryPath))
 			}
 
 			pluginDir, _ := abacWidgetBinaryPath()
 			if _, err := os.Stat(filepath.Join(pluginDir, "plugin.yaml")); os.IsNotExist(err) {
-				Skip(fmt.Sprintf("plugin.yaml not found at %s/plugin.yaml — run 'task plugin:build-all' first", pluginDir))
+				Skip(fmt.Sprintf("plugin.yaml not found at %s/plugin.yaml — run 'mise run plugin:build-all' first", pluginDir))
 			}
 
 			ctx, cancel = context.WithTimeout(context.Background(), 2*time.Minute)
@@ -371,13 +371,13 @@ var _ = Describe("Plugin ABAC Trust Boundary", func() {
 		BeforeEach(func() {
 			_, binaryPath := abacWidgetBinaryPath()
 			if _, err := os.Stat(binaryPath); os.IsNotExist(err) {
-				Skip(fmt.Sprintf("test-abac-widget binary not found at %s — run 'task plugin:build-all' first",
+				Skip(fmt.Sprintf("test-abac-widget binary not found at %s — run 'mise run plugin:build-all' first",
 					binaryPath))
 			}
 
 			pluginDir, _ := abacWidgetBinaryPath()
 			if _, err := os.Stat(filepath.Join(pluginDir, "plugin.yaml")); os.IsNotExist(err) {
-				Skip(fmt.Sprintf("plugin.yaml not found at %s/plugin.yaml — run 'task plugin:build-all' first", pluginDir))
+				Skip(fmt.Sprintf("plugin.yaml not found at %s/plugin.yaml — run 'mise run plugin:build-all' first", pluginDir))
 			}
 
 			ctx, cancel = context.WithTimeout(context.Background(), 2*time.Minute)
@@ -502,7 +502,7 @@ var _ = Describe("Plugin ABAC Trust Boundary", func() {
 		BeforeEach(func() {
 			_, binaryPath := abacWidgetBinaryPath()
 			if _, err := os.Stat(binaryPath); os.IsNotExist(err) {
-				Skip(fmt.Sprintf("test-abac-widget binary not found at %s — run 'task plugin:build-all' first",
+				Skip(fmt.Sprintf("test-abac-widget binary not found at %s — run 'mise run plugin:build-all' first",
 					binaryPath))
 			}
 

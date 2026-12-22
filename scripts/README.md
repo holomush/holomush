@@ -77,7 +77,7 @@ hand-migrated surfaces, and the measured baselines, lives in
 
 ### Prerequisites
 
-- `ast-grep` 0.45.1+ (`ast-grep --version`) — **not** installed by `task setup`
+- `ast-grep` 0.45.1+ (`ast-grep --version`) — **not** installed by `mise run setup`
   and **not** present in CI. These rules are a local developer step, never a CI
   gate.
 

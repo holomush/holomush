@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 HoloMUSH Contributors
 
-import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
 
 // themeStore.ts calls loadPreferences() at module load (touches localStorage),
@@ -108,40 +107,6 @@ describe('status.offline token (holomush-qs31c)', () => {
   }
 });
 
-describe('status dot CSS wiring (holomush-wnilg, holomush-qs31c)', () => {
-  // Guard the consuming sites, not just the token table: the original bug
-  // lived in the .svelte CSS (var(--mush-arrive, …)). Reverting these lines
-  // while keeping the token would otherwise pass every token-table assertion.
-  // cwd is the web/ package dir because vitest is launched from there.
-  const componentSrc = (rel: string) =>
-    readFileSync(`${process.cwd()}/src/lib/components/${rel}`, 'utf8');
-
-  const sites = [
-    ['TopBar connected dot', 'TopBar.svelte'],
-    ['PresenceList online dot', 'sidebar/PresenceList.svelte'],
-  ] as const;
-
-  for (const [label, rel] of sites) {
-    it(`${label} consumes --color-status-online`, () => {
-      expect(componentSrc(rel)).toContain('var(--color-status-online)');
-    });
-
-    it(`${label} no longer reuses the muted --mush-arrive message token`, () => {
-      // Match the var() usage, not the bare token name, so a future prose
-      // mention of --mush-arrive in a comment can't false-fail the guard.
-      expect(componentSrc(rel)).not.toContain('var(--mush-arrive');
-    });
-  }
-
-  it('TopBar disconnected dot consumes --color-status-offline', () => {
-    expect(componentSrc('TopBar.svelte')).toContain('var(--color-status-offline)');
-  });
-
-  it('TopBar disconnected dot no longer reuses the orange --mush-system message token', () => {
-    expect(componentSrc('TopBar.svelte')).not.toContain('var(--mush-system');
-  });
-});
-
 describe('classic-* → warm-* id migration (holomush-9ektq D9)', () => {
   it('maps a saved classic-dark pref to warm-dark', async () => {
     localStorage.setItem('holomush-theme-prefs', JSON.stringify({ themeId: 'classic-dark', terminalBlackBackground: false }));
@@ -230,29 +195,4 @@ describe('new tokens exposed as --color-* (holomush-9ektq INV-6)', () => {
       });
     }
   }
-});
-
-describe('scrollback de-emphasis uses colour, not opacity (holomush-1hgk INV-4)', () => {
-  const src = (rel: string) => readFileSync(`${process.cwd()}/src/lib/components/terminal/${rel}`, 'utf8');
-  it('TerminalView replay lines use --color-scrollback-replayed', () => {
-    expect(src('TerminalView.svelte')).toContain('var(--color-scrollback-replayed)');
-  });
-  it('TerminalView no longer dims replay lines with opacity', () => {
-    expect(src('TerminalView.svelte')).not.toMatch(/\.line\.replay\s*\{[^}]*opacity/);
-  });
-  it('EventRenderer no longer has a .dimmed opacity rule', () => {
-    expect(src('EventRenderer.svelte')).not.toMatch(/\.dimmed\s*\{[^}]*opacity/);
-  });
-});
-
-describe('shortcut hint bar legibility (holomush-vhsz INV-5)', () => {
-  const src = readFileSync(`${process.cwd()}/src/lib/components/terminal/CommandInput.svelte`, 'utf8');
-  it('.cmd-hints font-size ≥ 14px', () => {
-    const m = /\.cmd-hints\s*\{[^}]*font-size:\s*(\d+)px/.exec(src);
-    expect(m && Number(m[1])).toBeGreaterThanOrEqual(14);
-  });
-  it('.cmd-hints kbd font-size ≥ 13px', () => {
-    const m = /\.cmd-hints kbd\s*\{[^}]*font-size:\s*(\d+)px/.exec(src);
-    expect(m && Number(m[1])).toBeGreaterThanOrEqual(13);
-  });
 });

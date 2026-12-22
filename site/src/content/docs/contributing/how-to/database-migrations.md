@@ -76,7 +76,7 @@ The down section MUST fully undo the up section so round-trip tests pass.
 4. Run the test suite:
 
 ```bash
-task test && task lint && task test:int
+mise run test && mise run lint && mise run test:int
 ```
 
 ### Dollar-quoted bodies
@@ -104,7 +104,7 @@ migrations carry wrapped blocks, 24 blocks in total, and `000052` alone carries
 Under goose's default transactional mode the failure is loud and atomic — the
 whole migration rolls back and nothing is recorded. Under
 `-- +goose NO TRANSACTION` the same mistake applies the migration's earlier
-statements and leaves the rest unapplied. `task test` runs
+statements and leaves the rest unapplied. `mise run test` runs
 `TestEveryDollarQuotedMigrationBodyIsWrappedInStatementBeginEnd`, which names any
 unwrapped body by file and line.
 
@@ -237,9 +237,9 @@ gives deterministic ordering at nanosecond resolution. The rejected
 alternative (`timestamp9` PG extension) is discussed in
 `docs/superpowers/specs/2026-05-22-nanosecond-timestamps-design.md`.
 
-**Enforcement:** `task lint:no-timestamptz` rejects new `TIMESTAMPTZ`/
-`TIMESTAMP` columns in post-cutoff migrations. `task lint:no-microsecond-truncate`
-rejects new `.Truncate(time.Microsecond)` calls. `task lint:no-unixnano-in-repos`
+**Enforcement:** `mise run lint:no-timestamptz` rejects new `TIMESTAMPTZ`/
+`TIMESTAMP` columns in post-cutoff migrations. `mise run lint:no-microsecond-truncate`
+rejects new `.Truncate(time.Microsecond)` calls. `mise run lint:no-unixnano-in-repos`
 rejects raw `UnixNano()` / `time.Unix(0, ...)` in repo packages.
 Escape hatch on any of the three: `-- pgnanos-exempt: <reason>` (SQL) or
 `// pgnanos-exempt: <reason>` (Go) on the same line.

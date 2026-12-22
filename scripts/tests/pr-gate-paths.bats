@@ -2,14 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 HoloMUSH Contributors
 
-# Verify scripts/pr-gate-paths.sh implements the three-valued exemption
-# contract (0 = EXEMPT, 10 = NOT EXEMPT, 1 = ERROR) against the authoritative
-# Taskfile.yaml path vars.
 #
-# Most cases run against the REAL Taskfile vars (read-only) — the matcher
-# materializes its inputs in a mktemp scratch git repo, so no real repo file is
-# ever written. The fail-loud case uses a fixture Taskfile under mktemp -d,
-# mirroring the shape of lint-docs-paths-sync.bats.
 
 setup() {
   REPO_ROOT_REAL="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
@@ -21,41 +14,18 @@ teardown() {
   rm -rf "$TMPDIR_FIX"
 }
 
-# Feed a newline-terminated path list on stdin against the real Taskfile.
 gate() {
   printf '%s\n' "$@" | "$HELPER"
 }
 
-# Same, but with zero paths (no trailing newline, genuinely empty stdin).
 gate_empty() {
   printf '' | "$HELPER"
 }
 
-# Feed a path list against a fixture REPO_ROOT.
 gate_with_root() {
   local root="$1"
   shift
   printf '%s\n' "$@" | env REPO_ROOT="$root" "$HELPER"
-}
-
-# A Taskfile carrying the two existing vars but NOT REPO_CONFIG_ONLY_PATHS.
-write_taskfile_missing_repo_config_var() {
-  cat > "$TMPDIR_FIX/Taskfile.yaml" <<'YAML'
-version: "3"
-vars:
-  DOCS_ONLY_PATHS: |
-    site/**
-    docs/**
-    **/*.md
-  DEPENDENCY_ONLY_PATHS: |
-    **/go.mod
-    **/go.sum
-
-tasks:
-  default:
-    cmds:
-      - echo hi
-YAML
 }
 
 @test "docs-only diff is exempt" {
@@ -63,11 +33,8 @@ YAML
   [ "$status" -eq 0 ]
 }
 
-@test "dependency-only diff is exempt, including root go.mod and go.tool*.mod" {
-  # Root `go.mod` and `go.tool-lint.mod` are the two shapes that defeat the
-  # alternatives rejected in RESEARCH.md (gobwas/glob and docs-paths-regex.sh).
-  # This case is the regression pin for choosing git pathspec.
-  run gate "go.mod" "a/b/go.mod" "go.tool-lint.mod" "go.tool.sum" "Dockerfile" "web/package.json" "compose.prod.yaml"
+@test "nested modules, runtime locks and Docker changes are exempt" {
+  run gate "go.mod" "a/b/go.mod" "mise.lock" "Dockerfile" "web/package.json" "compose.prod.yaml"
   [ "$status" -eq 0 ]
 }
 
@@ -96,11 +63,6 @@ YAML
   [ "$status" -eq 10 ]
 }
 
-# GitHub honors CODEOWNERS at exactly three locations: root, .github/, docs/.
-# An earlier revision of this suite asserted the opposite for docs/ — that it
-# was "an ordinary docs file" and exempt — which pinned a real hole as intended
-# behavior: `docs/**` became a self-exempting route to changing review
-# ownership. Inverted deliberately; this is a fix, not a regression.
 @test "docs/CODEOWNERS alone is never exempt — GitHub honors it there" {
   run gate "docs/CODEOWNERS"
   [ "$status" -eq 10 ]
@@ -111,8 +73,6 @@ YAML
   [ "$status" -eq 10 ]
 }
 
-# The carve-out is path-exact, not a name match: GitHub ignores a CODEOWNERS
-# file anywhere else, so flagging one would be a false positive.
 @test "a CODEOWNERS-named file GitHub ignores does not trip the carve-out" {
   run gate "internal/CODEOWNERS"
   [ "$status" -eq 10 ]
@@ -123,8 +83,8 @@ YAML
   [ "$status" -eq 0 ]
 }
 
-@test "Taskfile.yaml is never exempt" {
-  run gate "Taskfile.yaml"
+@test "mise.toml is never exempt" {
+  run gate "mise.toml"
   [ "$status" -eq 10 ]
 }
 
@@ -149,23 +109,23 @@ YAML
   [ "$status" -eq 0 ]
 }
 
-@test "empty changed-file list is a deliberate exempt verdict" {
+@test "empty input fails closed" {
   run gate_empty
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"empty changed-file list"* ]]
+  [ "$status" -eq 1 ]
 }
 
-@test "a Taskfile missing REPO_CONFIG_ONLY_PATHS exits 1, not 0 and not 10" {
-  # awk returns zero lines with exit 0 on a missing key. Without this guard the
-  # matcher would silently treat a broken config as "no exclusions".
-  write_taskfile_missing_repo_config_var
+@test "missing policy fails closed" {
   run gate_with_root "$TMPDIR_FIX" "site/index.md"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"REPO_CONFIG_ONLY_PATHS"* ]]
 }
 
 @test "a mixed diff is not exempt and names the offending file" {
   run gate "site/index.md" "internal/foo.go"
   [ "$status" -eq 10 ]
   [[ "$output" == *"internal/foo.go"* ]]
+}
+
+@test "a scripts manifest can change the gate" {
+  run gate "scripts/pyproject.toml"
+  [ "$status" -eq 10 ]
 }

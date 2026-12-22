@@ -21,7 +21,7 @@ func TestFileServer_Embedded_ServesIndex(t *testing.T) {
 	handler.ServeHTTP(rec, req)
 	assert.Equal(t, http.StatusOK, rec.Code)
 	// internal/web/dist/ contains either the placeholder stub tracked in
-	// git or the real SvelteKit bundle produced by `task web:embed`. Both
+	// git or the real SvelteKit bundle produced by `mise run web:embed`. Both
 	// are valid HTML documents, so assert on the HTML shape rather than
 	// bundle-specific markers that only exist after a build.
 	assert.Contains(t, rec.Body.String(), "<!doctype html>")

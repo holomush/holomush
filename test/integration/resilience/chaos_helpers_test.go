@@ -114,7 +114,7 @@ func reportVerdict(line string) {
 
 // The suite's verdict lines (M12-VERDICT: / CHAOS-VERDICT:) are added as Ginkgo
 // report entries by reportVerdict. gotestsum's `--format pkgname` (the
-// `task test:int` default) suppresses a PASSING test's stdout, so those lines do
+// `mise run test:int` default) suppresses a PASSING test's stdout, so those lines do
 // not appear on a green run's console. This ReportAfterSuite is the reliable
 // capture channel: when RESILIENCE_VERDICT_LOG names a path, every verdict report
 // entry is written there verbatim, so the run's evidence is quotable regardless

@@ -46,7 +46,7 @@ app-tile mark and a `>holomush_` monospace command-line wordmark. Full design:
 
 The identity marks are frozen against accidental drift by a committed SHA-256
 manifest at `site/src/assets/brand/brand-assets.sha256`, enforced by INV-5 in
-`scripts/check-docs-ia.sh` (run via `task lint` / `docs-ia.bats`). The manifest
+`scripts/check-docs-ia.sh` (run via `mise run lint` / `docs-ia.bats`). The manifest
 pins `favicon.svg`, `logo-light.svg`, `logo-dark.svg`, `favicon.png`,
 `apple-touch-icon.png`, and the fal.ai `og-backdrop.png` source.
 

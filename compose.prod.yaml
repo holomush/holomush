@@ -52,7 +52,7 @@ services:
       retries: 10
 
   core:
-    image: ghcr.io/holomush/holomush:${HOLOMUSH_VERSION:?Set HOLOMUSH_VERSION in .env}
+    image: ${HOLOMUSH_IMAGE:-ghcr.io/holomush/holomush:${HOLOMUSH_VERSION:?Set HOLOMUSH_VERSION in .env}}
     restart: unless-stopped
     command:
       - core
@@ -102,7 +102,7 @@ services:
       start_period: 15s
 
   gateway:
-    image: ghcr.io/holomush/holomush:${HOLOMUSH_VERSION:?Set HOLOMUSH_VERSION in .env}
+    image: ${HOLOMUSH_IMAGE:-ghcr.io/holomush/holomush:${HOLOMUSH_VERSION:?Set HOLOMUSH_VERSION in .env}}
     restart: unless-stopped
     command:
       - gateway

@@ -23,9 +23,9 @@ otherwise infer from the current git branch).
    - For each: either `gh issue close <number> -R holomush/holomush` (if done) or `gh issue comment <number> -R holomush/holomush --body "<state at end of session>"` (if continuing)
 
 3. **pr-prep gate**
-   - MUST run the fast `task pr-prep` (schema + license + lint + fmt + unit + build) green before push. Integration + E2E are required CI checks (`Integration Test`, `E2E Test`) — they gate the PR in CI, not locally. If you touched `test/integration/**`, `web/e2e/**`, or integration-tagged packages, run targeted `task test:int -- ./<domain>` or `task pr-prep:full` first (recommended, not mandatory).
+   - MUST run the fast `mise run pr-prep` (schema + license + lint + fmt + unit + build) green before push. Integration + E2E are required CI checks (`Integration Test`, `E2E Test`) — they gate the PR in CI, not locally. If you touched `test/integration/**`, `web/e2e/**`, or integration-tagged packages, run targeted `mise run test:int -- ./<domain>` or `mise run pr-prep:full` first (recommended, not mandatory).
    - If pr-prep fails: STOP, surface the failure, do not push.
-   - For `.claude/`-touching changes, additionally verify `task lint:docs-symmetry` passes (the docs-symmetry lint runs as part of `task lint`, which `task pr-prep` invokes — but call it out separately if a CLAUDE.md/AGENTS.md edit was the primary motivation).
+   - For `.claude/`-touching changes, additionally verify `mise run lint:docs-symmetry` passes (the docs-symmetry lint runs as part of `mise run lint`, which `mise run pr-prep` invokes — but call it out separately if a CLAUDE.md/AGENTS.md edit was the primary motivation).
 
 4. **Pre-push rebase**
 
@@ -34,7 +34,7 @@ otherwise infer from the current git branch).
    git rebase origin/main
    ```
 
-   Resolve any conflicts, then re-run `task pr-prep`. Never force-push a shared
+   Resolve any conflicts, then re-run `mise run pr-prep`. Never force-push a shared
    branch; use `--force-with-lease` only on your own feature branch after a
    rebase. `git reflog` recovers commits after a bad rebase/reset — check it
    before assuming work is gone.

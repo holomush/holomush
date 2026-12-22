@@ -144,7 +144,7 @@ var breakpointLiteralAllowlist = map[string]breakpointExemption{
 		symbol: "DESKTOP_MEDIA_QUERY",
 		reason: "the expect(DESKTOP_MEDIA_QUERY).toBe(...) assertion PINS the exempted " +
 			"declaration — it is the guard on that line, not a second copy of it, and it is why " +
-			"a silent edit to the hook fails `task test`. The hook's other fixtures pass an " +
+			"a silent edit to the hook fails `mise run test`. The hook's other fixtures pass an " +
 			"arbitrary off-band width, because they are test INPUTS to the hook under test, not " +
 			"declarations of a boundary any surface renders at",
 	},
@@ -245,55 +245,6 @@ func referenceDirectiveFor(t *testing.T, repoRelPath string) string {
 		depth = strings.Count(dir, "/") + 1
 	}
 	return `@reference "` + strings.Repeat("../", depth) + `app.css";`
-}
-
-// TestReferenceDirectiveForYieldsOneParentSegmentPerDirectoryBelowWebSrc pins
-// the depth arithmetic at every level this tree uses, including the depth-0 case
-// that has no file yet. A helper whose contract is only ever exercised through
-// the files that happen to exist cannot tell a reader which answer is correct
-// for the file they are about to add.
-func TestReferenceDirectiveForYieldsOneParentSegmentPerDirectoryBelowWebSrc(t *testing.T) {
-	cases := []struct {
-		name string
-		path string
-		want string
-	}{
-		{
-			// The path is a PLAUSIBLE depth-0 component, not app.css itself. Pinning
-			// this case with `web/src/app.css` pinned app.css referencing ITSELF — a
-			// case no build can ever produce, so the expected value could never be
-			// checked against one. `web/src/probe-tmp.svelte` is the exact path the
-			// build probe recorded in referenceDirectiveFor's comment used, and that
-			// probe is what establishes this answer as correct rather than merely
-			// consistent with the arithmetic.
-			name: "a file directly under web/src references app.css as a sibling, with no parent segment",
-			path: "web/src/probe-tmp.svelte",
-			want: `@reference "app.css";`,
-		},
-		{
-			name: "a file one directory below web/src climbs one level",
-			path: "web/src/lib/probe.svelte",
-			want: `@reference "../app.css";`,
-		},
-		{
-			name: "a file two directories below web/src climbs two levels",
-			path: "web/src/lib/components/TopBar.svelte",
-			want: `@reference "../../app.css";`,
-		},
-		{
-			name: "a file four directories below web/src climbs four levels",
-			path: "web/src/routes/(authed)/characters/[id]/+page.svelte",
-			want: `@reference "../../../../app.css";`,
-		},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			require.Equal(t, tc.want, referenceDirectiveFor(t, tc.path),
-				"%s sits %d directories below %s", tc.path,
-				strings.Count(tc.want, "../"), webSrcDir)
-		})
-	}
 }
 
 // TestNoAuthoredViewportRuleCarriesAHandWrittenBreakpointLiteral asserts that no

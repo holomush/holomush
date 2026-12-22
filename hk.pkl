@@ -1,0 +1,37 @@
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Builtins.pkl"
+
+steps {
+    ["conflicts"] = Builtins.check_merge_conflict
+    ["go"] {
+        glob = "**/*.go"
+        check = "drift=$(gofumpt -l {{files}}) && test -z \"$drift\""
+    }
+    ["yaml"] {
+        glob = "**/*.{yaml,yml}"
+        exclude = List(".changes/**", ".mise/locks/**", "web/pnpm-lock.yaml")
+        check = "yamlfmt -lint {{files}}"
+    }
+    ["actions"] {
+        glob = ".github/workflows/*.{yaml,yml}"
+        check = "actionlint -config-file .github/actionlint.yaml {{files}}"
+    }
+    ["openspec"] {
+        glob = "openspec/**"
+        check = "mise run lint:specs"
+    }
+    ["changes"] {
+        glob = ".changes/unreleased/*.yaml"
+        check = "python3 scripts/release.py fragments"
+    }
+}
+
+hooks {
+    ["commit-msg"] {
+        steps {
+            ["subject"] {
+                check = "cog verify \"$(head -n 1 {{commit_msg_file}})\""
+            }
+        }
+    }
+}

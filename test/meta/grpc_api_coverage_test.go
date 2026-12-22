@@ -14,14 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// SP4 (holomush-okm59): the generated gRPC API reference MUST cover every
-// service in the public proto module. The original docs:proto task fed protoc
-// a hardcoded list of 5 proto files (6 of 12 services); a new service silently
-// fell out of the reference. Generation is now buf-driven over the whole
-// api/proto directory, so coverage is structural — these tests guard that the
-// mechanism stays in place and that the rendered doc actually contains every
-// service.
-
 var (
 	protoPackageDecl = regexp.MustCompile(`(?m)^package\s+([\w.]+)\s*;`)
 	// Match the service declaration by keyword + name; the opening brace may sit
@@ -71,45 +63,8 @@ func TestGRPCReferenceCoversAllServices(t *testing.T) {
 	}
 	sort.Strings(missing)
 	require.Emptyf(t, missing,
-		"grpc-api.md is missing %d service section(s): %s. Run `task docs:proto` and commit the result.",
+		"grpc-api.md is missing %d service section(s): %s. Run `mise run docs:proto` and commit the result.",
 		len(missing), strings.Join(missing, ", "))
-}
-
-// TestDocsProtoUsesBufGenerate pins the structural-coverage mechanism: the
-// docs:proto task body MUST drive generation through buf (whole-module input),
-// not a hand-maintained protoc file list that can drift out of coverage.
-func TestDocsProtoUsesBufGenerate(t *testing.T) {
-	root := findRepoRoot(t)
-	data, err := os.ReadFile(filepath.Join(root, "Taskfile.yaml"))
-	require.NoError(t, err, "read Taskfile.yaml")
-	body := taskBlock(t, string(data), "docs:proto")
-	require.Contains(t, body, "buf generate --template buf.gen.docs.yaml",
-		"docs:proto must generate via buf over the whole module (SP4 structural coverage)")
-
-	tmpl, err := os.ReadFile(filepath.Join(root, "buf.gen.docs.yaml"))
-	require.NoError(t, err, "read buf.gen.docs.yaml")
-	require.Contains(t, string(tmpl), "directory: api/proto",
-		"buf.gen.docs.yaml must input the whole api/proto module")
-}
-
-// TestDocsProtoPostProcessingApplied guards the two perl passes in docs:proto
-// that run after buf generate: the Starlight frontmatter prepend (replacing
-// protoc-gen-doc's H1) and the well-known-type link rewrite. Without these the
-// page fails to render in the docs site or carries dead `#google-protobuf-*`
-// fragment links.
-func TestDocsProtoPostProcessingApplied(t *testing.T) {
-	root := findRepoRoot(t)
-	doc, err := os.ReadFile(filepath.Join(root,
-		"site", "src", "content", "docs", "reference", "grpc-api.md"))
-	require.NoError(t, err, "read generated grpc-api.md")
-	md := string(doc)
-
-	require.True(t, strings.HasPrefix(md, "---\ntitle: \"gRPC API Reference\"\n---\n"),
-		"frontmatter prepend pass did not run (docs:proto perl H1-strip)")
-	require.Contains(t, md, "https://protobuf.dev/reference/protobuf/google.protobuf/",
-		"well-known-type link rewrite produced no protobuf.dev links")
-	require.NotContains(t, md, "#google-protobuf-",
-		"raw protoc-gen-doc google.protobuf anchors remain — link rewrite pass did not run")
 }
 
 // protoServices returns the sorted, de-duplicated services declared in the

@@ -16,7 +16,8 @@
     "**/node_modules",
     "**/vendor",
     "**/dist",
-    "**/.git"
+    "**/.git",
+    ".mise/locks/**"
   ],
   "plugins": [
     "https://plugins.dprint.dev/json-0.19.3.wasm",

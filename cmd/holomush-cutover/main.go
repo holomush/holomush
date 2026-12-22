@@ -9,7 +9,7 @@
 //
 // Usage:
 //
-//	DATABASE_URL=postgres://... NATS_URL=nats://... task migrate:plugin-actors-cutover
+//	DATABASE_URL=postgres://... NATS_URL=nats://... mise run migrate:plugin-actors-cutover
 //
 // NATS_STREAM_NAME defaults to "EVENTS" (the canonical stream name for
 // this project; see internal/eventbus.StreamName).

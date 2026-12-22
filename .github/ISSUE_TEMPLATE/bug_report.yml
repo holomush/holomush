@@ -76,7 +76,7 @@ body:
       label: Deployment method
       options:
         - Docker Compose
-        - Local development (`task dev`)
+        - Local development (`mise run dev`)
         - Prebuilt binary
         - Kubernetes
         - Other (describe below)
@@ -126,7 +126,7 @@ body:
       description: |
         Exact steps that trigger the behavior. Include the command or request used.
       placeholder: |
-        1. Start the server with `task dev`
+        1. Start the server with `mise run dev`
         2. Connect via telnet on port 4000
         3. Create a character and move to a location with two exits
         4. Run `look`

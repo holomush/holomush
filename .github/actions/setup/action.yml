@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+name: HoloMUSH tools
+description: Install the locked project toolchain
+runs:
+  using: composite
+  steps:
+    - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      with:
+        version: "2026.12.14"
+        install: false
+    - shell: bash
+      run: mise install --locked

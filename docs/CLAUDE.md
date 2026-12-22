@@ -70,7 +70,7 @@ func example() error {
 | **MUST** align columns          | All pipes in a column must vertically align      |
 | **MUST** have header separators | Include separator row with dashes after headers  |
 | **MUST** have consistent style  | Use "aligned" style with spaces around cell text |
-| **SHOULD** run `task fmt`       | rumdl auto-formats tables to correct alignment   |
+| **SHOULD** run `mise run fmt`       | rumdl auto-formats tables to correct alignment   |
 
 Example of properly aligned table:
 
@@ -86,7 +86,7 @@ Common table errors:
 - **MD060**: Table column style - pipes not aligned or missing spaces
 - **MD056**: Table column count - mismatched column counts between rows
 
-Fix table alignment issues by running `task fmt` which uses rumdl to auto-format.
+Fix table alignment issues by running `mise run fmt` which uses rumdl to auto-format.
 
 ## Document Structure
 
@@ -155,13 +155,13 @@ Content here
 | MD032: Blanks around lists  | Add blank line before/after lists           |
 | MD040: No language          | Add language to code fence                  |
 | MD056: Table column count   | Ensure all rows have same number of columns |
-| MD060: Table column style   | Run `task fmt` to fix pipe alignment        |
+| MD060: Table column style   | Run `mise run fmt` to fix pipe alignment        |
 
 ## Local quality checks
 
-Run `task fmt` to format and apply license headers, and
-`task pr-prep` to mirror the full CI gate before pushing. Documentation changes
-MUST pass `task lint:markdown`.
+Run `mise run fmt` to format and apply license headers, and
+`mise run pr-prep` to run the local gate before pushing. Documentation changes
+MUST pass `mise run lint:markdown`.
 
 To check a single file:
 

@@ -18,6 +18,13 @@ paths:
 
 This file auto-loads when editing test files. The high-level testing posture is in `CLAUDE.md`; the operational detail lives here.
 
+## What to test
+
+Exercise behavior HoloMUSH controls. Before adding a case, name the project defect
+that makes it fail. Do not test another test, a fixture, a test helper, a dependency's
+own behavior or the wording of documentation. Use the existing linters for syntax.
+Review prose with the change. Test a command by observing its result and side effects.
+
 ## Coverage
 
 codecov measures coverage at two granularities — **patch** (the lines your PR
@@ -28,7 +35,7 @@ so there is no per-package coverage floor to satisfy.
 | ----------- | ----------- |
 | **SHOULD** cover changed lines to 80% | codecov's `patch` status targets 80% coverage on changed lines (`threshold: 5%`). It POSTS a status on the PR but is **not** a required protect-main check today — it does not block merges. It becomes a merge gate only when added to the protect-main ruleset (`11923801`). |
 | **MUST NOT** lower whole-repo coverage | codecov's `project` status is a rising-floor ratchet (`target: auto, threshold: 1%`) — a PR MUST NOT drop project coverage more than 1 percentage point below the base commit. Legacy code is not retroactively blocked. Also POSTED, not currently required. |
-| **MUST** run `task test:cover` | Verify coverage locally before completing work. |
+| **MUST** run `mise run test:cover` | Verify coverage locally before completing work. |
 
 The required protect-main checks are [Build, Lint, Test, Integration Test, E2E
 Test, Vuln] plus Conventional Commit (PR title). Classic
@@ -38,7 +45,7 @@ authoritative.
 
 ## Integration Tests and Refactoring
 
-`task test` does NOT compile `//go:build integration` files. When refactoring shared types, interfaces, or packages, always run `task test:int` to catch breakage that unit tests miss.
+`mise run test` does NOT compile `//go:build integration` files. When refactoring shared types, interfaces, or packages, always run `mise run test:int` to catch breakage that unit tests miss.
 
 ## Test Files
 
@@ -94,12 +101,12 @@ Test engines: policytest.GrantEngine / AllowAll / DenyAll / ErrorEngine — exam
 
 | Tier | Dependencies | Runner | Build tag |
 | --- | --- | --- | --- |
-| unit | none | `task test` | (none) |
-| bus-integration | embedded NATS (`eventbustest`) | `task test:int` | `//go:build integration` |
-| audit-integration | embedded NATS + Postgres testcontainer | `task test:int` | `//go:build integration` |
-| full-stack integration | embedded NATS + Postgres + `CoreServer` (+ optional in-tree plugins via `WithInTreePlugins()`) | `task test:int` | `//go:build integration` |
-| external-NATS integration | a **real** single-node NATS JetStream container + per-replica `*nats.Conn` (`internal/testsupport/natstest`), + Postgres/`CoreServer` as needed | `task test:int` | `//go:build integration` |
-| **E2E** | full Docker stack driven through a real client (browser) | `task test:e2e` | (Playwright) |
+| unit | none | `mise run test` | (none) |
+| bus-integration | embedded NATS (`eventbustest`) | `mise run test:int` | `//go:build integration` |
+| audit-integration | embedded NATS + Postgres testcontainer | `mise run test:int` | `//go:build integration` |
+| full-stack integration | embedded NATS + Postgres + `CoreServer` (+ optional in-tree plugins via `WithInTreePlugins()`) | `mise run test:int` | `//go:build integration` |
+| external-NATS integration | a **real** single-node NATS JetStream container + per-replica `*nats.Conn` (`internal/testsupport/natstest`), + Postgres/`CoreServer` as needed | `mise run test:int` | `//go:build integration` |
+| **E2E** | full Docker stack driven through a real client (browser) | `mise run test:e2e` | (Playwright) |
 
 "E2E" means the Playwright browser suite — a test that crosses the real user
 boundary. The Ginkgo `test:int` suite is **integration** (it calls Go/gRPC APIs
@@ -120,7 +127,7 @@ Production code MUST NOT import `eventbustest`, `internal/core/coretest`, or
 
 ### Quarantine
 
-Known-flaky integration and E2E specs are quarantined so they self-skip in gating CI and in `task pr-prep:full`, running only nightly or locally with `HOLOMUSH_RUN_QUARANTINED=1`. Quarantine is for **flakiness with an open GitHub issue** — never for a real failure.
+Known-flaky integration and E2E specs are quarantined so they self-skip in gating CI and in `mise run pr-prep:full`, running only nightly or locally with `HOLOMUSH_RUN_QUARANTINED=1`. Quarantine is for **flakiness with an open GitHub issue** — never for a real failure.
 
 Quarantine is for flakiness with an open GitHub issue and no reproducible cause; if the root cause is known, fix it — do NOT quarantine it.
 
@@ -132,7 +139,7 @@ Quarantine is for flakiness with an open GitHub issue and no reproducible cause;
 | Ginkgo | `if !quarantinetest.Enabled() { Skip("quarantined: holomush-xxxx") }` |
 | Playwright | `{ tag: ['@quarantine', '@holomush-xxxx'] }` |
 
-Every marker MUST have a corresponding row in `test/quarantine.yaml` with an `issue:` field citing an open GitHub issue; the marker token (`holomush-xxxx` for legacy rows, `holomush-i<issue#>` for new ones) is the bijection key (meta-test INV-2 at `test/meta/quarantine_registry_test.go`). `task quarantine:audit` flags rows whose cited issue is closed.
+Every marker MUST have a corresponding row in `test/quarantine.yaml` with an `issue:` field citing an open GitHub issue; the marker token (`holomush-xxxx` for legacy rows, `holomush-i<issue#>` for new ones) is the bijection key (meta-test INV-2 at `test/meta/quarantine_registry_test.go`). `mise run quarantine:audit` flags rows whose cited issue is closed.
 
 Production code MUST NOT import `quarantinetest` — enforced by depguard.
 
@@ -150,7 +157,7 @@ See [site/src/content/docs/contributing/how-to/quarantine.md](../../site/src/con
 **Run integration tests:**
 
 ```bash
-task test:int
+mise run test:int
 ```
 
 Deep reference: .claude/rules/references/testing-detail.md (read on demand).

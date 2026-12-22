@@ -12,7 +12,7 @@ helper catalog, see
 [Integration test harness reference](/contributing/reference/integration-test-harness/).
 
 > **Tier vocabulary:** "E2E" is reserved for the Playwright browser suite
-> (`task test:e2e`). Ginkgo suites run via `task test:int` are **integration**
+> (`mise run test:e2e`). Ginkgo suites run via `mise run test:int` are **integration**
 > tests — including this harness, which is "full-stack integration". See the
 > canonical tier table in `.claude/rules/testing.md`.
 
@@ -22,7 +22,7 @@ If a test only needs a `session.Store` — not the whole stack — it should rea
 for `internal/testsupport/sessiontest.NewStore(t)`. It returns a store backed by
 a fresh database on the shared Postgres testcontainer and deliberately skips the
 `//go:build integration` tag, which makes it the one sanctioned exception to
-"anything using `SharedPostgres` is integration-tagged." Because `task test`
+"anything using `SharedPostgres` is integration-tagged." Because `mise run test`
 runs these tests, the packages that use them — `internal/grpc/`,
 `internal/grpc/focus/`, `internal/command/handlers/`, and `internal/session/` —
 need Docker running locally. (`session.Store` has a single implementation,

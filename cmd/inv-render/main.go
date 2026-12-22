@@ -53,7 +53,7 @@ func run(regPath, mdPath string, check bool) error {
 		return nil
 	}
 	if check {
-		return fmt.Errorf("%s is out of date — run `task invariants:render` and commit the result", mdPath)
+		return fmt.Errorf("%s is out of date — run `mise run invariants:render` and commit the result", mdPath)
 	}
 	if err := os.WriteFile(mdPath, []byte(rendered), 0o644); err != nil { //nolint:gosec // G306: invariants.md is a committed doc, 0644 by repo convention
 		return fmt.Errorf("write %s: %w", mdPath, err)

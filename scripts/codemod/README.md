@@ -13,11 +13,11 @@
 
 - **ast-grep 0.45.1 or later** (`ast-grep --version`).
 
-`ast-grep` is **not** installed by `task setup` and is **not** present in CI.
+`ast-grep` is **not** installed by `mise run setup` and is **not** present in CI.
 These rules are a **local developer step, never a CI gate**. Deliberately so: a
 `task` target would fail on a fresh clone and in CI, where the tool is absent, so
 a documented prerequisite is the lower-blast-radius landing spot. Adding
-`ast-grep` to `task setup`'s brew list is a possible follow-up; it was considered
+`ast-grep` to `mise run setup`'s brew list is a possible follow-up; it was considered
 and declined here.
 
 Spell the tool **`ast-grep`** everywhere. The `sg` alias is deprecated and prints
@@ -357,7 +357,7 @@ silently swept.
 **The probe MUST NOT be run with `-U`.** It declares no rewrite.
 
 **8 is necessary but not sufficient** — the probe shares the unnamed-parameter
-blind spot above. The compiler and `task test:int` are what close that gap.
+blind spot above. The compiler and `mise run test:int` are what close that gap.
 
 ## Measured baselines
 

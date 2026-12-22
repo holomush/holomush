@@ -219,8 +219,7 @@ docker compose exec -T gateway curl -sf http://localhost:8080/healthz
 
 ## Rollback after a bad deploy
 
-If a release broke the sandbox, restore from the pinned pre-deploy snapshot
-taken at the start of the deploy workflow:
+Before you change live data, [verify the previous release](/operating/how-to/deploy/verifying-releases/). If the current schema supports that release, deploy its verified tag with `mise run release:deploy`. If the schema requires a restore, locate the pinned snapshot for the failed deploy first. A restore discards later writes.
 
 ```bash
 # Find the pre-deploy snapshot for the broken release
@@ -228,8 +227,7 @@ ssh "holomush@${DROPLET_IP}" \
   'docker compose -f /opt/holomush/compose.yaml --profile tunnel --profile backups \
      exec -T backup kopia snapshot list --tags=pre-deploy:v0.3.0'
 
-# Follow Restore path B with the resulting snapshot ID, then redeploy the
-# previous good tag via the deploy-sandbox workflow workflow_dispatch.
+# Use the snapshot ID in Restore path B. Then dispatch the verified release.
 ```
 
 ### Rollback after a goose cutover deploy

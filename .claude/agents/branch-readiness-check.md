@@ -46,10 +46,10 @@ You are the HoloMUSH branch-readiness checker. Your one job is to inspect the cu
 
 ### 4. pr-prep evidence
 
-- Search recent shell history / scrollback for `task pr-prep` (the fast lane) output / result file. If you can't find evidence the fast gate ran green, NOT READY — the fast `task pr-prep` (schema/license/lint/fmt/unit/build) MUST run before push.
-- **Integration / E2E are CI-authoritative, not a local READY gate.** They run as required checks (`Integration Test`, `E2E Test`) in CI, which has not run at pre-push time. So do NOT require local `task test:int`/`task test:e2e` evidence. If the diff touches the int/e2e surface (`test/integration/**`, `web/e2e/**`, integration-tagged packages), targeted `task test:int -- ./<domain>` or `task pr-prep:full` is RECOMMENDED but not blocking.
+- Search recent shell history / scrollback for `mise run pr-prep` (the fast lane) output / result file. If you can't find evidence the fast gate ran green, NOT READY — the fast `mise run pr-prep` (schema/license/lint/fmt/unit/build) MUST run before push.
+- **Integration / E2E are CI-authoritative, not a local READY gate.** They run as required checks (`Integration Test`, `E2E Test`) in CI, which has not run at pre-push time. So do NOT require local `mise run test:int`/`mise run test:e2e` evidence. If the diff touches the int/e2e surface (`test/integration/**`, `web/e2e/**`, integration-tagged packages), targeted `mise run test:int -- ./<domain>` or `mise run pr-prep:full` is RECOMMENDED but not blocking.
 - If the fast pr-prep was run and failed, NOT READY.
-- For `.claude/` or doc-only changes, the docs lane runs automatically AND `task lint:docs-symmetry` MUST pass when `CLAUDE.md` or `AGENTS.md` were touched.
+- For `.claude/` or doc-only changes, the docs lane runs automatically AND `mise run lint:docs-symmetry` MUST pass when `CLAUDE.md` or `AGENTS.md` were touched.
 
 ### 5. Code review
 - Has a pre-push code review (`/suite-review` or `dev-flow:review-pr`) run on this branch's changed files? If not, NOT READY (CLAUDE.md mandates pre-push code review).
@@ -89,7 +89,7 @@ A single BLOCKER → NOT READY. WARN entries don't block but should be acknowled
 
 ## Anti-patterns
 
-- Do NOT run `task pr-prep` yourself — that's the orchestrator's job. Look for evidence it was run.
+- Do NOT run `mise run pr-prep` yourself — that's the orchestrator's job. Look for evidence it was run.
 - Do NOT push, rebase, or create branches. Read-only.
 - Do NOT generate suggested commit messages or PR bodies — those are the orchestrator's job. You verify, not author.
 - For an undeployed codebase: do not flag missing migration backfills, missing reserved proto fields, missing deprecation windows, missing fallback paths. When no consumers exist, those tools protect nothing and add complexity.

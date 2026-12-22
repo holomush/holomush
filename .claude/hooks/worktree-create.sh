@@ -4,7 +4,7 @@
 #
 # WorktreeCreate hook: maps Claude Code's `isolation: "worktree"` request to
 # a fresh git worktree under <repo-parent>/.worktrees/<name> via the existing
-# `task workspace:new -- <name>` primitive (which is idempotent and fetches
+# `mise run workspace:new -- <name>` primitive (which is idempotent and fetches
 # origin/main first).
 #
 # Contract (from https://code.claude.com/docs/en/hooks.md):
@@ -18,9 +18,9 @@
 #   1. Read stdin JSON.
 #   2. Derive a workspace NAME:
 #        - If runtime provided worktree_path/.path/.name, use its basename.
-#        - Sanitize to match the [A-Za-z0-9._-]+ regex `task workspace:new`
+#        - Sanitize to match the [A-Za-z0-9._-]+ regex `mise run workspace:new`
 #          enforces; fall back to "agent-<short-session-id>" if empty.
-#   3. Run `task workspace:new -- <NAME>`; its stdout is the absolute path.
+#   3. Run `mise run workspace:new -- <NAME>`; its stdout is the absolute path.
 #   4. Print the absolute path on stdout.
 #
 # All diagnostic output goes to stderr so it doesn't pollute the path
@@ -80,15 +80,15 @@ if [ -z "$WS_ROOT" ]; then
 fi
 cd "$WS_ROOT"
 
-# `task workspace:new` is idempotent: if .worktrees/<NAME> already exists it
+# `mise run workspace:new` is idempotent: if .worktrees/<NAME> already exists it
 # prints the path and exits 0. `task` already routes its diagnostic echoes
 # to fd 2 by default, so capturing stdout via $(...) gives us path-only on
 # our stdout. The post-check is defense-in-depth against future changes
 # to the `workspace:new` task definition.
-NEW_PATH="$(task workspace:new -- "$SAFE_NAME" | tail -n 1)"
+NEW_PATH="$(mise run workspace:new -- "$SAFE_NAME" | tail -n 1)"
 
 if [ -z "$NEW_PATH" ] || [ ! -d "$NEW_PATH" ]; then
-  echo "ERROR: worktree-create.sh: task workspace:new produced no usable path (got: '${NEW_PATH}')" >&2
+  echo "ERROR: worktree-create.sh: mise run workspace:new produced no usable path (got: '${NEW_PATH}')" >&2
   exit 1
 fi
 

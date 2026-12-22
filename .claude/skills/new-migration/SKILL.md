@@ -49,7 +49,7 @@ Where `<name>` is a snake_case description (e.g., `add_player_inventory`).
    - Use `NOT NULL` with sensible defaults
    - Use `ULID` (CHAR(26)) for entity IDs, matching the Go `ulid.ULID` type
    - Use `BIGINT` epoch-nanoseconds for all timestamps — **never** `TIMESTAMPTZ`
-     or `TIMESTAMP` (INV-STORE-1; `task lint:no-timestamptz` rejects them):
+     or `TIMESTAMP` (INV-STORE-1; `mise run lint:no-timestamptz` rejects them):
 
      ```sql
      created_at BIGINT NOT NULL DEFAULT (EXTRACT(EPOCH FROM now()) * 1e9)::BIGINT
@@ -79,14 +79,14 @@ Where `<name>` is a snake_case description (e.g., `add_player_inventory`).
    ```
 
    Without the wrapper Postgres rejects the torn fragment with
-   `unterminated dollar-quoted string`. `task test` runs
+   `unterminated dollar-quoted string`. `mise run test` runs
    `TestEveryDollarQuotedMigrationBodyIsWrappedInStatementBeginEnd`, which names
    any unwrapped body by file and line.
 
 6. **Verify** the migration compiles into the embed and passes the format guards:
 
    ```bash
-   task build && task test -- ./internal/store/
+   mise run build && mise run test -- ./internal/store/
    ```
 
 7. **Show the user** the migration number and the file path for review.

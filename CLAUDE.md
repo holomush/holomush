@@ -7,7 +7,7 @@
 
 This document provides instructions for AI coding assistants working on HoloMUSH.
 
-> **`AGENTS.md` is a relative symlink to this file** — single source of truth, so the two AI-tooling entry points (Claude Code reads `CLAUDE.md`; OpenAI/Codex reads `AGENTS.md`) cannot drift. Always edit `CLAUDE.md`. `task lint:docs-symmetry` enforces the symlink integrity (`holomush-f7t2`).
+> **`AGENTS.md` is a relative symlink to this file** — single source of truth, so the two AI-tooling entry points (Claude Code reads `CLAUDE.md`; OpenAI/Codex reads `AGENTS.md`) cannot drift. Always edit `CLAUDE.md`. `mise run lint:docs-symmetry` enforces the symlink integrity (`holomush-f7t2`).
 
 ## Project Overview
 
@@ -23,7 +23,7 @@ HoloMUSH is a modern MUSH platform: Go core with event-oriented architecture, du
 
 **Branding:** software brand (logo, favicon, palette) defined in `.claude/rules/branding.md` + `site/CLAUDE.md` — cyan tile + `>holomush_` wordmark, amber cursor only.
 
-**Build:** `task docs:setup`/`docs:serve`/`docs:build`. Sandbox ops (`game.holomush.dev`): [sandbox-operations.md](site/src/content/docs/operating/how-to/sandbox/sandbox-operations.md), [sandbox-restore.md](site/src/content/docs/operating/how-to/sandbox/sandbox-restore.md).
+**Build:** `mise run docs:setup`/`docs:serve`/`docs:build`. Sandbox ops (`game.holomush.dev`): [sandbox-operations.md](site/src/content/docs/operating/how-to/sandbox/sandbox-operations.md), [sandbox-restore.md](site/src/content/docs/operating/how-to/sandbox/sandbox-restore.md).
 
 ---
 
@@ -76,7 +76,7 @@ The GSD workflow and its slash commands are **retired** (#5069). `.planning/` is
 | 3     | `/opsx:apply`                                     | every task's own verification passes; the proposal's acceptance command passes on the branch |
 | 4     | domain gates (when applicable)                    | `crypto-reviewer` / `abac-reviewer` — READY before push        |
 | 5     | pre-push code review (see `### Code review`)      | every finding fixed or answered                                |
-| 6     | `task pr-prep` → `gh pr create`                   | `task pr-prep` green; every review thread answered             |
+| 6     | `mise run pr-prep` → `gh pr create`                   | `mise run pr-prep` green; every review thread answered             |
 | 7     | after merge: acceptance command on `main`, then `/opsx:archive` | delta specs merged into `openspec/specs/`              |
 
 Adoption is **gradual**: there is no bulk migration. An existing capability gets an `openspec/specs/` entry only when a change touches it. **Skip the loop** for small fixes (typo, dependency bump, single-file bug): issue → implementation → review → PR, with no OpenSpec change.
@@ -176,7 +176,7 @@ Use `oops` for structured errors (`oops.With(k,v).Wrap(err)`, `oops.Errorf(...)`
 | **SHOULD** include SPDX header      | YAML configs where appropriate                      |
 | **MUST NOT** add to generated files | Skip `*.pb.go`                                      |
 
-Applied by `task fmt` (via `license-eye`; `task license:check` / CI verify). Directories checked: `api/`, `cmd/`, `internal/`, `pkg/`, `plugins/`, `scripts/`.
+Applied by `mise run fmt` (via `license-eye`; `mise run license:check` / CI verify). Directories checked: `api/`, `cmd/`, `internal/`, `pkg/`, `plugins/`, `scripts/`.
 
 ### Proto Doc Comments
 
@@ -189,12 +189,12 @@ Detail in `.claude/rules/testing.md` (auto-loads on test files): coverage, ACE n
 | Always-on rule                                    | Description                                                                                                              |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | **MUST** write tests before impl                  | TDD — write the test first and watch it fail (RED) before the implementation turns it GREEN |
-| **SHOULD** cover changed lines; **MUST NOT** drop project coverage | codecov measures **patch** (changed lines, target 80%) and **project** (whole-repo, `target: auto` rising-floor ratchet, 1-point regression allowance) — **not** per-package. Both POST PR statuses but are **not** required protect-main checks today (they gate merges only when added to ruleset `11923801`). Verify locally with `task test:cover` |
-| **MUST** use Ginkgo/Gomega for full-stack integration tests | Build tag `//go:build integration`; runs via `task test:int`                                               |
-| **MUST** run `task test:int` on refactors         | `task test` does NOT compile integration files — refactors of shared types break silently otherwise                      |
+| **SHOULD** cover changed lines; **MUST NOT** drop project coverage | codecov measures **patch** (changed lines, target 80%) and **project** (whole-repo, `target: auto` rising-floor ratchet, 1-point regression allowance) — **not** per-package. Both POST PR statuses but are **not** required protect-main checks today (they gate merges only when added to ruleset `11923801`). Verify locally with `mise run test:cover` |
+| **MUST** use Ginkgo/Gomega for full-stack integration tests | Build tag `//go:build integration`; runs via `mise run test:int`                                               |
+| **MUST** run `mise run test:int` on refactors         | `mise run test` does NOT compile integration files — refactors of shared types break silently otherwise                      |
 | **MUST NOT** import `eventbustest`/`coretest`/`natstest` in production code | Production code MUST NOT import `eventbustest`/`coretest`/`natstest` (depguard-enforced); embedded NATS is correct at every test tier EXCEPT external-mode-specific behavior (external dial/fail-closed boot, single-principal scoping, multi-node per-replica invalidation, DLQ against a real broker), which MUST use a real NATS container via `internal/testsupport/natstest` |
 
-Session-store tests need Docker even under `task test` — MUST use `sessiontest.NewStore(t)`; the deliberate SharedPostgres exception. Details: [integration-tests how-to](site/src/content/docs/contributing/how-to/integration-tests.md).
+Session-store tests need Docker even under `mise run test` — MUST use `sessiontest.NewStore(t)`; the deliberate SharedPostgres exception. Details: [integration-tests how-to](site/src/content/docs/contributing/how-to/integration-tests.md).
 
 ### Integration test harness (`internal/testsupport/integrationtest`)
 
@@ -202,51 +202,55 @@ Session-store tests need Docker even under `task test` — MUST use `sessiontest
 
 ## Commands
 
-### Task Commands (Required)
+Review the project configuration. Run `mise trust`, `mise install --locked` and `mise run setup`.
+Use `mise run change` for a user-visible change. Only Changie writes the version files and changelog.
+Test HoloMUSH behavior and outputs. Do not test another test, an upstream tool default or the wording of a guide.
 
-**MUST use `task` for all build, test, lint, and format operations.** Do NOT run `go build`, `go test`, `golangci-lint`, etc. directly.
+### mise commands
+
+**MUST use `mise run` for all build, test, lint, and format operations.** Do NOT run `go build`, `go test`, `golangci-lint`, etc. directly.
 
 ```bash
-task lint      # core loop: lint,
-task fmt       #   format,
-task test      #   unit tests,
-task build     #   build,
-task dev       #   dev server
-task plugin:build-all                             # compile all binary plugins (linux/amd64)
-task plugin:build -- core-scenes                  # one binary plugin
-task test -- ./internal/command/                  # scope to a package
-task test -- -run TestCapability ./internal/command/   # scope to a test
-task test:verbose -- ./internal/command/          # full verbose output
-task test:int                                     # integration tests (needs Docker)
+mise run lint      # core loop: lint,
+mise run fmt       #   format,
+mise run test      #   unit tests,
+mise run build     #   build,
+mise run dev       #   dev server
+mise run plugin:build-all                             # compile all binary plugins (linux/amd64)
+mise run plugin:build -- core-scenes                  # one binary plugin
+mise run test -- ./internal/command/                  # scope to a package
+mise run test -- -run TestCapability ./internal/command/   # scope to a test
+mise run test:verbose -- ./internal/command/          # full verbose output
+mise run test:int                                     # integration tests (needs Docker)
 ```
 
 | Requirement                            | Description                                       |
 | -------------------------------------- | ------------------------------------------------- |
-| **MUST** use `task`                    | Never run Go/lint/fmt commands directly            |
-| **MUST** run `task test`               | Before claiming any implementation is complete     |
-| **MUST** run `task lint`               | Before committing changes                          |
+| **MUST** use `mise run`                    | Never run Go/lint/fmt commands directly            |
+| **MUST** run `mise run test`               | Before claiming any implementation is complete     |
+| **MUST** run `mise run lint`               | Before committing changes                          |
 | **MUST NOT** disable lint/format rules | Without explicit user confirmation                 |
-| **SHOULD** run `task fmt`              | Before committing to ensure consistent formatting  |
-| **MUST** delegate verbose task runs | Dispatch `local-check` for `task test\|lint\|build\|test:int\|test:cover` (and `local-pr-prep` for pr-prep iteration) instead of inline Bash — hook-enforced; `# offload-exempt` overrides when raw output is genuinely needed |
-| **MUST** run final gate inline      | A `local-check` PASS satisfies "run `task test` before claiming complete"; the FINAL `task pr-prep` before a push still runs inline in the parent |
+| **SHOULD** run `mise run fmt`              | Before committing to ensure consistent formatting  |
+| **MUST** delegate verbose task runs | Dispatch `local-check` for `mise run test\|lint\|build\|test:int\|test:cover` (and `local-pr-prep` for pr-prep iteration) instead of inline Bash — hook-enforced; `# offload-exempt` overrides when raw output is genuinely needed |
+| **MUST** run final gate inline      | A `local-check` PASS satisfies "run `mise run test` before claiming complete"; the FINAL `mise run pr-prep` before a push still runs inline in the parent |
 
-> **`task fmt` mutates files** (SPDX headers, reflowed tables) — **commit those edits**. Uncommitted `fmt` output is a common cause of red CI (`license:check` / markdown lint) on an otherwise-green PR. Editing an aligned Go `const`/`var`/`struct` block (inserting a longer name or a mid-block comment) can pass `task build` + unit tests yet fail `task fmt:check` in CI — run `task fmt` after touching any aligned Go block.
+> **`mise run fmt` mutates files** (SPDX headers, reflowed tables) — **commit those edits**. Uncommitted `fmt` output is a common cause of red CI (`license:check` / markdown lint) on an otherwise-green PR. Editing an aligned Go `const`/`var`/`struct` block (inserting a longer name or a mid-block comment) can pass `mise run build` + unit tests yet fail `mise run fmt:check` in CI — run `mise run fmt` after touching any aligned Go block.
 
-**MUST** run `task pr-prep` (fast lane) before creating a PR / pushing a PR branch; docs-only diffs auto-delegate to `task pr-prep:docs`. `task pr-prep:full` (opt-in; `HOLOMUSH_PR_PREP_FORCE_FULL=1` forces) adds integration + E2E in Docker. `Integration Test` + `E2E Test` are required CI checks protecting `main`. Lanes + lock/contention: [pr-prep how-to](site/src/content/docs/contributing/how-to/pr-prep.md).
+**MUST** run `mise run pr-prep` (fast lane) before creating a PR / pushing a PR branch; docs-only diffs auto-delegate to `mise run pr-prep:docs`. `mise run pr-prep:full` (opt-in; `HOLOMUSH_PR_PREP_FORCE_FULL=1` forces) adds integration + E2E in Docker. `Integration Test` + `E2E Test` are required CI checks protecting `main`. Lanes + lock/contention: [pr-prep how-to](site/src/content/docs/contributing/how-to/pr-prep.md).
 
-**Reading the result:** exit code first — go-task collapses failures to 201; contention vs failure by BEHAVIOR, never the lock string; authoritative verdict in the `▸ pr-prep result:` file. Full guide: [pr-prep how-to](site/src/content/docs/contributing/how-to/pr-prep.md).
+Read the result file printed by `mise run pr-prep`. Only the full lane takes the shared lock. See the [gate guide](site/src/content/docs/contributing/how-to/pr-prep.md).
 
 ### Generated code
 
-Some generated output is committed; regenerate + commit it in the **same change** or CI fails a stale-diff check (the `Lint` job and the `pr-prep` fast lane run `task proto:check` + `task web:generate:check`, which regenerate and fail on any modified or untracked stub):
+Some generated output is committed; regenerate + commit it in the **same change** or CI fails a stale-diff check (the `Lint` job and the `pr-prep` fast lane run `mise run proto:check` + `mise run web:generate:check`, which regenerate and fail on any modified or untracked stub):
 
 | After changing                                          | Run                               | Commit                                                               |
 | ------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------- |
-| `api/proto/**` schemas                                  | `task proto && task web:generate` | `pkg/proto/**/*.pb.go` + web `*_pb.ts`                               |
-| `buf.gen.yaml` / `buf.gen.internal.yaml` plugin pins    | `task proto`                      | `pkg/proto/**/*.pb.go` + `internal/eventbus/cursor/cursorv1/*.pb.go` |
-| `web/buf.gen.yaml` es pin (+ `@bufbuild/protoc-gen-es`) | `task web:generate`               | `web/src/lib/connect/**/*_pb.ts`                                     |
+| `api/proto/**` schemas                                  | `mise run proto && mise run web:generate` | `pkg/proto/**/*.pb.go` + web `*_pb.ts`                               |
+| `buf.gen.yaml` / `buf.gen.internal.yaml` plugin pins    | `mise run proto`                      | `pkg/proto/**/*.pb.go` + `internal/eventbus/cursor/cursorv1/*.pb.go` |
+| `web/buf.gen.yaml` es pin (+ `@bufbuild/protoc-gen-es`) | `mise run web:generate`               | `web/src/lib/connect/**/*_pb.ts`                                     |
 
-Generator versions are stamped into every stub header, so a Renovate codegen pin bump goes red on that gate until the regenerated output is pushed to the bump PR; the gate is what lets those groups auto-merge once they carry it. `task lint:proto` MUST be green after any proto change.
+Generator versions are stamped into every stub header, so a Renovate codegen pin bump goes red on that gate until the regenerated output is pushed to the bump PR; the gate is what lets those groups auto-merge once they carry it. `mise run lint:proto` MUST be green after any proto change.
 
 ### Session isolation
 
@@ -254,7 +258,7 @@ Concurrent AI sessions MUST work in separate **git worktrees** so uncommitted ed
 
 | Requirement | Description |
 |---|---|
-| **MUST** isolate per session | `task workspace:new -- <name>` creates a git worktree at `<repo-parent>/.worktrees/<name>` (branched off `main@origin`) and prints its path; then `cd <printed-path>`. Raw equivalent: `git worktree add -b <branch> ../.worktrees/<name> origin/main`. |
+| **MUST** isolate per session | `mise run workspace:new -- <name>` creates a git worktree at `<repo-parent>/.worktrees/<name>` (branched off `main@origin`) and prints its path; then `cd <printed-path>`. Raw equivalent: `git worktree add -b <branch> ../.worktrees/<name> origin/main`. |
 | **MUST NOT** edit files in the primary worktree | The main checkout is for **read-only inspection only** (search, reads, answering questions). A `SessionStart` hook flags any session that starts there. If you intend to edit, isolate **first** (row above) before touching any file. |
 | **MUST** clean up post-merge | After landing: `cd <repo-root> && git worktree remove <repo-parent>/.worktrees/<name>` (add `--force` if it holds throwaway artifacts), then `git branch -d <branch>`. The `cd` matters — `../.worktrees/<name>` is unsafe from any nested cwd. |
 
@@ -283,4 +287,4 @@ Full architecture map (world model, plugin host, event bus, sessions, access con
 
 ## Landing the Plane (Session Completion)
 
-Work is NOT complete until `git push` succeeds and a PR is open. Full checklist: `.claude/rules/landing-the-plane.md` (always loaded). Skip the loop only for small fixes (typo, dependency bump, single-file bug). **Pre-push rebase:** `git fetch origin && git rebase origin/main`, resolve conflicts, re-run `task pr-prep`, then `git push -u origin <branch>`.
+Work is NOT complete until `git push` succeeds and a PR is open. Full checklist: `.claude/rules/landing-the-plane.md` (always loaded). Skip the loop only for small fixes (typo, dependency bump, single-file bug). **Pre-push rebase:** `git fetch origin && git rebase origin/main`, resolve conflicts, re-run `mise run pr-prep`, then `git push -u origin <branch>`.

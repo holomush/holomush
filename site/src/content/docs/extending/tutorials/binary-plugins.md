@@ -462,13 +462,13 @@ func TestSceneStoreCreatesAndRetrievesScene(t *testing.T) {
 ### Single plugin
 
 ```bash
-task plugin:build -- my-plugin
+mise run plugin:build -- my-plugin
 ```
 
 ### All plugins
 
 ```bash
-task plugin:build-all
+mise run plugin:build-all
 ```
 
 This discovers all binary plugins (directories with `type: binary` in

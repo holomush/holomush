@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Prepare release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+permissions:
+  contents: read
+  pull-requests: read
+  actions: read
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: >-
+      github.ref == 'refs/heads/main' && vars.RELEASE_APP_LOGIN != '' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion
+      == 'success')
+    runs-on: namespace-profile-linux-amd64-2x4
+    env:
+      RELEASE_APP_LOGIN: ${{ vars.RELEASE_APP_LOGIN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Determine the approved operation
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release-pr.sh plan
+      - name: Mint repository token
+        if: steps.plan.outputs.operation != ''
+        id: app
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - if: steps.plan.outputs.operation != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          OPERATION: ${{ steps.plan.outputs.operation }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          PR: ${{ steps.plan.outputs.pr }}
+        run: |-
+          gh auth setup-git
+          bash scripts/release-pr.sh "$OPERATION"

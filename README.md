@@ -38,19 +38,17 @@ A modern MUSH platform combining classic text-based multiplayer gameplay with co
 
 ### Prerequisites
 
-- Go (version pinned in [`go.mod`](go.mod))
-- [Task](https://taskfile.dev/) (task runner)
-- PostgreSQL (for data storage)
-- Docker (for integration tests)
+Install [mise](https://mise.jdx.dev/) and Docker with Compose. The dev stack runs PostgreSQL in a container. Review the project tool definitions before you trust the checkout.
 
 ### Build and Run
 
 ```bash
-# Install tools and git hooks
-task setup
+mise trust
+mise install --locked
+mise run setup
 
 # Start full stack (Postgres + core + gateway in Docker)
-task dev
+mise run dev
 
 # Connect via telnet
 telnet localhost 4201
@@ -94,54 +92,29 @@ This project tracks work in [GitHub Issues](https://github.com/holomush/holomush
 
 ```bash
 # Run tests
-task test
+mise run test
 
 # Run tests with coverage
-task test:cover
+mise run test:cover
 
 # Lint code
-task lint
+mise run lint
 
 # Format code
-task fmt
+mise run fmt
 
 # Generate EBNF grammar + railroad diagram
-task generate:ebnf
+mise run generate:ebnf
 
 # Generate plugin JSON schema
-task generate:schema
+mise run generate:schema
 ```
 
 See [CLAUDE.md](CLAUDE.md) for AI assistant guidelines.
 
 ## Release Verification
 
-All releases are cryptographically signed and include SBOMs for vulnerability tracking.
-
-```bash
-# Download release assets (adjust VERSION and ARCH as needed)
-VERSION="v1.0.0"
-ARCH="linux_amd64"  # or: darwin_amd64, darwin_arm64, linux_arm64
-gh release download "${VERSION}" -R holomush/holomush \
-  -p "holomush_${VERSION#v}_${ARCH}.tar.gz" \
-  -p "checksums.txt*"
-
-# Verify checksums signature
-cosign verify-blob \
-  --certificate checksums.txt.sig.cert \
-  --signature checksums.txt.sig \
-  --certificate-identity-regexp "https://github.com/holomush/holomush/.*" \
-  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-  checksums.txt
-
-# Verify container image
-cosign verify \
-  --certificate-identity-regexp "https://github.com/holomush/holomush/.*" \
-  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-  ghcr.io/holomush/holomush:v1.0.0
-```
-
-See [Verifying Releases](https://holomush.dev/operating/how-to/deploy/verifying-releases/) for complete instructions.
+Run `mise run release:verify -- vX.Y.Z` with the published tag. See [Verifying Releases](https://holomush.dev/operating/how-to/deploy/verifying-releases/) for the required tools and the limits of historical evidence.
 
 ## Documentation
 

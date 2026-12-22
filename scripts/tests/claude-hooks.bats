@@ -3,7 +3,7 @@
 # Copyright 2026 HoloMUSH Contributors
 #
 # Executes the colocated .claude/hooks/*.test.sh harnesses (which previously
-# had no wired runner) as part of `task test:bats` — which pr-prep runs.
+# had no wired runner) as part of `mise run test:bats` — which pr-prep runs.
 
 setup() {
   REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"

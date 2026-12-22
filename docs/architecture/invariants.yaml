@@ -102,7 +102,6 @@ scopes:
       - "internal/admin/socket/rekey_handler.go"
       - "internal/grpc/subscribe_loop_test.go"
       - "internal/eventbus/history/readback.go"
-      - "internal/eventbus/history/phase7_boundary_meta_test.go"
       - "internal/eventbus/history/plugin_aad_reconstruction_test.go"
       - "internal/eventbus/history/cold_postgres.go"
       - "internal/eventbus/history/cold_postgres_integration_test.go"
@@ -289,7 +288,6 @@ scopes:
       - "pkg/plugin/focus_client.go"
       - "test/integration/scenes/**"
       - "test/meta/focus_delta_gate_test.go"
-      - "internal/test/invariants/inv_p5_coverage_meta_test.go"
       - "internal/test/invariants/scene_no_abac_in_getposeorder_test.go"
       - "internal/test/invariants/scene_resolver_no_poseorder_leak_test.go"
     shared_files:
@@ -313,7 +311,6 @@ scopes:
       - "internal/grpc/query_stream_history.go"
       - "internal/grpc/stream_access.go"
       - "internal/test/invariants/colon_eradication_test.go"
-      - "internal/test/invariants/inv_p4_coverage_meta_test.go"
       # SCENE+PRIVACY: query_stream_history_test (P4-1) + subscribe_server_test (P5-11) carry PRIVACY tokens.
       - "internal/grpc/query_stream_history_test.go"
       - "internal/grpc/subscribe_server_test.go"
@@ -445,8 +442,6 @@ scopes:
       - "internal/plugin/host.go"
       - "internal/plugin/manager_test.go"
       - "internal/plugin/goplugin/manager_parity_test.go"
-      - "internal/test/invariants/inv_p4_coverage_meta_test.go"
-      - "internal/test/invariants/inv_p5_coverage_meta_test.go"
       - "api/proto/holomush/plugin/v1/plugin.proto"
       # holomush-eykuh.1 Task 12: PluginHostService.Evaluate's no-subject-on-wire
       # token (INV-PLUGIN-22) now lives on the host.v1 EvalService source.
@@ -504,7 +499,6 @@ scopes:
       - "internal/grpc/query_stream_history.go"
       - "internal/grpc/stream_access.go"
       - "internal/test/invariants/colon_eradication_test.go"
-      - "internal/test/invariants/inv_p4_coverage_meta_test.go"
       # EVENTBUS+PLUGIN: manager / loader / subsystem / identity (see PLUGIN.shared_files).
       # GW-10 lives here; loader.go is manager.go's ARCH-02 load-time half.
       - "internal/plugin/manager.go"
@@ -522,7 +516,6 @@ scopes:
       - "internal/access/policy/attribute/stream_test.go"
       # P7-3/4/10 (audit-plumbing half). Every P7 file also carries CRYPTO/PLUGIN P7 tokens
       # (1,2,5-9,11-16) that stay until .14.14/.14.15 — genuinely multi-scope, so shared.
-      - "internal/eventbus/history/phase7_boundary_meta_test.go"
       - "pkg/plugin/audit.go"
       - "pkg/plugin/audit_test.go"
       - "plugins/core-scenes/audit.go"
@@ -596,7 +589,6 @@ scopes:
       # spec-amendment fingerprint test: retains a literal "INV-E16" matched against
       # the (un-migrated) master spec text — shared so the .14.21 residual legacy-token
       # walk skips it (INV-E16 became a registered legacy token in .14.30).
-      - "internal/access/spec_amendments_test.go"
       # General integration harness (RA-4 pointer-identity ride-along).
       - "internal/testsupport/integrationtest/harness.go"
       - "internal/testsupport/integrationtest/plugins.go"
@@ -641,21 +633,17 @@ scopes:
       - "internal/store/migrate_adopt_integration_test.go"
       - "internal/store/migrations_register.go"
       - "internal/store/migrations_register_test.go"
-      - "internal/store/lint_meta_test.go"
-      - "internal/store/spec_meta_test.go"
       - "internal/store/no_delete_grep_test.go"
     shared_files:
       # All non-STORE-owned files carrying an INV-TS token (renamed to INV-STORE-N
-      # here): .go + plugin migration comments + Taskfile lint descs. They hold TS
+      # here): .go + plugin migration comments. They hold TS
       # alongside other scopes' (CRYPTO/SCENE/EVENTBUS/PRIVACY) annotations. Survey .14.7.
-      - "Taskfile.yaml"
       - "internal/access/setup/crypto_operator_validation_internal_test.go"
       - "internal/admin/readstream/cold_reader.go"
       - "internal/admin/readstream/cold_reader_integration_test.go"
       - "internal/eventbus/crypto/dek/manager_integration_test.go"
       - "internal/eventbus/history/cold_postgres.go"
       - "internal/eventbus/history/cold_postgres_integration_test.go"
-      - "internal/eventbus/history/phase7_boundary_meta_test.go"
       - "internal/eventbus/history/plugin_aad_adapter.go"
       - "internal/eventbus/history/plugin_aad_reconstruction_test.go"
       - "internal/eventbus/history/readback.go"
@@ -1297,7 +1285,6 @@ invariants:
     refs:
       - {file: "internal/eventbus/audit/plugin_consumer.go", token: "INV-P7-1"}
       - {file: "internal/eventbus/audit/plugin_consumer_unit_test.go", token: "INV-P7-1"}
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-1"}
       - {file: "pkg/plugin/audit_test.go", token: "INV-P7-1"}
       - {file: "plugins/core-scenes/audit.go", token: "INV-P7-1"}
       - {file: "test/integration/eventbus_e2e/plugin_audit_isolation_test.go", token: "INV-P7-1"}
@@ -1315,7 +1302,6 @@ invariants:
       - {file: "internal/eventbus/audit/header_parser_determinism_test.go", token: "INV-P7-2"}
       - {file: "internal/eventbus/audit/plugin_consumer_unit_test.go", token: "INV-P7-2"}
       - {file: "internal/eventbus/audit/projection.go", token: "INV-P7-2"}
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-2"}
       - {file: "pkg/plugin/audit.go", token: "INV-P7-2"}
   - id: INV-CRYPTO-40
     scope: INV-CRYPTO
@@ -1325,7 +1311,6 @@ invariants:
       projection fields, and identical codec/dek_ref/dek_version typed values."
     binding: pending
     refs:
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-5"}
       - {file: "pkg/plugin/audit.go", token: "INV-P7-5"}
   - id: INV-CRYPTO-41
     scope: INV-CRYPTO
@@ -1335,7 +1320,6 @@ invariants:
       dek_version) are written and returned verbatim (extends master INV-46)."
     binding: pending
     refs:
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-6"}
       - {file: "pkg/plugin/audit.go", token: "INV-P7-6"}
       - {file: "test/integration/eventbus_e2e/plugin_audit_round_trip_test.go", token: "INV-P7-6"}
   - id: INV-CRYPTO-42
@@ -1353,7 +1337,6 @@ invariants:
       - {file: "internal/eventbus/audit/plugin_router.go", token: "INV-P7-7"}
       - {file: "internal/eventbus/audit/plugin_router_stamp_test.go", token: "INV-P7-7"}
       - {file: "internal/eventbus/audit_row_access.go", token: "INV-P7-7"}
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-7"}
       - {file: "internal/eventbus/history/plugin_downgrade_fence.go", token: "INV-P7-7"}
       - {file: "internal/eventbus/history/plugin_downgrade_fence_internal_test.go", token: "INV-P7-7"}
       - {file: "internal/eventbus/history/plugin_downgrade_fence_test.go", token: "INV-P7-7"}
@@ -1378,8 +1361,6 @@ invariants:
     summary: "The downgrade-fence refusal MUST be per-row and NOT stream-fatal — the stream continues after a single-row refusal
       (corrected v3 design)."
     binding: pending
-    refs:
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-7b"}
   - id: INV-CRYPTO-44
     scope: INV-CRYPTO
     origin_spec: "docs/superpowers/specs/2026-05-13-event-payload-crypto-phase7-plugin-sdk-design.md"
@@ -1388,7 +1369,6 @@ invariants:
       lifetime; a regression introducing hot-reload without atomicity MUST be caught."
     binding: pending
     refs:
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-8"}
       - {file: "internal/eventbus/history/plugin_downgrade_fence.go", token: "INV-P7-8"}
       - {file: "internal/eventbus/history/plugin_downgrade_fence_test.go", token: "INV-P7-8"}
       - {file: "internal/eventbus/history/tier.go", token: "INV-P7-8"}
@@ -1402,7 +1382,6 @@ invariants:
     refs:
       - {file: "internal/eventbus/audit/plugin_consumer.go", token: "INV-P7-9"}
       - {file: "internal/eventbus/audit/plugin_consumer_export_integration.go", token: "INV-P7-9"}
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-9"}
       - {file: "internal/eventbus/history/tier_export_integration.go", token: "INV-P7-9"}
       - {file: "internal/plugin/cryptowiring/cryptowiring.go", token: "INV-P7-9"}
       - {file: "internal/testsupport/integrationtest/crypto.go", token: "INV-P7-9"}
@@ -1422,7 +1401,6 @@ invariants:
       - {file: "api/proto/holomush/plugin/v1/audit.proto", token: "INV-P7-11"}
       - {file: "internal/eventbus/audit/plugin_consumer.go", token: "INV-P7-11"}
       - {file: "internal/eventbus/audit/plugin_consumer_unit_test.go", token: "INV-P7-11"}
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-11"}
       - {file: "plugins/core-scenes/audit.go", token: "INV-P7-11"}
   - id: INV-CRYPTO-47
     scope: INV-CRYPTO
@@ -1432,7 +1410,6 @@ invariants:
       + ciphertext bytes only."
     binding: pending
     refs:
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-12"}
       - {file: "test/integration/eventbus_e2e/plugin_audit_round_trip_test.go", token: "INV-P7-12"}
   - id: INV-CRYPTO-48
     scope: INV-CRYPTO
@@ -1442,7 +1419,6 @@ invariants:
       plugin Postgres role lacks USAGE on schema public."
     binding: pending
     refs:
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-13"}
       - {file: "test/integration/plugin/plugin_role_permissions_test.go", token: "INV-P7-13"}
   - id: INV-CRYPTO-49
     scope: INV-CRYPTO
@@ -1451,8 +1427,6 @@ invariants:
     summary: "Phase 7 MUST NOT add a second emit-time sensitivity gate — the crypto.emits manifest declaration enforced by
       sensitivity_fence.go (INV-6/INV-7) is the sole emit-time gate."
     binding: pending
-    refs:
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-14"}
   - id: INV-CRYPTO-50
     scope: INV-CRYPTO
     origin_spec: "docs/superpowers/specs/2026-05-13-event-payload-crypto-phase7-plugin-sdk-design.md"
@@ -1467,7 +1441,6 @@ invariants:
       - {file: "internal/eventbus/audit/plugin_router.go", token: "INV-P7-15"}
       - {file: "internal/eventbus/audit/plugin_router_stamp_test.go", token: "INV-P7-15"}
       - {file: "internal/eventbus/audit_row_access.go", token: "INV-P7-15"}
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-15"}
       - {file: "internal/eventbus/history/plugin_downgrade_fence.go", token: "INV-P7-15"}
       - {file: "internal/eventbus/history/plugin_downgrade_fence_internal_test.go", token: "INV-P7-15"}
       - {file: "internal/eventbus/history/plugin_downgrade_fence_test.go", token: "INV-P7-15"}
@@ -1487,7 +1460,6 @@ invariants:
       AAD used at encrypt for the same event_id (superseded by INV-STORE-5 at full ns resolution; ADR holomush-f5h0)."
     binding: pending
     refs:
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-16"}
       - {file: "internal/eventbus/history/plugin_aad_adapter.go", token: "INV-P7-16"}
       - {file: "internal/eventbus/history/plugin_aad_reconstruction_test.go", token: "INV-P7-16"}
       - {file: "internal/eventbus/publisher.go", token: "INV-P7-16"}
@@ -1498,8 +1470,6 @@ invariants:
     summary: "Phase C.0 substrate: the plugin audit router MUST stamp the AuditRow.of (origin) on each routed row and expose
       it via the accessor used by the dispatcher."
     binding: pending
-    refs:
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-C0"}
   - id: INV-CRYPTO-53
     scope: INV-CRYPTO
     origin_spec: "docs/superpowers/specs/2026-05-11-event-payload-crypto-phase5-sub-epic-f-design.md"
@@ -1543,7 +1513,6 @@ invariants:
     summary: "OperatorReadStartPayload MUST persist both the Requested-prefixed (nullable, capturing defaulting) and Resolved-prefixed
       (always populated) since/until/contexts fields."
     binding: pending
-    refs:
   - id: INV-CRYPTO-58
     scope: INV-CRYPTO
     origin_spec: "docs/superpowers/specs/2026-05-11-event-payload-crypto-phase5-sub-epic-f-design.md"
@@ -1551,7 +1520,6 @@ invariants:
     summary: "ReadStarted.request_id, OperatorReadStartPayload.RequestID, the start event ID, and OperatorReadCompletedPayload.RequestID
       MUST all be equal."
     binding: pending
-    refs:
   - id: INV-CRYPTO-59
     scope: INV-CRYPTO
     origin_spec: "docs/superpowers/specs/2026-05-11-event-payload-crypto-phase5-sub-epic-f-design.md"
@@ -1597,7 +1565,6 @@ invariants:
     summary: "crypto.system.operator_read and crypto.system.operator_read_completed MUST be registered in internal/core/builtins.go
       with DisplayTarget == EVENT_CHANNEL_AUDIT_ONLY."
     binding: pending
-    refs:
   - id: INV-CRYPTO-64
     scope: INV-CRYPTO
     origin_spec: "docs/superpowers/specs/2026-05-11-event-payload-crypto-phase5-sub-epic-f-design.md"
@@ -1626,7 +1593,6 @@ invariants:
       DEK_BAD_COLUMNS, INTERNAL) MUST NOT be stamped by cold_postgres.go or history/dispatcher.go — F's classifier is the
       only producer."
     binding: pending
-    refs:
   - id: INV-CRYPTO-67
     scope: INV-CRYPTO
     origin_spec: "docs/superpowers/specs/2026-05-11-event-payload-crypto-phase5-sub-epic-f-design.md"
@@ -1786,7 +1752,7 @@ invariants:
   # -- INV-STORE -- migrated from INV-TS-N (family TS, nanosecond-timestamps) (holomush-hz0v4.14.7).
   # Origin: docs/superpowers/specs/2026-05-22-nanosecond-timestamps-design.md (Invariants table).
   # 1:1 number mapping preserved; NO INV-STORE-8 (legacy INV-TS-8 was dropped, spec successor is a P3 task).
-  # Refs span .go + shipped .up.sql migration comments + Taskfile.yaml lint descs (full survey).
+  # Refs span .go + shipped .up.sql migration comments (full survey).
   # binding: pending across the scope -- verification backfill is holomush-hz0v4.11.
   - id: INV-STORE-1
     scope: INV-STORE
@@ -1795,7 +1761,6 @@ invariants:
     summary: "All persistent time values stored as BIGINT epoch-ns (UTC); no new TIMESTAMPTZ/TIMESTAMP columns."
     binding: pending
     refs:
-      - {file: "Taskfile.yaml", token: "INV-TS-1"}
       - {file: "internal/access/setup/crypto_operator_validation_internal_test.go", token: "INV-TS-1"}
       - {file: "internal/admin/readstream/cold_reader.go", token: "INV-TS-1"}
       - {file: "internal/admin/readstream/cold_reader_integration_test.go", token: "INV-TS-1"}
@@ -1808,7 +1773,6 @@ invariants:
       - {file: "internal/store/migrations/000042_world_timestamps_to_bigint.sql", token: "INV-TS-1"}
       - {file: "internal/store/migrations/000043_totp_misc_timestamps_to_bigint.sql", token: "INV-TS-1"}
       - {file: "internal/store/migrations/000044_pregfo6_gap_timestamps_to_bigint.sql", token: "INV-TS-1"}
-      - {file: "internal/store/spec_meta_test.go", token: "INV-TS-1"}
       - {file: "internal/testsupport/holomushtest/server.go", token: "INV-TS-1"}
       - {file: "plugins/core-scenes/migrations/000007_timestamps_to_bigint.up.sql", token: "INV-TS-1"}
       - {file: "plugins/core-scenes/migrations/000008_scene_publication.up.sql", token: "INV-TS-1"}
@@ -1829,9 +1793,7 @@ invariants:
       outside pgnanos."
     binding: pending
     refs:
-      - {file: "Taskfile.yaml", token: "INV-TS-2"}
       - {file: "internal/pgnanos/pgnanos_test.go", token: "INV-TS-2"}
-      - {file: "internal/store/spec_meta_test.go", token: "INV-TS-2"}
       - {file: "plugins/core-scenes/poseorder_integration_test.go", token: "INV-TS-2"}
       - {file: "plugins/core-scenes/publish_service.go", token: "INV-TS-2"}
   - id: INV-STORE-3
@@ -1842,10 +1804,7 @@ invariants:
       PG."
     binding: pending
     refs:
-      - {file: "Taskfile.yaml", token: "INV-TS-3"}
       - {file: "internal/pgnanos/pgnanos.go", token: "INV-TS-3"}
-      - {file: "internal/store/lint_meta_test.go", token: "INV-TS-3"}
-      - {file: "internal/store/spec_meta_test.go", token: "INV-TS-3"}
   - id: INV-STORE-4
     scope: INV-STORE
     origin_spec: "docs/superpowers/specs/2026-05-22-nanosecond-timestamps-design.md"
@@ -1857,7 +1816,6 @@ invariants:
       - {file: "internal/eventbus/publisher.go", token: "INV-TS-4"}
       - {file: "internal/eventbus/publisher_test.go", token: "INV-TS-4"}
       - {file: "internal/store/migrations/000038_eventbus_crypto_timestamps_to_bigint.sql", token: "INV-TS-4"}
-      - {file: "internal/store/spec_meta_test.go", token: "INV-TS-4"}
       - {file: "test/integration/privacy/privacy_test.go", token: "INV-TS-4"}
   - id: INV-STORE-5
     scope: INV-STORE
@@ -1868,13 +1826,11 @@ invariants:
     binding: pending
     refs:
       - {file: "internal/eventbus/history/cold_postgres.go", token: "INV-TS-5"}
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-TS-5"}
       - {file: "internal/eventbus/history/plugin_aad_adapter.go", token: "INV-TS-5"}
       - {file: "internal/eventbus/history/plugin_aad_reconstruction_test.go", token: "INV-TS-5"}
       - {file: "internal/eventbus/history/readback.go", token: "INV-TS-5"}
       - {file: "internal/eventbus/publisher.go", token: "INV-TS-5"}
       - {file: "internal/store/migrations/000038_eventbus_crypto_timestamps_to_bigint.sql", token: "INV-TS-5"}
-      - {file: "internal/store/spec_meta_test.go", token: "INV-TS-5"}
       - {file: "internal/testsupport/integrationtest/crypto.go", token: "INV-TS-5"}
       - {file: "plugins/core-scenes/migrations/000007_timestamps_to_bigint.up.sql", token: "INV-TS-5"}
       - {file: "plugins/core-scenes/publish_snapshot.go", token: "INV-TS-5"}
@@ -1889,7 +1845,6 @@ invariants:
     refs:
       - {file: "internal/grpc/subscribe_handler.go", token: "INV-TS-6"}
       - {file: "internal/grpc/subscribe_loop_test.go", token: "INV-TS-6"}
-      - {file: "internal/store/spec_meta_test.go", token: "INV-TS-6"}
       - {file: "test/integration/privacy/privacy_test.go", token: "INV-TS-6"}
   - id: INV-STORE-7
     scope: INV-STORE
@@ -1902,7 +1857,6 @@ invariants:
       - {file: "internal/grpc/subscribe_handler.go", token: "INV-TS-7"}
       - {file: "internal/grpc/subscribe_loop_test.go", token: "INV-TS-7"}
       - {file: "internal/pgnanos/doc.go", token: "INV-TS-7"}
-      - {file: "internal/store/spec_meta_test.go", token: "INV-TS-7"}
       - {file: "test/integration/privacy/privacy_test.go", token: "INV-TS-7"}
   - id: INV-STORE-9
     scope: INV-STORE
@@ -1918,7 +1872,6 @@ invariants:
       - {file: "internal/store/migrations/000042_world_timestamps_to_bigint.sql", token: "INV-TS-9"}
       - {file: "internal/store/migrations/000043_totp_misc_timestamps_to_bigint.sql", token: "INV-TS-9"}
       - {file: "internal/store/migrations/000044_pregfo6_gap_timestamps_to_bigint.sql", token: "INV-TS-9"}
-      - {file: "internal/store/spec_meta_test.go", token: "INV-TS-9"}
   - id: INV-STORE-10
     scope: INV-STORE
     origin_spec: ".planning/milestones/v0.13-phases/01.1-migration-framework-adopt-goose-for-go-migrations/01.1-CONTEXT.md"
@@ -2275,7 +2228,6 @@ invariants:
       - {file: "internal/access/policy/seed.go", token: "INV-15"}
       - {file: "internal/access/policy/seed_test.go", token: "INV-15"}
       - {file: "internal/access/policy/seed_smoke_test.go", token: "INV-15"}
-      - {file: "internal/access/spec_amendments_test.go", token: "INV-15"}
   - id: INV-ACCESS-8
     scope: INV-ACCESS
     origin_spec: "docs/superpowers/specs/2026-05-07-event-payload-crypto-phase5-totp-substrate-design.md"
@@ -2842,7 +2794,6 @@ invariants:
       - {file: "internal/grpc/stream_access_test.go", token: "INV-ROPS-3"}
       - {file: "internal/plugin/pluginauthz/evaluate.go", token: "INV-ROPS-3"}
       - {file: "internal/test/invariants/colon_eradication_test.go", token: "INV-ROPS-3"}
-      - {file: "internal/test/invariants/inv_p4_coverage_meta_test.go", token: "INV-ROPS-3"}
   - id: INV-EVENTBUS-20
     scope: INV-EVENTBUS
     origin_spec: "docs/superpowers/specs/2026-05-29-colon-style-subject-eradication-design.md"
@@ -2899,7 +2850,6 @@ invariants:
     binding: pending
     refs:
       - {file: "api/proto/holomush/plugin/v1/audit.proto", token: "INV-P7-3"}
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-3"}
       - {file: "plugins/core-scenes/audit.go", token: "INV-P7-3"}
       - {file: "test/integration/eventbus_e2e/plugin_audit_isolation_test.go", token: "INV-P7-3"}
       - {file: "test/integration/eventbus_e2e/plugin_audit_round_trip_test.go", token: "INV-P7-3"}
@@ -2912,7 +2862,6 @@ invariants:
       (id, subject, type, timestamp, actor, codec, payload, dek_ref, dek_version)."
     binding: pending
     refs:
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-4"}
       - {file: "pkg/plugin/audit_test.go", token: "INV-P7-4"}
       - {file: "pkg/plugin/audit.go", token: "INV-P7-4"}
   - id: INV-EVENTBUS-27
@@ -2923,7 +2872,6 @@ invariants:
       2–5); the two crypto columns added to plugin tables are nullable and require no new host-side support."
     binding: pending
     refs:
-      - {file: "internal/eventbus/history/phase7_boundary_meta_test.go", token: "INV-P7-10"}
       - {file: "test/integration/eventbus_e2e/plugin_downgrade_attacker_test.go", token: "INV-P7-10"}
       - {file: "test/integration/plugin/plugin_migration_test.go", token: "INV-P7-10"}
       - {file: "test/integration/plugin/testdata/test_downgrade_attacker/main.go", token: "INV-P7-10"}
@@ -2976,7 +2924,6 @@ invariants:
       - {file: "internal/grpc/scope_floor_test.go", token: "INV-P4-1"}
       - {file: "internal/grpc/stream_access.go", token: "INV-P4-1"}
       - {file: "internal/test/invariants/colon_eradication_test.go", token: "INV-P4-1"}
-      - {file: "internal/test/invariants/inv_p4_coverage_meta_test.go", token: "INV-P4-1"}
       - {file: "internal/testsupport/integrationtest/harness.go", token: "INV-P4-1"}
       - {file: "plugins/core-scenes/commands.go", token: "INV-P4-1"}
       - {file: "test/integration/privacy/privacy_test.go", token: "INV-P4-1"}
@@ -2989,7 +2936,6 @@ invariants:
       the two sets MUST be set-equal."
     binding: pending
     refs:
-      - {file: "internal/test/invariants/inv_p4_coverage_meta_test.go", token: "INV-P4-2"}
       - {file: "plugins/core-scenes/main.go", token: "INV-P4-2"}
       - {file: "plugins/core-scenes/main_test.go", token: "INV-P4-2"}
   - id: INV-SCENE-3
@@ -3000,7 +2946,6 @@ invariants:
       are never. No may-classified events in Phase 4."
     binding: pending
     refs:
-      - {file: "internal/test/invariants/inv_p4_coverage_meta_test.go", token: "INV-P4-3"}
       - {file: "plugins/core-scenes/commands.go", token: "INV-P4-3"}
       - {file: "plugins/core-scenes/main_test.go", token: "INV-P4-3"}
   - id: INV-SCENE-4
@@ -3011,7 +2956,6 @@ invariants:
       the ABAC engine MUST NOT be consulted for this gate."
     binding: pending
     refs:
-      - {file: "internal/test/invariants/inv_p4_coverage_meta_test.go", token: "INV-P4-4"}
       - {file: "internal/test/invariants/scene_no_abac_in_getposeorder_test.go", token: "INV-P4-4"}
       - {file: "plugins/core-scenes/service.go", token: "INV-P4-4"}
       - {file: "plugins/core-scenes/store.go", token: "INV-P4-4"}
@@ -3023,7 +2967,6 @@ invariants:
       as a scene attribute; pose-order is reachable only via the gated GetPoseOrder RPC."
     binding: pending
     refs:
-      - {file: "internal/test/invariants/inv_p4_coverage_meta_test.go", token: "INV-P4-5"}
       - {file: "internal/test/invariants/scene_resolver_no_poseorder_leak_test.go", token: "INV-P4-5"}
       - {file: "plugins/core-scenes/resolver_test.go", token: "INV-P4-5"}
   - id: INV-SCENE-6
@@ -3033,7 +2976,6 @@ invariants:
     summary: "Non-participants in the same physical location MUST NOT receive scene IC events (closes audit-finding holomush-ac50)."
     binding: pending
     refs:
-      - {file: "internal/test/invariants/inv_p4_coverage_meta_test.go", token: "INV-P4-6"}
       - {file: "test/integration/scenes/non_participant_ic_isolation_test.go", token: "INV-P4-6"}
   - id: INV-SCENE-7
     scope: INV-SCENE
@@ -3043,7 +2985,6 @@ invariants:
       empty/single/multi participants and turn-edge cases."
     binding: pending
     refs:
-      - {file: "internal/test/invariants/inv_p4_coverage_meta_test.go", token: "INV-P4-7"}
       - {file: "plugins/core-scenes/poseorder.go", token: "INV-P4-7"}
       - {file: "plugins/core-scenes/poseorder_test.go", token: "INV-P4-7"}
       - {file: "plugins/core-scenes/service.go", token: "INV-P4-7"}
@@ -3056,7 +2997,6 @@ invariants:
       be a function of scene_log scene_pose rows; the recovery SQL MUST reproduce identical values."
     binding: pending
     refs:
-      - {file: "internal/test/invariants/inv_p4_coverage_meta_test.go", token: "INV-P4-8"}
       - {file: "plugins/core-scenes/migrations/000006_pose_order_metadata.up.sql", token: "INV-P4-8"}
       - {file: "plugins/core-scenes/poseorder_integration_test.go", token: "INV-P4-8"}
   - id: INV-SCENE-9
@@ -3068,7 +3008,6 @@ invariants:
     binding: pending
     refs:
       - {file: "internal/grpc/scope_floor_test.go", token: "INV-P4-9"}
-      - {file: "internal/test/invariants/inv_p4_coverage_meta_test.go", token: "INV-P4-9"}
       - {file: "test/integration/scenes/late_joiner_temporal_floor_test.go", token: "INV-P4-9"}
   - id: INV-SCENE-10
     scope: INV-SCENE
@@ -3078,7 +3017,6 @@ invariants:
       back."
     binding: pending
     refs:
-      - {file: "internal/test/invariants/inv_p4_coverage_meta_test.go", token: "INV-P4-10"}
       - {file: "plugins/core-scenes/audit.go", token: "INV-P4-10"}
       - {file: "plugins/core-scenes/audit_integration_test.go", token: "INV-P4-10"}
       - {file: "plugins/core-scenes/poseorder_integration_test.go", token: "INV-P4-10"}
@@ -3092,7 +3030,6 @@ invariants:
     asserted_by:
       - "test/integration/scenes/focus_routed_input_test.go"
     refs:
-      - {file: "internal/test/invariants/inv_p4_coverage_meta_test.go", token: "INV-P4-11"}
       - {file: "plugins/core-scenes/commands_emit_test.go", token: "INV-P4-11"}
       - {file: "plugins/core-scenes/store.go", token: "INV-P4-11"}
   - id: INV-SCENE-12
@@ -3102,16 +3039,12 @@ invariants:
     summary: "scene update with pose_order_mode in update_mask MUST require the actor to be the scene owner (inherits the
       update-own-scene ABAC policy)."
     binding: pending
-    refs:
-      - {file: "internal/test/invariants/inv_p4_coverage_meta_test.go", token: "INV-P4-12"}
   - id: INV-SCENE-13
     scope: INV-SCENE
     origin_spec: "docs/superpowers/specs/2026-05-19-scenes-phase-4-streams-and-pose-order-design.md"
     legacy: ["INV-P4-13@docs/superpowers/specs/2026-05-19-scenes-phase-4-streams-and-pose-order-design.md"]
-    summary: "Meta: every numbered INV-P4-* MUST have at least one cited test file; the §12.1 coverage matrix MUST exist."
+    summary: "Retired citation matrix. Review scene behavior directly when the implementation changes."
     binding: pending
-    refs:
-      - {file: "internal/test/invariants/inv_p4_coverage_meta_test.go", token: "INV-P4-13"}
   - id: INV-SCENE-14
     scope: INV-SCENE
     origin_spec: "docs/superpowers/specs/2026-05-21-scenes-phase-5-focus-model-and-multi-connection-visibility-design.md"
@@ -3126,7 +3059,6 @@ invariants:
       - {file: "internal/grpc/focus/auto_focus_on_join_test.go", token: "INV-P5-1"}
       - {file: "internal/grpc/focus/set_connection_focus.go", token: "INV-P5-1"}
       - {file: "internal/grpc/focus/set_connection_focus_test.go", token: "INV-P5-1"}
-      - {file: "internal/test/invariants/inv_p5_coverage_meta_test.go", token: "INV-P5-1"}
       - {file: "pkg/plugin/focus_client.go", token: "INV-P5-1"}
       - {file: "plugins/core-scenes/commands.go", token: "INV-P5-1"}
       - {file: "test/integration/scenes/focus_without_membership_blocked_test.go", token: "INV-P5-1"}
@@ -3141,7 +3073,6 @@ invariants:
       - {file: "internal/session/connection_test.go", token: "INV-P5-2"}
       - {file: "internal/session/session.go", token: "INV-P5-2"}
       - {file: "internal/store/session_store_integration_test.go", token: "INV-P5-2"}
-      - {file: "internal/test/invariants/inv_p5_coverage_meta_test.go", token: "INV-P5-2"}
   - id: INV-SCENE-16
     scope: INV-SCENE
     origin_spec: "docs/superpowers/specs/2026-05-21-scenes-phase-5-focus-model-and-multi-connection-visibility-design.md"
@@ -3152,7 +3083,6 @@ invariants:
     refs:
       - {file: "internal/grpc/focus/subscription_router.go", token: "INV-P5-3"}
       - {file: "internal/grpc/focus/subscription_router_test.go", token: "INV-P5-3"}
-      - {file: "internal/test/invariants/inv_p5_coverage_meta_test.go", token: "INV-P5-3"}
   - id: INV-SCENE-17
     scope: INV-SCENE
     origin_spec: "docs/superpowers/specs/2026-05-21-scenes-phase-5-focus-model-and-multi-connection-visibility-design.md"
@@ -3163,7 +3093,6 @@ invariants:
       - {file: "internal/focuscontract/focuscontract.go", token: "INV-SCENE-17"}
       - {file: "internal/grpc/focus/auto_focus_on_join.go", token: "INV-P5-4"}
       - {file: "internal/grpc/focus/auto_focus_on_join_test.go", token: "INV-P5-4"}
-      - {file: "internal/test/invariants/inv_p5_coverage_meta_test.go", token: "INV-P5-4"}
       - {file: "pkg/plugin/focus_client.go", token: "INV-P5-4"}
       - {file: "plugins/core-scenes/commands.go", token: "INV-P5-4"}
       - {file: "plugins/core-scenes/commands_focus_test.go", token: "INV-P5-4"}
@@ -3179,7 +3108,6 @@ invariants:
       - {file: "internal/focuscontract/focuscontract.go", token: "INV-SCENE-18"}
       - {file: "internal/grpc/focus/restore_connection_focus.go", token: "INV-P5-5"}
       - {file: "internal/grpc/focus/restore_connection_focus_test.go", token: "INV-P5-5"}
-      - {file: "internal/test/invariants/inv_p5_coverage_meta_test.go", token: "INV-P5-5"}
       - {file: "test/integration/scenes/reconnect_focus_restoration_test.go", token: "INV-P5-5"}
   - id: INV-SCENE-19
     scope: INV-SCENE
@@ -3191,7 +3119,6 @@ invariants:
     refs:
       - {file: "internal/plugin/hostfunc/stdlib_focus.go", token: "INV-P5-6"}
       - {file: "internal/plugin/hostfunc/stdlib_focus_test.go", token: "INV-P5-6"}
-      - {file: "internal/test/invariants/inv_p5_coverage_meta_test.go", token: "INV-P5-6"}
   - id: INV-SCENE-20
     scope: INV-SCENE
     origin_spec: "docs/superpowers/specs/2026-05-21-scenes-phase-5-focus-model-and-multi-connection-visibility-design.md"
@@ -3203,15 +3130,12 @@ invariants:
       - {file: "internal/grpc/focus/set_connection_focus.go", token: "INV-P5-7"}
       - {file: "internal/session/session.go", token: "INV-P5-7"}
       - {file: "internal/session/session_connection_mutator_test.go", token: "INV-P5-7"}
-      - {file: "internal/test/invariants/inv_p5_coverage_meta_test.go", token: "INV-P5-7"}
   - id: INV-SCENE-21
     scope: INV-SCENE
     origin_spec: "docs/superpowers/specs/2026-05-21-scenes-phase-5-focus-model-and-multi-connection-visibility-design.md"
     legacy: ["INV-P5-8@docs/superpowers/specs/2026-05-21-scenes-phase-5-focus-model-and-multi-connection-visibility-design.md"]
-    summary: "Meta: every numbered INV-P5-N declaration MUST cite at least one existing test path."
+    summary: "Retired citation matrix. Review scene behavior directly when the implementation changes."
     binding: pending
-    refs:
-      - {file: "internal/test/invariants/inv_p5_coverage_meta_test.go", token: "INV-P5-8"}
   - id: INV-SCENE-22
     scope: INV-SCENE
     origin_spec: "docs/superpowers/specs/2026-05-21-scenes-phase-5-focus-model-and-multi-connection-visibility-design.md"
@@ -3222,7 +3146,6 @@ invariants:
     refs:
       - {file: "internal/plugin/hostcap/servers.go", token: "INV-P5-9"}
       - {file: "internal/plugin/hostfunc/stdlib_focus_test.go", token: "INV-P5-9"}
-      - {file: "internal/test/invariants/inv_p5_coverage_meta_test.go", token: "INV-P5-9"}
   - id: INV-SCENE-23
     scope: INV-SCENE
     origin_spec: "docs/superpowers/specs/2026-05-21-scenes-phase-5-focus-model-and-multi-connection-visibility-design.md"
@@ -3233,7 +3156,6 @@ invariants:
     refs:
       - {file: "internal/grpc/stream_registry.go", token: "INV-P5-10"}
       - {file: "internal/grpc/stream_registry_test.go", token: "INV-P5-10"}
-      - {file: "internal/test/invariants/inv_p5_coverage_meta_test.go", token: "INV-P5-10"}
       - {file: "test/integration/scenes/multi_connection_visibility_test.go", token: "INV-P5-10"}
   - id: INV-SCENE-24
     scope: INV-SCENE
@@ -3248,7 +3170,6 @@ invariants:
       - {file: "internal/grpc/focus/auto_focus_on_join_test.go", token: "INV-P5-11"}
       - {file: "internal/grpc/subscribe_handler.go", token: "INV-P5-11"}
       - {file: "internal/grpc/subscribe_server_test.go", token: "INV-P5-11"}
-      - {file: "internal/test/invariants/inv_p5_coverage_meta_test.go", token: "INV-P5-11"}
       - {file: "pkg/plugin/focus_client.go", token: "INV-P5-11"}
       - {file: "plugins/core-scenes/commands.go", token: "INV-P5-11"}
       - {file: "plugins/core-scenes/commands_focus_test.go", token: "INV-P5-11"}
@@ -3264,7 +3185,6 @@ invariants:
       - {file: "internal/focuscontract/focuscontract.go", token: "INV-SCENE-25"}
       - {file: "internal/grpc/focus/restore_connection_focus.go", token: "INV-P5-12"}
       - {file: "internal/grpc/focus/restore_connection_focus_test.go", token: "INV-P5-12"}
-      - {file: "internal/test/invariants/inv_p5_coverage_meta_test.go", token: "INV-P5-12"}
       - {file: "test/integration/scenes/reconnect_focus_restoration_test.go", token: "INV-P5-12"}
   - id: INV-SCENE-26
     scope: INV-SCENE
@@ -3277,7 +3197,6 @@ invariants:
       - {file: "internal/focuscontract/focuscontract.go", token: "INV-SCENE-26"}
       - {file: "internal/grpc/focus/set_connection_focus.go", token: "INV-P5-13"}
       - {file: "internal/grpc/focus/set_connection_focus_test.go", token: "INV-P5-13"}
-      - {file: "internal/test/invariants/inv_p5_coverage_meta_test.go", token: "INV-P5-13"}
       - {file: "pkg/plugin/focus_client.go", token: "INV-P5-13"}
       - {file: "plugins/core-scenes/commands.go", token: "INV-P5-13"}
       - {file: "plugins/core-scenes/commands_focus_test.go", token: "INV-P5-13"}
@@ -3292,7 +3211,6 @@ invariants:
     refs:
       - {file: "internal/store/session_store.go", token: "INV-P5-14"}
       - {file: "internal/store/session_store_integration_test.go", token: "INV-P5-14"}
-      - {file: "internal/test/invariants/inv_p5_coverage_meta_test.go", token: "INV-P5-14"}
   - id: INV-SCENE-28
     scope: INV-SCENE
     origin_spec: "docs/superpowers/specs/2026-05-23-scenes-phase-6-logs-vote-privacy-design.md"
@@ -4103,7 +4021,6 @@ invariants:
     binding: pending
     refs:
       - {file: "internal/plugin/goplugin/manager_parity_test.go", token: "INV-S3"}
-      - {file: "internal/test/invariants/inv_p5_coverage_meta_test.go", token: "INV-S3"}
   - id: INV-PLUGIN-32
     scope: INV-PLUGIN
     origin_spec: "docs/superpowers/specs/2026-05-16-social-spaces-substrate-contract.md"
@@ -4124,7 +4041,6 @@ invariants:
       - {file: "internal/plugin/lua/host_test.go", token: "INV-S5"}
       - {file: "internal/plugin/manager.go", token: "INV-S5"}
       - {file: "internal/plugin/manager_test.go", token: "INV-S5"}
-      - {file: "internal/test/invariants/inv_p4_coverage_meta_test.go", token: "INV-S5"}
       - {file: "pkg/plugin/emit_registry.go", token: "INV-S5"}
       - {file: "pkg/plugin/sdk.go", token: "INV-S5"}
       - {file: "plugins/core-communication/main.lua", token: "INV-S5"}

@@ -47,7 +47,7 @@ gateway files in `cmd/holomush/` (anything not listed in the
    `coreOnlyFiles` in `cmd/holomush/gateway_imports_test.go` with a
    one-line comment explaining why.
 3. If gateway-side, ensure no forbidden imports.
-4. Run `task test -- ./cmd/holomush/` to verify.
+4. Run `mise run test -- ./cmd/holomush/` to verify.
 
 ## See also
 

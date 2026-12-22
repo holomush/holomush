@@ -102,7 +102,7 @@ table and to the main "Test packages currently using the harness" table above.
 | -------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | INV-5    | The whole-system suite MUST load all in-tree plugins via `Manager.LoadAll`                       | Routing through `PluginSubsystem.Start`; census asserts full plugin set                                                          |
 | INV-WS-1 | `WithInTreePlugins` MUST reuse `setup.PluginSubsystem`, not fork `plugins.NewManager` directly   | Meta-test `TestWithInTreePluginsReusesSubsystem` source-scans `integrationtest/`                                                 |
-| INV-WS-3 | Whole-system suite MUST NOT be silently skipped in CI                                            | `HOLOMUSH_REQUIRE_PLUGINS=1` converts the missing-artifact skip to `t.Fatalf`; CI's `task test:int` runs `plugin:build-all` first |
+| INV-WS-3 | Whole-system suite MUST NOT be silently skipped in CI                                            | `HOLOMUSH_REQUIRE_PLUGINS=1` converts the missing-artifact skip to `t.Fatalf`; CI's `mise run test:int` runs `plugin:build-all` first |
 | INV-WS-4 | `WithInTreePlugins` MUST be opt-in; omitting it leaves harness plugin-free                       | Existing targeted suites pass with no edits; harness test asserts no plugin subsystem starts by default                          |
 
 ## Related

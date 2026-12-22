@@ -24,7 +24,7 @@ import (
 // is elected and the events stream is queryable but the consumer-create
 // RPC can still return "no responders" or context-deadline errors under
 // load (observed flake holomush-l015 — admin/policy_chain BeforeEach
-// surfaced AUDIT_CONSUMER_CREATE_FAILED once across ~3 task test:int
+// surfaced AUDIT_CONSUMER_CREATE_FAILED once across ~3 mise run test:int
 // runs while the host was at 1.5x normal wall time). Total worst-case
 // wait before giving up: ~350ms — long enough to outlast typical warmup
 // jitter, short enough that a real permanent failure (config mismatch,

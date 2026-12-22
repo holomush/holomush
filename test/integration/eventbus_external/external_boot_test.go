@@ -36,7 +36,7 @@ import (
 )
 
 // TestEventBusExternalConnect is the Ginkgo entry point for the external-mode
-// boot suite. The name is stable so `task test:int -- -run
+// boot suite. The name is stable so `mise run test:int -- -run
 // TestEventBusExternalConnect ./test/integration/eventbus_external/` selects it.
 func TestEventBusExternalConnect(t *testing.T) {
 	RegisterFailHandler(Fail)

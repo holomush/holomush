@@ -21,7 +21,7 @@
 // The generator (gen/main.go) reads the single-source token↔service map and the
 // registered host.v1 service descriptors; regenerate with `go generate ./...`
 // after changing a host.v1 service or the capability vocabulary. A sha256 drift
-// gate in Taskfile.yaml fails CI if bindings_gen.go is stale; holomush.lua drift
+// gate in mise.toml fails CI if bindings_gen.go is stale; holomush.lua drift
 // coverage is added in holomush-eykuh.9.7.
 //
 //go:generate go run ./gen

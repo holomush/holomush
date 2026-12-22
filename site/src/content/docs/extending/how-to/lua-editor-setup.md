@@ -44,11 +44,11 @@ support — it is already there.
 Regenerate it with:
 
 ```bash
-task generate:luabridge
+mise run generate:luabridge
 ```
 
 Do **not** hand-edit `pkg/plugin/luastubs/holomush.lua`. A drift gate in
-`task pr-prep` regenerates the stub and fails CI if the committed copy is stale
+`mise run pr-prep` regenerates the stub and fails CI if the committed copy is stale
 or has been edited manually. If you need a change to the surface, change the
 bridge and regenerate.
 

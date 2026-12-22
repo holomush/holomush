@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 HoloMUSH Contributors
+#MISE description="Create or reopen a worktree and install its hooks"
+set -euo pipefail
+WS_ROOT="$(git rev-parse --show-toplevel)"   # fail-fast if not in a git repo
+. "$WS_ROOT/scripts/git-main-repo.sh"
+
+NAME="${1:-}"
+[ "$#" -eq 1 ] && [ -n "$NAME" ] || { echo "ERROR: usage: mise run workspace:new -- <name>" >&2; exit 1; }
+case "$NAME" in
+  -*|*[!A-Za-z0-9._-]*|.|..|*..*|*/*) echo "ERROR: name must match [A-Za-z0-9._-]+ (no slashes, no '..')" >&2; exit 1 ;;
+esac
+
+TARGET="$WORKTREES/$NAME"
+
+if [ ! -d "$TARGET" ]; then
+  git -C "$MAIN_REPO" fetch origin >&2
+  if git -C "$MAIN_REPO" show-ref --verify --quiet "refs/heads/$NAME"; then
+    git -C "$MAIN_REPO" worktree add "$TARGET" "$NAME" >&2
+  else
+    git -C "$MAIN_REPO" worktree add -b "$NAME" "$TARGET" origin/main >&2
+  fi
+fi
+
+[[ $(git -C "$TARGET" rev-parse --show-toplevel) == "$TARGET" ]]
+[[ $(git -C "$TARGET" rev-parse --path-format=absolute --git-common-dir) == "$(git rev-parse --path-format=absolute --git-common-dir)" ]]
+[[ $(git -C "$TARGET" branch --show-current) == "$NAME" ]]
+(cd "$TARGET" && mise trust && mise install --locked && mise exec -- hk install --mise) >&2
+echo "$TARGET"

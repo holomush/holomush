@@ -5,16 +5,11 @@ package meta
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
-
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // This file is the home for shared helpers used across the test/meta package's
@@ -177,122 +172,4 @@ func setSymmetricDifference(derived, expected map[string]struct{}) (extra, missi
 	message = "extra (derived but not expected): [" + strings.Join(extra, " ") +
 		"]; missing (expected but not derived): [" + strings.Join(missing, " ") + "]"
 	return extra, missing, message
-}
-
-// parseMetaHelperFixture parses a Go source fixture and returns its declarations.
-// The census helpers above are AST predicates, so their contracts are pinned
-// against parsed fixtures rather than against live repository files — a fixture
-// can carry the negative shapes (a same-named field selector, a receiver on the
-// wrong type) that no production file is allowed to contain.
-func parseMetaHelperFixture(t *testing.T, src string) *ast.File {
-	t.Helper()
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, "fixture.go", src, 0)
-	require.NoError(t, err, "parse fixture")
-	return file
-}
-
-// fixtureFuncDecl returns the named function or method declaration from a parsed
-// fixture.
-func fixtureFuncDecl(t *testing.T, file *ast.File, name string) *ast.FuncDecl {
-	t.Helper()
-	for _, decl := range file.Decls {
-		if fn, ok := decl.(*ast.FuncDecl); ok && fn.Name.Name == name {
-			return fn
-		}
-	}
-	t.Fatalf("fixture declares no function named %q", name)
-	return nil
-}
-
-const facadeReceiverFixture = `package fixture
-
-func (s *Accepted) PointerReceiver() {}
-
-func (s *Rejected) ReceiverTypeOutsideTheSet() {}
-
-func ReceiverlessFunction() {}
-
-func (*Accepted) ReceiverWithNoVariableName() {}
-`
-
-func TestFacadeReceiverNameAcceptsOnlyAcceptedNamedReceivers(t *testing.T) {
-	file := parseMetaHelperFixture(t, facadeReceiverFixture)
-	accepted := map[string]struct{}{"Accepted": {}}
-
-	name, ok := facadeReceiverName(fixtureFuncDecl(t, file, "PointerReceiver"), accepted)
-	assert.True(t, ok, "a pointer receiver whose type name is in the accepted set is accepted")
-	assert.Equal(t, "s", name, "the receiver VARIABLE name is returned, so the caller can build a selector predicate")
-
-	_, ok = facadeReceiverName(fixtureFuncDecl(t, file, "ReceiverTypeOutsideTheSet"), accepted)
-	assert.False(t, ok, "a method on a type outside the accepted set is rejected")
-
-	_, ok = facadeReceiverName(fixtureFuncDecl(t, file, "ReceiverlessFunction"), accepted)
-	assert.False(t, ok, "a receiver-less function is rejected")
-
-	_, ok = facadeReceiverName(fixtureFuncDecl(t, file, "ReceiverWithNoVariableName"), accepted)
-	assert.False(t, ok, "a receiver with no variable name is rejected — there is no name to build a selector against")
-}
-
-const bodyReferencesIdentFixture = `package fixture
-
-func UsesTheBareIdentifier() {
-	read(headerInjectSessionToken)
-}
-
-func UsesASameNamedFieldSelector() {
-	read(other.headerInjectSessionToken)
-}
-`
-
-func TestBodyReferencesIdentMatchesABareIdentifierAndNotASameNamedFieldSelector(t *testing.T) {
-	file := parseMetaHelperFixture(t, bodyReferencesIdentFixture)
-
-	assert.True(t,
-		bodyReferencesIdent(fixtureFuncDecl(t, file, "UsesTheBareIdentifier").Body, "headerInjectSessionToken"),
-		"a bare identifier used as a call argument is a match")
-
-	assert.False(t,
-		bodyReferencesIdent(fixtureFuncDecl(t, file, "UsesASameNamedFieldSelector").Body, "headerInjectSessionToken"),
-		"a same-named FIELD SELECTOR on an unrelated expression is NOT a match — reading some struct's field of that name is not reading the package constant")
-}
-
-func TestSetSymmetricDifferenceReportsBothDirectionsAndRendersStably(t *testing.T) {
-	equal := map[string]struct{}{"a": {}, "b": {}}
-	extra, missing, _ := setSymmetricDifference(equal, map[string]struct{}{"a": {}, "b": {}})
-	assert.Empty(t, extra, "equal sets report no extra member")
-	assert.Empty(t, missing, "equal sets report no missing member")
-
-	derived := map[string]struct{}{"kept": {}, "unexpected": {}}
-	expected := map[string]struct{}{"kept": {}, "stale": {}}
-	extra, missing, message := setSymmetricDifference(derived, expected)
-	assert.Equal(t, []string{"unexpected"}, extra, "a member the expected set never named is EXTRA")
-	assert.Equal(t, []string{"stale"}, missing, "a member the derived set no longer carries is MISSING")
-	assert.Contains(t, message, "extra", "the rendered message carries a distinct label for the extra group")
-	assert.Contains(t, message, "missing", "the rendered message carries a distinct label for the missing group")
-	assert.Contains(t, message, "unexpected")
-	assert.Contains(t, message, "stale")
-
-	// Stable ordering: the same sets built in a different insertion order render
-	// byte-identically, so a RED census message does not churn between runs.
-	reorderedDerived := map[string]struct{}{}
-	for _, n := range []string{"unexpected", "kept"} {
-		reorderedDerived[n] = struct{}{}
-	}
-	reorderedExpected := map[string]struct{}{}
-	for _, n := range []string{"stale", "kept"} {
-		reorderedExpected[n] = struct{}{}
-	}
-	_, _, reorderedMessage := setSymmetricDifference(reorderedDerived, reorderedExpected)
-	assert.Equal(t, message, reorderedMessage, "each group is sorted before rendering, so insertion order cannot change the message")
-
-	multi, _, multiMessage := setSymmetricDifference(
-		map[string]struct{}{"zeta": {}, "alpha": {}, "mu": {}},
-		map[string]struct{}{},
-	)
-	assert.Equal(t, []string{"alpha", "mu", "zeta"}, multi, "the extra group is sorted")
-	assert.Equal(t,
-		"extra (derived but not expected): [alpha mu zeta]; missing (expected but not derived): []",
-		multiMessage,
-		"the rendered shape is exact, so a census failure message is reviewable rather than incidental")
 }

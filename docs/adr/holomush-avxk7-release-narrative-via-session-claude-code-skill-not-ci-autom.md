@@ -9,7 +9,7 @@
 # Release narrative via in-session Claude Code skill, not CI automation
 
 **Date:** 2026-06-28
-**Status:** Accepted
+**Status:** Superseded by holomush-i5145
 **Decision:** holomush-avxk7
 **Deciders:** HoloMUSH Contributors
 

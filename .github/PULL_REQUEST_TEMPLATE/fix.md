@@ -52,8 +52,8 @@ Fixes #
 
 ### Checks run
 
-- [ ] `task pr-prep` run locally and green — **this is the gate**
-- [ ] `task test:int` / `task test:e2e` — only if your change touches those surfaces (CI runs both regardless)
+- [ ] `mise run pr-prep` run locally and green — **this is the gate**
+- [ ] `mise run test:int` / `mise run test:e2e` — only if your change touches those surfaces (CI runs both regardless)
 
 ### Platforms tested
 
@@ -78,7 +78,7 @@ Fixes #
 - [ ] Fix is scoped to the reported bug — no unrelated changes included
 - [ ] Regression test added (or explained why not)
 - [ ] PR title follows [Conventional Commits](https://www.conventionalcommits.org/) (`type(scope): description`)
-- [ ] `task fmt` run and any resulting edits committed (SPDX headers, table reflow)
+- [ ] `mise run fmt` run and any resulting edits committed (SPDX headers, table reflow)
 - [ ] No unnecessary dependencies added
 - [ ] No CI-skip directive in any commit on this branch (the words `ci skip` or `skip ci` in square brackets; see `.claude/rules/landing-the-plane.md`)
 

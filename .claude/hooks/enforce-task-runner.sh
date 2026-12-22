@@ -11,10 +11,10 @@
 # jq, find -exec) and even when Read/Glob would do, a hard block is now a net
 # hazard: recent harnesses dispatch tool calls in parallel batches, and an
 # exit-2 deny on ONE segment cancels every sibling call in the batch — so a
-# `task test … ; tail /tmp/log` verification idiom loses the real test run.
+# `mise run test … ; tail /tmp/log` verification idiom loses the real test run.
 # grep was softened first (see its case); cat/head/tail/find followed for the
 # same reason.
-# Additionally REDIRECTS main-session inline 'task test|test:int|test:cover|
+# Additionally REDIRECTS main-session inline 'mise run test|test:int|test:cover|
 # lint|build' to the local-check offload agent (deny or nudge per
 # OFFLOAD_ENFORCE; '# offload-exempt' escape hatch; subagent calls exempt via
 # agent_id) — holomush-drf7b §3.3.
@@ -35,7 +35,7 @@ COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null) || {
 [[ -z "$COMMAND" ]] && exit 0
 
 # --- Offload enforcement config (holomush-drf7b §3.3) ---
-# Main-session inline `task test|test:int|test:cover|lint|build` is redirected
+# Main-session inline `mise run test|test:int|test:cover|lint|build` is redirected
 # to the local-check agent. deny = PreToolUse JSON permission denial (cancels
 # the call — NOTE: a deny also cancels sibling calls in a parallel tool batch;
 # accepted, since the replacement is an Agent dispatch and verbose runs are
@@ -98,14 +98,14 @@ first_cmd_word() {
 #   "env -i go test ./..."    -> blocked (env flag stripped)
 #   "FOO=a BAR=b go test"    -> blocked (multiple env vars stripped)
 #   "git log | grep fix"      -> allowed (grep is after pipe)
-#   "task test"               -> allowed (task)
+#   "mise run test"               -> allowed (task)
 #
 # Known limitations:
 # - Commands inside $(...) or backticks are not inspected.
 # - Quoted strings containing && ; || are incorrectly split.
 # - || fallback clauses are checked as independent commands, which may
 #   produce false positives (e.g., "cmd || cat /dev/null").
-# - The control-flow body exemption (depth>0) applies to the offload redirect too: 'for …; do task test; done' is not matched — same accepted hole as the pre-existing go-test block; do not "fix" by changing depth semantics (it exists to kill cat/tail false positives).
+# - The control-flow body exemption (depth>0) applies to the offload redirect too: 'for …; do mise run test; done' is not matched — same accepted hole as the pre-existing go-test block; do not "fix" by changing depth semantics (it exists to kill cat/tail false positives).
 # - '# offload-exempt' is a raw-command substring check: a quoted occurrence anywhere in a multi-segment command exempts all its task segments. Accepted: fail-open on an advisory layer.
 
 # Strip single- and double-quoted string contents (across newlines) before
@@ -155,7 +155,11 @@ while IFS= read -r segment; do
   second_word="${rest%% *}"
 
   case "$word" in
-    task)
+    mise)
+      if [ "$second_word" = run ]; then
+        rest="${rest#* }"
+        second_word="${rest%% *}"
+      fi
       # Offload redirect — main session only, exempt token honored.
       if [[ -z "$AGENT_ID" ]] && [[ "$COMMAND" != *"# offload-exempt"* ]]; then
         offload_kind=""
@@ -166,7 +170,7 @@ while IFS= read -r segment; do
           lint)       offload_kind="lint" ;;
           build)      offload_kind="build" ;;
           pr-prep|pr-prep:full|pr-prep:docs)
-            echo "Nudge: iterating on pr-prep? Dispatch the local-pr-prep agent for a compact verdict. Final pre-push gate? Run inline — the parent MUST run it itself. (task $second_word still runs.)" >&2
+            echo "Nudge: iterating on pr-prep? Dispatch the local-pr-prep agent for a compact verdict. Final pre-push gate? Run inline — the parent MUST run it itself. (mise run $second_word still runs.)" >&2
             ;;
         esac
         if [[ -n "$offload_kind" ]]; then
@@ -174,11 +178,11 @@ while IFS= read -r segment; do
           offload_args="$(strip_leading_ws "$offload_args")"
           suggested="$offload_kind${offload_args:+ $offload_args}"
           if [[ "$OFFLOAD_ENFORCE" == "deny" ]]; then
-            jq -cn --arg reason "Inline \`task $second_word\` floods the main context. Dispatch the local-check agent (Agent tool, subagent_type: local-check, prompt: '$suggested') and read its compact verdict. If raw output is genuinely needed in-thread, re-run with \`# offload-exempt\` appended." \
+            jq -cn --arg reason "Inline \`mise run $second_word\` floods the main context. Dispatch the local-check agent (Agent tool, subagent_type: local-check, prompt: '$suggested') and read its compact verdict. If raw output is genuinely needed in-thread, re-run with \`# offload-exempt\` appended." \
               '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$reason}}'
             exit 0
           else
-            echo "Nudge: dispatch the local-check agent (subagent_type: local-check, prompt: '$suggested') instead of inline task $second_word — keeps raw output out of the main context. Append # offload-exempt if raw output is needed. (task $second_word still runs.)" >&2
+            echo "Nudge: dispatch the local-check agent (subagent_type: local-check, prompt: '$suggested') instead of inline mise run $second_word — keeps raw output out of the main context. Append # offload-exempt if raw output is needed. (mise run $second_word still runs.)" >&2
           fi
         fi
       fi
@@ -187,24 +191,24 @@ while IFS= read -r segment; do
       case "$second_word" in
         test)
           if echo "$rest" | command grep -qE '(^|\s)-tags[= ]'; then
-            echo "Use 'task test:int' instead of 'go test -tags=...'" >&2
+            echo "Use 'mise run test:int' instead of 'go test -tags=...'" >&2
           else
-            echo "Use 'task test' instead of 'go test'" >&2
+            echo "Use 'mise run test' instead of 'go test'" >&2
           fi
           exit 2
           ;;
         build)
-          echo "Use 'task build' instead of 'go build'" >&2
+          echo "Use 'mise run build' instead of 'go build'" >&2
           exit 2
           ;;
       esac
       ;;
     golangci-lint)
-      echo "Use 'task lint' instead of 'golangci-lint'" >&2
+      echo "Use 'mise run lint' instead of 'golangci-lint'" >&2
       exit 2
       ;;
     gofmt|goimports)
-      echo "Use 'task fmt' instead of '$word'" >&2
+      echo "Use 'mise run fmt' instead of '$word'" >&2
       exit 2
       ;;
     grep|egrep|fgrep)

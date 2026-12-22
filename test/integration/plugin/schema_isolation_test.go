@@ -82,7 +82,7 @@ var _ = Describe("Schema isolation: SchemaProvisioner role + schema lifecycle", 
 
 		// Defensive: drop any stale role from a prior run. Postgres roles
 		// are cluster-level, and a testcontainers reuse-mode container
-		// would otherwise carry this role across `task test:int` runs and
+		// would otherwise carry this role across `mise run test:int` runs and
 		// fail the CREATE with "role already exists".
 		_, err = adminConn.Exec(ctx, "DROP ROLE IF EXISTS restricted")
 		Expect(err).NotTo(HaveOccurred())

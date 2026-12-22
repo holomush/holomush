@@ -27,9 +27,9 @@ Documentation is organized by audience in `site/src/content/docs/`:
 ## Commands
 
 ```bash
-task docs:setup   # Install dependencies (bun install)
-task docs:serve   # Start local dev server (bunx astro dev)
-task docs:build   # Build static site (bunx astro build)
+mise run docs:setup   # Install dependencies (bun install)
+mise run docs:serve   # Start local dev server (bunx astro dev)
+mise run docs:build   # Build static site (bunx astro build)
 ```
 
 ## Adding Pages
@@ -86,6 +86,6 @@ the generated SVG/PNG.
 Site uses same markdown standards as `docs/CLAUDE.md`:
 
 - All code fences MUST specify language
-- Tables MUST have aligned columns (run `task fmt`)
+- Tables MUST have aligned columns (run `mise run fmt`)
 - Headings MUST NOT skip levels
 - Ordered lists MUST use ascending numbers (1, 2, 3), not repeated `1.` markers

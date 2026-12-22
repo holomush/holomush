@@ -1,6 +1,6 @@
 ---
 name: spawn-workspace
-description: Create a new isolated git worktree for parallel agent work — wraps `task workspace:new`
+description: Create a new isolated git worktree for parallel agent work — wraps `mise run workspace:new`
 disable-model-invocation: true
 ---
 
@@ -19,7 +19,7 @@ context). Names must match `[A-Za-z0-9._-]+` (no slashes, no `..`).
 
 1. Run:
    ```bash
-   task workspace:new -- $ARGUMENTS
+   mise run workspace:new -- $ARGUMENTS
    ```
    This:
    - Validates the name

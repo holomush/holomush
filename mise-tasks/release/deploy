@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 HoloMUSH Contributors
+#MISE description="Dispatch a sandbox deployment for a published tag"
+set -euo pipefail
+[[ $# == 1 && $1 =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo 'Expected a tag such as v0.13.0' >&2; exit 2; }
+gh workflow run deploy.yaml -R holomush/holomush --ref main -f "tag=$1"

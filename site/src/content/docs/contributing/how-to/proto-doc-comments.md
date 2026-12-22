@@ -15,7 +15,7 @@ invariants, and failure modes** — not its name.
 
 A comment that merely restates the element name is rejected by the name-echo
 quality gate (`test/meta/proto_doc_comments_test.go`, wired into
-`task lint:proto`). For example, `// CreateSceneRequest` above
+`mise run lint:proto`). For example, `// CreateSceneRequest` above
 `message CreateSceneRequest` will fail the gate.
 
 ## Ground comments in the Go handler
@@ -42,9 +42,9 @@ Handler locations by proto package:
 
 Enforcement is unconditional — there is no exemption mechanism. A new proto, or
 any new element on an existing one, MUST be fully documented in the same change
-that introduces it; `task lint:proto` fails otherwise. Document every message,
+that introduces it; `mise run lint:proto` fails otherwise. Document every message,
 field, RPC, service, enum, and enum value, ground each comment in its Go
-handler, then confirm `task lint:proto` passes.
+handler, then confirm `mise run lint:proto` passes.
 
 > During the SP0 rollout (epic `holomush-300ad`), a temporary per-proto
 > `buf.yaml` `lint.ignore_only.COMMENTS` ratchet plus an
@@ -66,5 +66,5 @@ This keeps the comment accurate and creates a tracked ticket for the real fix.
 ## Verification
 
 ```bash
-task lint:proto   # runs buf lint (COMMENTS) + name-echo gate
+mise run lint:proto   # runs buf lint (COMMENTS) + name-echo gate
 ```

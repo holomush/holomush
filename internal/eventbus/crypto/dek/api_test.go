@@ -117,9 +117,6 @@ func isByteSlice(t types.Type) bool {
 }
 
 // stubAllowSet enumerates the bead IDs Phase 2 stubs MAY reference.
-// Renaming or closing either bead without updating this list fails CI
-// at task lint:test time, surfacing the rot before the stub error
-// reaches a production log.
 var stubAllowSet = map[string]struct{}{
 	"holomush-fi0n": {}, // Phase 4: Add + Rotate lifecycle ops
 	"holomush-jxo8": {}, // Phase 5: Rekey + AdminReadStream + OperatorAuth

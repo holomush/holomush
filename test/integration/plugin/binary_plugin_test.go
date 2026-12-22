@@ -96,11 +96,11 @@ var _ = Describe("Binary Plugin Lifecycle", func() {
 		// Check that the plugin binary exists before proceeding
 		pluginDir, binaryPath := coreScenesBinaryPath()
 		if _, err := os.Stat(binaryPath); os.IsNotExist(err) {
-			Skip(fmt.Sprintf("core-scenes binary not found at %s — run 'GOOS=%s GOARCH=%s task plugin:build-all' first",
+			Skip(fmt.Sprintf("core-scenes binary not found at %s — run 'GOOS=%s GOARCH=%s mise run plugin:build-all' first",
 				binaryPath, runtime.GOOS, runtime.GOARCH))
 		}
 		if _, err := os.Stat(filepath.Join(pluginDir, "plugin.yaml")); os.IsNotExist(err) {
-			Skip(fmt.Sprintf("plugin.yaml not found at %s/plugin.yaml — run 'task plugin:build-all' first", pluginDir))
+			Skip(fmt.Sprintf("plugin.yaml not found at %s/plugin.yaml — run 'mise run plugin:build-all' first", pluginDir))
 		}
 
 		ctx, cancel = context.WithTimeout(context.Background(), 2*time.Minute)
@@ -376,7 +376,7 @@ var _ = Describe("Binary Plugin Lifecycle", func() {
 		BeforeEach(func() {
 			pluginDir, binaryPath := coreScenesBinaryPath()
 			if _, err := os.Stat(binaryPath); os.IsNotExist(err) {
-				Skip(fmt.Sprintf("core-scenes binary not found at %s — run 'task plugin:build-all' first", binaryPath))
+				Skip(fmt.Sprintf("core-scenes binary not found at %s — run 'mise run plugin:build-all' first", binaryPath))
 			}
 
 			abacCtx, abacCancel = context.WithTimeout(context.Background(), 2*time.Minute)
@@ -874,7 +874,7 @@ var _ = Describe("Binary Plugin Lifecycle", func() {
 		BeforeEach(func() {
 			pluginDir, binaryPath := coreScenesBinaryPath()
 			if _, err := os.Stat(binaryPath); os.IsNotExist(err) {
-				Skip(fmt.Sprintf("core-scenes binary not found at %s — run 'task plugin:build-all' first", binaryPath))
+				Skip(fmt.Sprintf("core-scenes binary not found at %s — run 'mise run plugin:build-all' first", binaryPath))
 			}
 
 			membershipCtx, membershipCancel = context.WithTimeout(context.Background(), 2*time.Minute)

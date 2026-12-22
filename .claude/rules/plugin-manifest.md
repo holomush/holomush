@@ -74,4 +74,4 @@ The loader resolves dependencies as a DAG: every name in `requires` must appear 
 - If you add a `crypto.emits` entry → `crypto-reviewer` agent must run
 - If you add an `actor_kinds_claimable` entry → both Lua and binary emits must respect it (the gate is at the common path; see plugin-runtime-symmetry rule)
 - If you add a new `provides` → check no other plugin already provides the same service name
-- The schema is checked by `task lint`; failures point at `schemas/plugin.schema.json`
+- The schema is checked by `mise run lint`; failures point at `schemas/plugin.schema.json`

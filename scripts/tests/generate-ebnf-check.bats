@@ -7,15 +7,13 @@
 # for the railroad tool), so this is a slow case by design.
 
 setup_file() {
-  if [ ! -f "scripts/tests/Taskfile.test.yaml" ]; then
-    echo "ERROR: bats must be invoked from the repo root (try 'task test:bats')." >&2
+  if [ ! -f "mise.toml" ]; then
+    echo "ERROR: bats must be invoked from the repo root (try 'mise run test:bats')." >&2
     exit 1
   fi
 }
 
 setup() {
-  bats_load_library bats-support
-  bats_load_library bats-assert
   EBNF=site/public/reference/policy-dsl.ebnf
   cp "$EBNF" "${BATS_TEST_TMPDIR}/orig.ebnf"
 }
@@ -27,13 +25,13 @@ teardown() {
 }
 
 @test "generate:ebnf:check passes when artifacts are current" {
-  run task generate:ebnf:check
-  assert_success
+  run mise run generate:ebnf:check
+  [ "$status" -eq 0 ]
 }
 
 @test "generate:ebnf:check fails when the EBNF artifact has drifted" {
   printf '\nDRIFT-MARKER\n' >> "$EBNF"
-  run task generate:ebnf:check
-  assert_failure
-  assert_output --partial "out of sync"
+  run mise run generate:ebnf:check
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"out of sync"* ]]
 }

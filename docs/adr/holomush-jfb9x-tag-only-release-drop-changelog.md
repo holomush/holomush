@@ -4,7 +4,7 @@
 # Tag-Only Release; GitHub Release Notes as Canonical History
 
 **Date:** 2026-05-24
-**Status:** Accepted
+**Status:** Superseded by holomush-i5145
 **Decision:** holomush-jfb9x
 **Deciders:** HoloMUSH Contributors
 

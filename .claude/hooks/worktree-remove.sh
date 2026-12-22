@@ -109,7 +109,7 @@ cd "$MAIN_REPO"
 # appropriate here — this hook runs post-push, so any uncommitted/untracked
 # residue is throwaway. Fallback: if the dir exists but git doesn't track it
 # as a worktree (a hand-orphaned dir), rm it and prune the stale admin ref so
-# `task workspace:new` won't re-adopt it via its idempotent `[ -d ]` branch.
+# `mise run workspace:new` won't re-adopt it via its idempotent `[ -d ]` branch.
 if git worktree remove --force "$ABS_WT" 2>/dev/null; then
   :
 else

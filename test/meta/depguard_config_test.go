@@ -6,7 +6,6 @@ package meta
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -73,29 +72,4 @@ func TestDepguardTestOnlyConstructRulesPresent(t *testing.T) {
 			"the config but missing here is unpinned and can be deleted silently later; an "+
 			"entry pinned here but missing from the config is a rule that has already been "+
 			"deleted (holomush-1eps2 INV-1/INV-2)")
-}
-
-// TestTaskfileIntHasNoPackageList guards INV-3: the test:int recipe must run
-// ./... (honoring CLI_ARGS) and must NOT re-introduce an enumerated package
-// list (holomush-1eps2, absorbs holomush-bmtd).
-func TestTaskfileIntHasNoPackageList(t *testing.T) {
-	root := findRepoRoot(t)
-	data, err := os.ReadFile(filepath.Join(root, "Taskfile.yaml"))
-	require.NoError(t, err, "read Taskfile.yaml")
-	tf := string(data)
-
-	// Isolate the test:int recipe block: from its key line to the next
-	// 2-space-indented task key.
-	loc := regexp.MustCompile(`(?m)^  test:int:[ \t]*$`).FindStringIndex(tf)
-	require.NotNil(t, loc, "test:int target not found in Taskfile.yaml")
-	after := tf[loc[1]:]
-	block := after
-	if next := regexp.MustCompile(`(?m)^  \S`).FindStringIndex(after); next != nil {
-		block = after[:next[0]]
-	}
-
-	require.Contains(t, block, "CLI_ARGS",
-		"test:int must honor CLI_ARGS (holomush-1eps2 INV-3 / bmtd)")
-	require.NotContains(t, block, "./internal/",
-		"test:int must not enumerate packages; use ./... (holomush-1eps2 INV-3)")
 }

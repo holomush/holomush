@@ -26,8 +26,7 @@ route in than reading the issue list.
 
 ## Prerequisites
 
-- Go — the required version is pinned in [`go.mod`](go.mod)
-- [Task](https://taskfile.dev/) (the task runner this project uses)
+- [mise](https://mise.jdx.dev/) installs the pinned toolchain and runs project commands.
 - Docker — required. Some unit tests stand up a Postgres container, and the integration
   and E2E suites need the full stack. The Compose file provides PostgreSQL, so you do not
   need to install it separately.
@@ -117,7 +116,7 @@ repo-config-only changes under `.github/**`, and documentation-only changes bypa
 issue-first gate entirely (see [Exempt by file path](#exempt-by-file-path)) — open those PRs
 directly, with no chore intake. File a chore issue for them only if you want the work
 tracked. Maintenance that touches product code — refactoring, test quality, tech debt — does
-need intake, and so do `Taskfile.yaml` and `scripts/**` — except a **lockfile** under
+need intake, and so do `mise.toml` and `scripts/**` — except a **lockfile** under
 `scripts/` matching the dependency-only shapes, which is exempt.
 
 **Process:**
@@ -155,67 +154,17 @@ This rule binds everyone, including maintainers and AI-agent-driven work.
 
 ### Exempt by file path
 
-Three kinds of PR skip the typed template and the issue-first gate:
+The [path lists](scripts/paths/) define documentation, dependency and repository exemptions.
+The [matcher](scripts/gate.py) evaluates every changed path, including both sides of a rename.
+Changes to a GitHub CODEOWNERS file always need an issue. Under `scripts/` only listed
+lockfiles qualify. A release PR qualifies only when the repository App owns it and the
+entire Git tree matches the batch regenerated from its base.
 
-- **Documentation-only** — the diff is confined to `site/**`, `docs/**`, `**/*.md`,
-  `.planning/**`, `openspec/**/*.yaml`, `.claude/{agents,commands,rules,agent-memory}/**`, `LICENSE`, or
-  `LICENSE_HEADER`. This list mirrors `DOCS_ONLY_PATHS` in
-  [`Taskfile.yaml`](Taskfile.yaml), which is the authoritative version.
-- **Dependency-only** — the diff is confined to dependency manifests and lockfiles, defined
-  by file *shape* rather than by a fixed enumeration. **Lockfiles:** `**/go.sum`,
-  `go.tool*.sum`, `**/pnpm-lock.yaml`, `**/bun.lock`, `**/uv.lock`. **Manifests:**
-  `**/go.mod`, `go.tool*.mod`, `**/package.json`, `**/pyproject.toml`,
-  `**/pnpm-workspace.yaml`, `Dockerfile`, `**/Dockerfile`, `compose.yaml`,
-  `compose.prod.yaml`, `compose.cluster.yaml`. This list mirrors `DEPENDENCY_ONLY_PATHS` in
-  [`Taskfile.yaml`](Taskfile.yaml), which is the authoritative version — the lockfile /
-  manifest split matters only for the `scripts/` carve-out below.
-  `compose.e2e.yaml` and `compose.e2e.cover.yaml` are deliberately **absent**: they
-  configure the required `E2E Test` check, so they are gate definitions, not dependencies.
-  The rule is path-derived: a Renovate PR is exempt if and only if its diff stays inside
-  those shapes — being a Renovate PR is not itself an exemption. In particular, a
-  dependency PR that **also** carries regenerated code (`pkg/proto/**/*.pb.go`,
-  `web/**/*_pb.ts`) is **not** exempt. The buf codegen bumps in `.github/renovate.json` set
-  `automerge: false` precisely so a human runs `task proto` / `task web:generate` and
-  commits the regenerated stubs on those PRs — those are real source diffs.
-- **Repo configuration-only** — the diff is confined to `.github/**`: workflows, composite
-  actions, the issue and PR templates, and Renovate config. One carve-out inside that tree:
-  if a `CODEOWNERS` file is ever added it is **not** exempt, because changing review
-  ownership is a governance decision.
+### Release notes
 
-`Taskfile.yaml` and `scripts/**` are deliberately **not** exempt, with one lockfile
-carve-out. They define `task pr-prep` and the checks CI runs, so changing them changes the
-gate itself — that needs a chore issue like any other maintenance work. The carve-out: a
-file under `scripts/` matching one of the **lockfile** shapes listed above — `**/go.sum`,
-`go.tool*.sum`, `**/pnpm-lock.yaml`, `**/bun.lock`, `**/uv.lock`, for example
-`scripts/uv.lock` — **is** exempt, because a lockfile records already-resolved versions and
-cannot change what the gate does. A **manifest** under `scripts/` — `scripts/pyproject.toml`,
-a hypothetical `scripts/package.json` — stays gated, because it can change what the gate
-executes. The carve-out is bounded by that list, not by the word "lockfile": a file that is
-colloquially a lockfile but matches no listed shape (`scripts/poetry.lock`,
-`scripts/Cargo.lock`) is **not** exempt, because it is not in the dependency-only set at
-all. Anything else under `scripts/` stays gated.
-
-If your diff touches anything outside those paths, it is not exempt — you still need a
-linked, approved issue.
-
-The exemption is evaluated mechanically by the `Issue Gate` check, which reads the
-authoritative globs out of `Taskfile.yaml`'s `DOCS_ONLY_PATHS`, `DEPENDENCY_ONLY_PATHS`,
-and `REPO_CONFIG_ONLY_PATHS` vars at runtime. The path lists above are a prose mirror of
-those vars; when the two disagree, the vars win. An exempt PR gets a **green** `Issue Gate`
-check from that same job — the job is never skipped and the workflow is never
-path-filtered, so the check always reports a real conclusion instead of sitting `Pending`.
-
-For a cross-cutting PR where no typed template fits the *shape* of the change, add
-`<!-- pr-template-exempt: your reason here -->` to the PR body with a real reason and use
-the closest template. The marker explains a template mismatch only. It is informational, it
-does not waive the issue-first gate, and a maintainer may reject the claim.
-
-This exemption takes precedence over the chore route above: a PR touching only exempt paths
-needs no issue and no typed template, even when the work would otherwise read as a chore.
-
-> **Transitional note:** issues filed before this policy was adopted predate the gate
-> labels and are being triaged retroactively. A missing gate label on an older issue is a
-> backlog artifact, not an approval.
+Run `mise run change` for each user-visible change. Stage the fragment with the code.
+For an internal change to product code, explain `No release impact: <reason>` in the PR body.
+See the [release guide](site/src/content/docs/contributing/how-to/releases.md) for examples.
 
 ### Labels used by the gate
 
@@ -244,15 +193,16 @@ issue-first step.
 git clone https://github.com/<your-username>/holomush.git
 cd holomush
 
-# 3. Install the dev tools. `task setup` uses Homebrew; on Linux or WSL install the
-#    equivalents by hand — the pinned Go tools live in the go.tool*.mod modules.
-task setup
+# 3. Review the tool definitions, then install the tools and hooks.
+mise trust
+mise install --locked
+mise run setup
 
 # 4. Create a branch
 git checkout -b fix/1234-exit-list-truncated
 
 # 5. Make your change test-first, then run the local gate
-task pr-prep        # lint, format, unit tests, build — the gate that matters
+mise run pr-prep        # lint, format, unit tests, build — the gate that matters
 
 # 6. Push to your fork and open a pull request using a typed template
 git push -u origin fix/1234-exit-list-truncated
@@ -262,7 +212,7 @@ All PRs target `main` and are squash-merged. CI runs the full suite — lint, un
 integration, and E2E — on any PR that touches code. Documentation-only PRs skip it; a
 stand-in job reports the required checks so they can still merge.
 
-**No draft PRs.** Open a PR only when the code is complete, `task pr-prep` is green, and
+**No draft PRs.** Open a PR only when the code is complete, `mise run pr-prep` is green, and
 the correct typed template is used.
 
 **Never use `[ci skip]` / `[skip ci]`** in any commit on a branch with an open PR — it
@@ -285,7 +235,7 @@ A few conventions keep the codebase coherent. Rather than restating them here
 - **[Plugin guide](https://holomush.dev/extending/tutorials/plugin-guide/)** —
   writing Lua and binary plugins.
 
-The `task pr-prep` gate covers most of this automatically before you open a PR.
+The `mise run pr-prep` gate covers most of this automatically before you open a PR.
 
 Tests are written **before** the implementation. PR titles follow
 [Conventional Commits](https://www.conventionalcommits.org/) (`type(scope): description`)

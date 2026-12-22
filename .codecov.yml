@@ -94,8 +94,7 @@ coverage:
       # Before making it required (ruleset 11923801), read issue #4876. It
       # posts reliably on code-changing PRs (14/14 head commits, plan 09-17)
       # but is ABSENT on 11 of 13 docs-only commits sampled on main, because
-      # ci.yaml's `paths-ignore` routes docs-only diffs to ci-docs-skip.yaml,
-      # which uploads no coverage. Required + never-posting = every docs-only
+      # the docs lane in ci.yaml uploads no coverage. Required + never-posting = every docs-only
       # PR blocked with nothing visibly failing — the PR #4823 failure mode.
       default:
         target: 80%
@@ -109,7 +108,7 @@ ignore:
   - "pkg/proto/**"
   # Generated ConnectRPC TypeScript clients (buf generate)
   - "web/src/lib/connect/**"
-  # Embedded SvelteKit production build (task web:embed)
+  # Embedded SvelteKit production build (mise run web:embed)
   - "internal/web/dist/**"
   # Test helpers and mocks
   - "**/*_test.go"

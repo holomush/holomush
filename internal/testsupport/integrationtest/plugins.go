@@ -150,7 +150,7 @@ func (p pluginProviderSetter) PluginProvider() *attribute.PluginProvider { retur
 // CoreServer by reusing production's setup.PluginSubsystem (which calls
 // Manager.LoadAll). It is engine-agnostic — compose it with WithPolicyEngine
 // for cross-plugin-ABAC coverage. If the binary-plugin artifacts are missing,
-// the harness skips the test (run `task plugin:build-all`), unless
+// the harness skips the test (run `mise run plugin:build-all`), unless
 // HOLOMUSH_REQUIRE_PLUGINS is set, in which case it fails (INV-PLUGIN-20).
 //
 // Event EMISSION is deliberately NOT wired: startPlugins does not call
@@ -233,7 +233,7 @@ func startPlugins(t *testing.T, ctx context.Context, d pluginDeps) *pluginsetup.
 
 	buildDir := repoBuildPluginsDir()
 	if !binaryArtifactsPresent(buildDir) {
-		msg := "in-tree binary plugins not built; run `task plugin:build-all`"
+		msg := "in-tree binary plugins not built; run `mise run plugin:build-all`"
 		if isTruthy(os.Getenv(requirePluginsEnv)) {
 			t.Fatalf("%s (HOLOMUSH_REQUIRE_PLUGINS set)", msg)
 		}

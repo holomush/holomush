@@ -1,156 +1,84 @@
+# SPDX-License-Identifier: Apache-2.0
 name: CI
-
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - site/**
-      - docs/**
-      - .planning/**
-      - openspec/**/*.yaml
-      - "**/*.md"
-      - .claude/agents/**
-      - .claude/commands/**
-      - .claude/rules/**
-      - .claude/agent-memory/**
-      - LICENSE
-      - LICENSE_HEADER
   pull_request:
     branches: [main]
-    paths-ignore:
-      - site/**
-      - docs/**
-      - .planning/**
-      - openspec/**/*.yaml
-      - "**/*.md"
-      - .claude/agents/**
-      - .claude/commands/**
-      - .claude/rules/**
-      - .claude/agent-memory/**
-      - LICENSE
-      - LICENSE_HEADER
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
+  route:
+    runs-on: ubuntu-latest
+    outputs:
+      lane: ${{ steps.diff.outputs.lane }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |-
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            BASE=$(git merge-base "$BASE" "$HEAD_SHA")
+            if git cat-file -e "$BASE:scripts/gate.py" 2>/dev/null; then
+              git restore --source="$BASE" -- scripts/gate.py scripts/paths
+            else
+              BASE=""
+            fi
+          fi
+          lane=$(python3 scripts/gate.py route "$BASE" "$HEAD_SHA")
+          echo "lane=$lane" >> "$GITHUB_OUTPUT"
+
   lint:
     name: Lint
+    if: always()
     runs-on: namespace-profile-linux-amd64-2x4
+    needs: route
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
-          go-version-file: go.mod
-          cache: false
-
-      - name: Cache Go modules and build
-        uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1
         with:
           cache: go
-
-      - name: Install Task
-        uses: ./.github/actions/install-task
-
-      - name: Install formatters
-        # ripgrep + rumdl + dprint — the tool set shared with the Bats job
-        # (scripts-tests.yaml). SHA-pinned versions live in the composite.
-        uses: ./.github/actions/install-formatters
-
-      # golangci-lint, actionlint, and yamlfmt are pinned in go.tool-lint.mod
-      # and built on demand by the Taskfile (`go tool`) — no separate install.
-      # license-eye self-installs via `task license:check` at Taskfile's
-      # LICENSE_EYE_VERSION (the single version source) — no pin duplicated here.
-
-      - name: Install buf
-        run: |
-          BUF_VERSION="1.67.0"
-          BUF_BIN="buf-Linux-x86_64"
-          BUF_URL="https://github.com/bufbuild/buf/releases/download/v${BUF_VERSION}/${BUF_BIN}"
-          BUF_SHA256="590b67b0cbde29b287e9772a71f46b569c2204e09a42c1c50dc425237a485e2a"
-          curl -LsSfo /tmp/buf "${BUF_URL}"
-          echo "${BUF_SHA256}  /tmp/buf" | sha256sum -c -
-          sudo install -m 0755 /tmp/buf /usr/local/bin/buf
-          rm /tmp/buf
-
-      - name: Verify schema is current
-        run: |
-          BEFORE=$(sha256sum schemas/plugin.schema.json | cut -d' ' -f1)
-          task generate:schema
-          AFTER=$(sha256sum schemas/plugin.schema.json | cut -d' ' -f1)
-          if [ "$BEFORE" != "$AFTER" ]; then
-            echo "::error::Schema out of sync with Go types. Run 'task generate:schema' and commit."
-            exit 1
-          fi
-
-      - name: Verify EBNF is current
-        run: task generate:ebnf:check
-
-      # Regenerate the committed protobuf/Connect stubs and fail on any drift
-      # (modified or untracked). This is the gate that lets Renovate's codegen
-      # pin bumps auto-merge: a pin that does not match the committed output
-      # cannot go green (#5059). `buf generate` pulls remote BSR plugins;
-      # authenticate so it uses the token's rate limit, not the anonymous one
-      # (holomush-k1kb), as the e2e and build jobs do.
-      - name: Verify generated protobuf code is current
-        run: task proto:check
+      - name: Require a routing decision
+        env:
+          LANE: ${{ needs.route.outputs.lane }}
+        run: '[[ "$LANE" == full || "$LANE" == docs ]]'
+      - run: mise run tools:check
+      - if: needs.route.outputs.lane == 'docs'
+        run: mise run check:docs
+      - if: needs.route.outputs.lane == 'full'
         env:
           BUF_TOKEN: ${{ secrets.BUF_TOKEN }}
-
-      - name: Verify generated web Connect clients are current
-        run: task web:generate:check
-        env:
-          BUF_TOKEN: ${{ secrets.BUF_TOKEN }}
-
-      - name: Check license headers
-        run: task license:check
-
-      - name: Lint
-        run: task lint
-
-      - name: Check formatting
-        run: task fmt:check
+        run: |-
+          mise run generated:check
+          mise run license:check
+          mise run lint
+          mise run fmt:check
 
   vuln:
-    # Supply-chain gate (OPS-03 / D-04). Rendered check name is `Vuln` — that is
-    # the context the protect-main ruleset must require (GitHub rulesets match
-    # the rendered job `name`, not the workflow key `vuln`).
     name: Vuln
-    # 4x8 (8 GB), not 2x4: `govulncheck ./...` builds a whole-module SSA callgraph
-    # over ~1.9k Go files, whose peak RSS exceeds 4 GB and gets OOM-killed (exit
-    # 137) on the 2x4 profile. Matches the 4x8 the other Go-heavy jobs use.
     runs-on: namespace-profile-linux-amd64-4x8
+    needs: route
+    if: needs.route.outputs.lane == 'full'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
-          go-version-file: go.mod
-          cache: false
-
-      - name: Cache Go modules and build
-        uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1
         with:
           cache: go
-
-      - name: Install Task
-        uses: ./.github/actions/install-task
-
-      - name: Install vuln scanners (pinned; verified via the Go checksum DB)
-        # Pinned by module version — go install verifies each build against
-        # sum.golang.org (a supply-chain control equivalent to go.sum). Never
-        # @latest. These land in $(go env GOPATH)/bin, which task lint:vuln
-        # references by absolute path. The nats floor-guard leg needs only Go.
-        run: |
-          go install golang.org/x/vuln/cmd/govulncheck@v1.6.0
-          go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.4.0
-
       - name: Vuln scan
-        run: task lint:vuln
+        run: mise run lint:vuln
 
   test:
     name: Test
@@ -167,30 +95,22 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
 
+    needs: route
+    if: needs.route.outputs.lane == 'full'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1
+        with:
+          cache: go
       - name: Setup Testcontainers Cloud Client
         uses: atomicjar/testcontainers-cloud-setup-action@7d1bab3fdfe0027c91936deca6b924d8a8a7a04d # v1
         with:
           token: ${{ secrets.TC_CLOUD_TOKEN }}
-
-      - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      - name: Cache Go modules and build
-        uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1
-        with:
-          cache: go
-
-      - name: Install Task
-        uses: ./.github/actions/install-task
-
       - name: Run tests
-        run: task test:cover
+        run: mise run test:cover
         env:
           DATABASE_URL: postgres://holomush:holomush@localhost:5432/holomush_test?sslmode=disable
 
@@ -204,37 +124,22 @@ jobs:
   integration:
     name: Integration Test
     runs-on: namespace-profile-linux-amd64-4x8
-    # No `needs:` — integration consumes no artifact from `test`; it builds its
-    # own plugins and stands up its own testcontainers. Running it in parallel
-    # with `test` (instead of after it) removes the unit job's wall-clock from
-    # the critical path. `build` still joins on all of [lint, test, integration,
-    # e2e], so a unit-test failure still blocks the build artifact. Trade: a
-    # broken commit spends runner minutes on integration too — acceptable on
-    # cloud runners for the wall-clock win.
+    needs: route
+    if: needs.route.outputs.lane == 'full'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1
+        with:
+          cache: go
       - name: Setup Testcontainers Cloud Client
         uses: atomicjar/testcontainers-cloud-setup-action@7d1bab3fdfe0027c91936deca6b924d8a8a7a04d # v1
         with:
           token: ${{ secrets.TC_CLOUD_TOKEN }}
-
-      - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      - name: Cache Go modules and build
-        uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1
-        with:
-          cache: go
-
-      - name: Install Task
-        uses: ./.github/actions/install-task
-
       - name: Run integration tests
-        run: task test:int
+        run: mise run test:int
 
       - name: Upload integration coverage
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
@@ -247,61 +152,22 @@ jobs:
   e2e:
     name: E2E Test
     runs-on: namespace-profile-linux-amd64-4x8
-    # No `needs:` — see the Integration Test job. E2E builds its own image and
-    # stack; running it in parallel with `test` keeps the unit job off its
-    # critical path. `build` still joins on all four jobs.
-    # web:generate (via docker:build:cover) runs `buf generate`, which pulls
-    # the remote BSR plugins (buf.build/bufbuild/es, buf.build/connectrpc/es).
-    # Authenticate so it uses the token's BSR rate limit, not the anonymous one
-    # that was failing with resource_exhausted (holomush-k1kb).
-    env:
-      BUF_TOKEN: ${{ secrets.BUF_TOKEN }}
+    needs: route
+    if: needs.route.outputs.lane == 'full'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1
+        with:
+          cache: go
       - name: Setup Testcontainers Cloud Client
         uses: atomicjar/testcontainers-cloud-setup-action@7d1bab3fdfe0027c91936deca6b924d8a8a7a04d # v1
         with:
           token: ${{ secrets.TC_CLOUD_TOKEN }}
-
-      - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      - name: Cache Go modules and build
-        uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1
-        with:
-          cache: go
-
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version: 24
-
-      - name: Install pnpm
-        run: corepack enable && corepack prepare pnpm@11.9.0 --activate
-
-      - name: Cache pnpm store
-        uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1
-        with:
-          # MUST run after `Install pnpm`: nscloud-cache-action plans the pnpm
-          # cache by exec'ing `pnpm --version`, so pnpm must be on PATH (the
-          # earlier go-cache step runs before pnpm exists). web:install
-          # (`pnpm install`) store is the e2e/build hot path.
-          cache: pnpm
-
-      - name: Install buf
-        uses: bufbuild/buf-setup-action@v1
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Install Task
-        uses: ./.github/actions/install-task
-
       - name: Run E2E tests with coverage
-        run: task test:e2e:cover -- --grep-invert @quarantine
+        run: mise run test:e2e:cover -- --grep-invert @quarantine
 
       - name: Upload E2E coverage
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
@@ -314,64 +180,18 @@ jobs:
   build:
     name: Build
     runs-on: namespace-profile-linux-amd64-2x4
-    needs: [lint, test, integration, e2e]
-    # `task build` embeds the web client (web:generate → `buf generate`), which
-    # pulls remote BSR plugins; authenticate to avoid the anonymous rate limit
-    # (holomush-k1kb).
-    env:
-      BUF_TOKEN: ${{ secrets.BUF_TOKEN }}
+    needs: route
+    if: needs.route.outputs.lane == 'full'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Setup Testcontainers Cloud Client
-        uses: atomicjar/testcontainers-cloud-setup-action@7d1bab3fdfe0027c91936deca6b924d8a8a7a04d # v1
         with:
-          token: ${{ secrets.TC_CLOUD_TOKEN }}
-      - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      - name: Cache Go modules and build
-        uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1
         with:
           cache: go
-
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version: 24
-
-      - name: Install pnpm
-        run: corepack enable && corepack prepare pnpm@11.9.0 --activate
-
-      - name: Cache pnpm store
-        uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1
-        with:
-          # MUST run after `Install pnpm`: nscloud-cache-action plans the pnpm
-          # cache by exec'ing `pnpm --version`, so pnpm must be on PATH (the
-          # earlier go-cache step runs before pnpm exists). web:install
-          # (`pnpm install`) store is the e2e/build hot path.
-          cache: pnpm
-
-      - name: Install buf
-        uses: bufbuild/buf-setup-action@v1
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Install Task
-        uses: ./.github/actions/install-task
-
-      # Lives in Build rather than Test because Build already sets up Node,
-      # pnpm and the pnpm cache (Test is Go-only), and because Build is already
-      # a required check — a new job name would not gate anything until an
-      # operator added it to ruleset 11923801. Closes holomush#4964.
-      - name: Run web unit tests
-        run: task web:test
-
-      - name: Build
-        run: task build
+      - name: Test and build the web client and server
+        run: "mise run --jobs 1 web:test ::: build"
 
       - name: Upload artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

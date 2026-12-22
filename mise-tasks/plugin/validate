@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 HoloMUSH Contributors
+#MISE description="Validate a plugin's manifest (manifest grammar + crypto.emits/consumes rules)"
+set -euo pipefail
+./scripts/validate-plugin.sh "$@"

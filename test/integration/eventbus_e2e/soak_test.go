@@ -5,7 +5,7 @@
 
 // Soak tests run nightly via .github/workflows/nightly-soak.yml. They
 // exercise the invariants under sustained load (spec §8 "Chaos and soak").
-// The `soak` build tag keeps these out of `task pr-prep` so the
+// The `soak` build tag keeps these out of `mise run pr-prep` so the
 // per-PR latency stays low; nightly is the venue for minute-scale runs.
 package eventbus_e2e_test
 

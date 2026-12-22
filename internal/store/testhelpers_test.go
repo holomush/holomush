@@ -24,7 +24,7 @@ import (
 // a fast CREATE DATABASE ... TEMPLATE clone (testutil.FreshDatabase) — NOT a
 // per-test container and NOT a per-test migration run. The previous helper spun
 // up a brand-new postgres:18-alpine container per test; with t.Parallel and
-// `task test:int` running ./... under -race, 15+ such containers burst at once
+// `mise run test:int` running ./... under -race, 15+ such containers burst at once
 // and starved constrained CI runners, so the tests whose context budget was
 // charged with that startup time hit "context deadline exceeded" (holomush-gf6tp,
 // holomush-qoruw). The shared container + template clone removes both costs.
