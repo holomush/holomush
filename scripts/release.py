@@ -91,10 +91,23 @@ def policy(base, head):
     )
     if (notes - fragments(ancestor)) & paths:
         return
+    operational = {
+        ".github/workflows/bootstrap-sandbox.yaml",
+        ".github/workflows/deploy.yaml",
+        ".goreleaser.yaml",
+        "compose.prod.yaml",
+        "Dockerfile",
+        "scripts/cloud-init.sh",
+    }
     product = [
         p
         for p in paths
-        if p.startswith(("cmd/", "api/", "internal/", "pkg/", "web/src/", "plugins/"))
+        if (
+            p in operational
+            or p.startswith(
+                ("cmd/", "api/", "internal/", "pkg/", "web/src/", "plugins/", "deploy/", "docker/")
+            )
+        )
         and not p.endswith(("_test.go", ".test.ts", ".spec.ts", ".md"))
         and "/testsupport/" not in p
     ]

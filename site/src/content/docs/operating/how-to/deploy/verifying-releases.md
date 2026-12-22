@@ -13,7 +13,7 @@ mise run release:verify -- vX.Y.Z
 
 The command authenticates the checksum file against the release workflow and the exact tag. It compares all four downloaded archives to those hashes. It verifies provenance for each archive and the signed Linux image index against the tag commit. The output includes the commit and immutable image digest.
 
-The v0.13.0 workflow signed the checksums from the main branch. Its identity differs from the required tag identity, so this deployment gate rejects v0.13.0. Older releases can also lack attestations. If verification fails, stop. Do not treat missing evidence as a successful result.
+The deployment gate rejects releases whose workflows signed the checksums from the main branch instead of the release tag. Older releases can also lack attestations. If verification fails, stop. Do not treat missing evidence as a successful result.
 
 ## Sandbox deployment
 

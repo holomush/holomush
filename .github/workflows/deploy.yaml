@@ -58,6 +58,7 @@ jobs:
           HOST_KEY: ${{ secrets.SANDBOX_SSH_HOST_KEY }}
           SSH_PRIVATE_KEY: ${{ secrets.DIGITALOCEAN_SSH_PRIVATE_KEY }}
         run: |
+          umask 077
           mkdir -p ~/.ssh
           echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519

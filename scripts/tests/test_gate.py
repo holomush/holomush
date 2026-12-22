@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
+import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -33,6 +35,7 @@ def test_route(tmp_path, paths, expected):
     git("commit", "-qm", "changes", "--allow-empty")
     result = subprocess.check_output(["python3", GATE, "route", "HEAD^", "HEAD"], cwd=tmp_path)
     assert result.strip().decode() == expected
+    assert run_ci_route(tmp_path) == f"lane={expected}"
     if "main.go" in paths:
         git("mv", "main.go", "docs/a.md")
         git("commit", "-qm", "rename")
@@ -46,7 +49,6 @@ def test_route(tmp_path, paths, expected):
 
 @pytest.mark.parametrize(("forced", "exit_code"), [("0", 0), ("1", 23)])
 def test_gate_result(tmp_path, forced, exit_code):
-    import os
 
     tool = tmp_path / "mise"
     tool.write_text(f"#!/bin/sh\nexit {exit_code}\n")
@@ -68,7 +70,6 @@ def test_gate_result(tmp_path, forced, exit_code):
 
 def test_contention(tmp_path):
     import fcntl
-    import os
 
     root = tmp_path / "holomush-pr-prep"
     root.mkdir()
@@ -84,7 +85,6 @@ def test_contention(tmp_path):
 
 def test_interruption_releases_lock(tmp_path):
     import fcntl
-    import os
     import signal
 
     tool = tmp_path / "mise"
@@ -101,3 +101,25 @@ def test_interruption_releases_lock(tmp_path):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     (report,) = (root / "runs").glob("*.result")
     assert "status=fail" in report.read_text().splitlines()
+
+
+def run_ci_route(repo):
+    """Run the workflow's routing step against the same Git comparison."""
+    workflow = GATE.parents[1] / ".github/workflows/ci.yaml"
+    script = subprocess.check_output(
+        ["yq", '.jobs.route.steps[] | select(.id == "diff") | .run', workflow], text=True
+    )
+    output = repo / "outputs"
+    env = dict(
+        os.environ,
+        BASE="HEAD^",
+        HEAD_SHA="HEAD",
+        GITHUB_EVENT_NAME="push",
+        GITHUB_OUTPUT=str(output),
+    )
+    scripts = repo / "scripts"
+    scripts.mkdir(exist_ok=True)
+    shutil.copy(GATE, scripts)
+    shutil.copytree(GATE.parent / "paths", scripts / "paths")
+    subprocess.run(["bash", "-ec", script], cwd=repo, env=env, check=True)
+    return output.read_text().strip()

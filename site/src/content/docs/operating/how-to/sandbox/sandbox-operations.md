@@ -25,8 +25,7 @@ The rest of this section is accurate for the resources it provisions; only the
 KEK secret is missing.
 :::
 
-The bootstrap workflow automates all cloud resource provisioning from zero
-in a single run. It is idempotent — safe to re-run if it fails partway through.
+Run bootstrap from `main`. On a new host, the workflow stops before SSH until you record the host key. Read the public key from the provider console and set `SANDBOX_SSH_HOST_KEY` as described in the [release verification guide](/operating/how-to/deploy/verifying-releases/). Then rerun bootstrap.
 
 ### Seed secrets (set once, before running the workflow)
 
@@ -236,96 +235,7 @@ export DROPLET_IP="${DROPLET_IP:?doctl returned no address — check auth (doctl
 
 ### Deploy a new version
 
-Deploying is a **separate human gate** from cutting a release (INV-4): cutting a
-release does NOT deploy it. Dispatch the `Deploy Sandbox` workflow
-(`.github/workflows/deploy.yaml`) manually with the release tag.
-
-Confirm all four prerequisites first — the workflow does not check them for you,
-and several fail in ways that resemble success:
-
-| Prerequisite | Why it matters |
-| --- | --- |
-| A **published** (non-draft) GitHub Release exists for the tag | The workflow contract requires the release, not just the tag. A draft satisfies `gh release view` but is not published |
-| The GHCR image exists for that version | The deploy pulls `ghcr.io/holomush/holomush:${HOLOMUSH_VERSION}`; a missing image fails mid-deploy, after traffic has already been stopped |
-| Repository variable `SANDBOX_DEPLOY_ENABLED` is `true` | The deploy job is guarded by `if: vars.SANDBOX_DEPLOY_ENABLED == 'true'`. When it is not `true` the dispatch still succeeds and a run still appears — the job is simply **skipped** |
-| The droplet is not several releases behind | See the caution below |
-
-```bash
-TAG=v0.12.0
-DROPLET_IP=$(doctl compute droplet get holomush-sandbox-game \
-  --format PublicIPv4 --no-header)
-: "${DROPLET_IP:?doctl returned no address — check auth and the droplet name}"
-
-# Runs in a subshell so a failed check aborts the preflight WITHOUT `set -e`
-# killing your interactive shell. Nothing here dispatches anything.
-(
-  set -euo pipefail
-
-  # 1. Release exists AND is published, not a draft
-  gh release view "$TAG" -R holomush/holomush --json isDraft \
-    --jq 'if .isDraft then error("release is a DRAFT — publish it first") else "release published" end'
-
-  # 2. GHCR image exists for that version (tag without the leading v).
-  #    --paginate is load-bearing: the endpoint pages, and without it only the
-  #    most recent page is searched, so an older-but-valid tag reports missing.
-  #    Collect first, match second: `gh … | grep -q` would have grep close the
-  #    pipe on its first match, killing gh with EPIPE, and `pipefail` then
-  #    reports the whole pipeline as failed even though the image WAS found.
-  tags=$(gh api --paginate /orgs/holomush/packages/container/holomush/versions \
-    --jq '.[].metadata.container.tags[]?')
-  grep -qxF -- "${TAG#v}" <<<"$tags" \
-    || { echo "IMAGE ${TAG#v} MISSING — do not deploy"; exit 1; }
-  echo "image ${TAG#v} present"
-
-  # 3. Deploy is enabled. Assert the VALUE — the variable existing tells you
-  #    nothing, and `false` is exactly the case that silently skips the job.
-  [ "$(gh variable list -R holomush/holomush --json name,value \
-      --jq '.[] | select(.name=="SANDBOX_DEPLOY_ENABLED") | .value')" = "true" ] \
-    || { echo "SANDBOX_DEPLOY_ENABLED is not true — the job would skip"; exit 1; }
-  echo "deploy enabled"
-
-  # 4. Droplet is not behind
-  ssh "holomush@${DROPLET_IP}" 'grep ^HOLOMUSH_VERSION= /opt/holomush/.env'
-)
-# Branch on the status SEPARATELY. Do not write `( … ) && echo ok || echo bad`:
-# bash disables `set -e` inside a compound command that is part of an && / ||
-# list, so the checks above would keep running after the first failure.
-preflight=$?
-[ "$preflight" -eq 0 ] \
-  && echo "✅ PREFLIGHT PASSED" \
-  || echo "❌ PREFLIGHT FAILED (status=$preflight) — do not dispatch"
-```
-
-Then dispatch, capturing the run so the check below cannot land on someone
-else's:
-
-```bash
-gh workflow run deploy.yaml -R holomush/holomush -f tag="$TAG"
-
-RUN_ID=$(gh run list -R holomush/holomush --workflow=deploy.yaml \
-  --event=workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')
-
-gh run watch "$RUN_ID" -R holomush/holomush --exit-status
-```
-
-The deploy takes its own `pre-deploy:<tag>` snapshot as its first step, so the
-rollback point is created automatically.
-
-:::caution[Assert the JOB conclusion, not the run's]
-A guarded job that skips does not fail, so checking the run tells you nothing
-about whether anything deployed. Require the **job** to be `success` — that is
-correct regardless of how the run itself reports:
-
-```bash
-gh run view "$RUN_ID" -R holomush/holomush --json jobs \
-  --jq '.jobs[] | select(.name=="Deploy Sandbox") | .conclusion'
-# MUST print: success
-# "skipped" means SANDBOX_DEPLOY_ENABLED was not "true" — nothing was deployed
-```
-
-Do **not** substitute `gh run list --limit 1` here: a concurrent dispatch can
-put a different run at the top.
-:::
+Before you dispatch the workflow, follow the [release verification guide](/operating/how-to/deploy/verifying-releases/). Confirm that the prod environment has a trusted SSH host key and that `SANDBOX_DEPLOY_ENABLED` is `true`.
 
 :::caution[Check the deployed version against the migration corpus first]
 The "ships alone" constraint below is phrased release-to-release, so it does
@@ -346,69 +256,17 @@ against the corpus, and stage an intermediate deploy first if there is a gap.
 > and any rollback becomes a full snapshot restore with data loss. Rehearse the
 > cutover first using the pre-deploy rehearsal in that same document.
 
-To deploy manually, mirror what the `deploy-sandbox` job does — sync the
-tag's compose file, `docker/` tree, and `deploy/` tree onto the droplet
-BEFORE pulling images and restarting. Without the sync, compose/profile
-changes or backup-image updates in the release never reach the host:
+Replace `vX.Y.Z` with the verified tag. After approval, run the following command.
 
 ```bash
-ssh "holomush@${DROPLET_IP}"
-VERSION=v0.2.0
-sudo apt-get install -y git  # if not already present
-
-# Sync release assets onto the host
-rm -rf /tmp/holomush-release
-git clone --depth 1 --branch "${VERSION}" \
-  https://github.com/holomush/holomush.git /tmp/holomush-release
-cp /tmp/holomush-release/compose.prod.yaml /opt/holomush/compose.yaml
-rm -rf /opt/holomush/docker /opt/holomush/deploy
-cp -r /tmp/holomush-release/docker /opt/holomush/docker
-cp -r /tmp/holomush-release/deploy /opt/holomush/deploy
-rm -rf /tmp/holomush-release
-
-# Update version pin + run the deploy sequence
-cd /opt/holomush
-sed -i "s/^HOLOMUSH_VERSION=.*/HOLOMUSH_VERSION=${VERSION}/" .env
-docker compose --profile tunnel --profile backups pull core gateway cloudflared
-docker compose --profile tunnel --profile backups build backup
-docker compose --profile tunnel --profile backups up -d --no-recreate postgres
-
-# Pre-migrate backfill-budget probe: the new core's synchronous audit Backfill
-# runs before readiness, so a large events_audit can exceed the core health
-# budget (~90s: start_period 15s + retries 15 × interval 5s). Above ~500k rows,
-# run an ahead-of-deploy backfill or temporarily raise the core start_period.
-ROWS=$(docker compose --profile tunnel --profile backups exec -T postgres \
-  psql -U holomush -d holomush -tAc "SELECT reltuples::bigint FROM pg_class WHERE oid = 'public.events_audit'::regclass" </dev/null | tr -d '[:space:]')
-echo "pre-migrate events_audit row estimate: ${ROWS:-unknown} (pg_class.reltuples; core health budget ~90s)"
-
-# Sever the whole player-traffic path AND the old core before migrate, so the
-# old core's now-incompatible audit INSERT never runs against the 000052 schema.
-docker compose --profile tunnel --profile backups stop cloudflared gateway core
-
-# `-T` + `</dev/null` guard stdin (this block may be pasted into an ssh heredoc).
-docker compose --profile tunnel --profile backups run --rm -T core migrate </dev/null
-
-# Start ONLY the new core, gated on its readiness (its synchronous audit backfill
-# boot gate). If the gate fails, `up -d --wait` exits non-zero and aborts here —
-# player traffic is never restored onto a bad core.
-docker compose --profile tunnel --profile backups up -d --wait --no-deps core
-
-# Restore player traffic (gateway + cloudflared) only after core is ready.
-docker compose --profile tunnel --profile backups up -d
+mise run release:deploy -- vX.Y.Z
 ```
 
-Migration 000052 (audit-log partitioning, shipped in the same release as the
-retention worker) makes the old core's `events_audit` INSERT incompatible with
-the new schema (`event_ms NOT NULL` plus a dropped `id`-alone unique index). The
-sequence above therefore **stops cloudflared + gateway + core before
-`core migrate`** — severing the entire player-traffic path so no request reaches
-a half-migrated core — runs the migration with no old core writing, starts
-**only** the new core gated on its readiness, and restores player traffic
-**last**. The brief audit-write outage during the migrate/readiness window is a
-deliberate, bounded single-node risk; the readiness gate aborts the deploy
-before traffic is restored if the new core's audit backfill fails. The
-pre-migrate row-count probe warns when a large `events_audit` history could push
-the synchronous backfill past the ~90s core health budget.
+The workflow verifies the published artifacts before SSH. It takes a pre-deploy snapshot and copies the Compose file, Docker assets and deployment scripts from the verified commit. It pins both services to the signed image digest. Changing only `HOLOMUSH_VERSION` leaves the previous `HOLOMUSH_IMAGE` in effect.
+
+The workflow stops traffic during migration. It waits for core readiness before it restores traffic. It then compares both containers with the expected digest and probes the gateway. Open the run for your dispatch in GitHub Actions. Confirm that the **Deploy Sandbox** job succeeded. A skipped job leaves the sandbox unchanged.
+
+If you need to roll back, follow the [restore guide](/operating/how-to/sandbox/sandbox-restore/#rollback-after-a-bad-deploy).
 
 ### View logs
 

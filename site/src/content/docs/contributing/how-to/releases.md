@@ -15,7 +15,7 @@ When a change affects players, operators or plugin authors, run `mise run change
 | Security | A disclosed security fix | Patch |
 | Dependencies | An upgrade with a user-visible effect | Patch |
 
-Routine dependency updates, tests and documentation need no note. For internal changes to product code, explain `No release impact: <reason>` in the PR body. Reviewers must reject this exception if users need to know about the change.
+Routine dependency updates, tests and documentation need no note. Changes to deployment workflows, packaging and production images also need a note. For internal changes to product code or operations, explain `No release impact: <reason>` in the PR body. Reviewers must reject this exception if users need to know about the change.
 
 Run `mise run release:preview`. Changie chooses the largest version change. Before the first stable release, change the Breaking rule to major and review the explicit 1.0 transition separately.
 
@@ -23,7 +23,7 @@ Run `mise run release:preview`. Changie chooses the largest version change. Befo
 
 The repository App needs Contents and Pull requests write access and permission to create release tags. Configure `RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY`. Set `RELEASE_APP_LOGIN` to its exact login including `[bot]` only after the seed matches the latest published tag and branch rules require current CI and human review.
 
-Main updates refresh one PR on `automation/release`. Correct mistakes in source fragments on main. The App regenerates the version file and changelog. Review the final revision, then squash merge it. The workflow compares the complete Git tree with a fresh Changie batch and tags only the approved commit. The tag triggers signing, publication and verification. Deployment needs separate approval.
+Main updates and successful publications refresh one PR on `automation/release`. Correct mistakes in source fragments on main. The App regenerates the version file and changelog. Review the final revision, then squash merge it. The workflow compares the complete Git tree with a fresh Changie batch and tags only the approved commit. The tag triggers signing, publication and verification. Deployment needs separate approval.
 
 ## Rehearse and recover
 

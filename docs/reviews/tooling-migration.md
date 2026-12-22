@@ -27,7 +27,20 @@ The base run failed in a scanner that read a directory as a file and in a charac
 
 The full local gate took 524 seconds. The documentation gate took 39 seconds. The revised landing page suite passed all eight cases with coverage. When a browser fixture blocked clicks, the login test failed because the page stayed at the root. Separate trials caught an orphan invariant, stale generated files and a broken site link.
 
+## What still catches regressions
+
+| Area | Removed assertion | Remaining evidence |
+| --- | --- | --- |
+| Access, event history, stores and telemetry | A design document contains required words or citations | Seed-policy tests exercise authorization. Event delivery, store migrations and instrumentation have Go tests. |
+| Invariants, world SQL, names and session routing | A named test, helper, count or coverage matrix exists | Invariant ownership and bindings still resolve. Architecture guards inspect production code. Integration cases execute the routes. |
+| Release, Taskfile and CI | Upstream tools accept sample inputs, or a file contains a command | Exercise scoped arguments, workflow routing, failure propagation, artifact completeness and the reviewed release tree. |
+| Rekey harness | Six cases inspect fixture counts and accessors | Thirteen rekey test files call the same fixture. The abort case checks the checkpoint and audit event. |
+| Web and site | Source strings or fixed marketing copy match expectations | Component tests render the UI. Playwright compares cards with database rows and follows navigation. The site build and link crawl catch broken routes. |
+| Plugin, agent and script tooling | Retired tool names or example wording occur in a file | Keep manifest validation, hook exit behavior and the Python and Bats cases that run project commands. |
+
 ## CI and release boundaries
+
+The previous release job accepted any nonempty archive set. With only the Linux amd64 archive, it missed absent Linux arm64, Darwin amd64 and Darwin arm64 archives. It verified the signature on the checksum list without downloading the archives. Neither declared source inventory (SPDX or CycloneDX) appeared in the published assets. The snapshot now requires both formats for each archive.
 
 One job selects the CI path. Mixed changes and empty input run the full suite. Documentation changes keep the invariant guard. The issue gate reads the base policy. Buf publishes only on main. Benchmarks, scheduled soak tests, script tests and site publication keep separate triggers.
 

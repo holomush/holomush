@@ -15,6 +15,13 @@
   "customManagers": [
     {
       "customType": "regex",
+      "managerFilePatterns": ["/^mise\\.toml$/"],
+      "matchStrings": ["bunx linkinator@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "datasourceTemplate": "npm",
+      "depNameTemplate": "linkinator"
+    },
+    {
+      "customType": "regex",
       "managerFilePatterns": ["/^hk\\.pkl$/"],
       "matchStrings": ["(?:/v|hk@)(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "datasourceTemplate": "github-releases",

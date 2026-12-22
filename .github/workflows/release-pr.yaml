@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
 permissions:
   contents: read
   pull-requests: read
@@ -13,7 +16,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   prepare:
-    if: github.ref == 'refs/heads/main' && vars.RELEASE_APP_LOGIN != ''
+    if: >-
+      github.ref == 'refs/heads/main' && vars.RELEASE_APP_LOGIN != '' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion
+      == 'success')
     runs-on: namespace-profile-linux-amd64-2x4
     env:
       RELEASE_APP_LOGIN: ${{ vars.RELEASE_APP_LOGIN }}

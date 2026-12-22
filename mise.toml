@@ -578,7 +578,7 @@ run = "go test ./test/meta/ -run 'TestEveryRegistryInvariantHasBinding|TestProve
 
 [tasks."test:scripts"]
 description = "Run Python tooling tests"
-run = "uv run --locked --project scripts --group dev pytest scripts/tests"
+run = "uv run --locked --project scripts --python \"$(mise which python3)\" --group dev pytest scripts/tests"
 
 [tasks."generate:schema:check"]
 description = "Check the plugin schema"
@@ -604,7 +604,8 @@ test "v$(golangci-lint version --short)" = "$(yq .version .custom-gcl.yml)"
 [tasks."lint:docs-paths-sync"]
 description = "Exercise path routing and issue exemptions"
 run = """
-uv run --locked --project scripts --group dev pytest scripts/tests/test_gate.py
+set -eu
+uv run --locked --project scripts --python \"$(mise which python3)\" --group dev pytest scripts/tests/test_gate.py
 bats scripts/tests/pr-gate-paths.bats
 """
 
