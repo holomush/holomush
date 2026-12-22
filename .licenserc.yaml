@@ -22,9 +22,11 @@ header:
     - "plugins/**"
     - "scripts/**"
     - "docs/**"
-    - ".claude/rules/**"
     - "*.md"
   paths-ignore:
+    # Claude Code reads `paths:` frontmatter only when `---` is line 1. A header
+    # above it makes every rule load in every session, unscoped.
+    - ".claude/rules/**"
     - "**/*.pb.go"
     # Generated LuaLS editor stub: `---@meta` MUST stay on line 1 (LuaLS + the
     # bead acceptance require it), so no SPDX header can be prepended.

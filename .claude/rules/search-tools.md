@@ -1,8 +1,3 @@
-<!--
-  ~ SPDX-License-Identifier: Apache-2.0
-  ~ Copyright 2026 HoloMUSH Contributors
--->
-
 # Code & Text Search Tooling (pointer)
 
 Full ladder + rg/ast-grep gotchas: the **`dev-flow:grepping` skill** (force-loaded
