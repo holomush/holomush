@@ -1,6 +1,8 @@
 ---
 paths:
   - "internal/access/policy/attribute/**"
+  - "internal/plugin/attribute_proxy.go"
+  - "plugins/**/resolver.go"
 ---
 
 # ABAC AttributeProvider Invariants

@@ -2,7 +2,7 @@
 # Copyright 2026 HoloMUSH Contributors
 #
 # license-eye (Apache SkyWalking Eyes) config — replaces addlicense.
-# Licenses code AND functional markdown (specs/plans/ADRs/rules). User-facing
+# Licenses code AND functional markdown (specs/plans/ADRs). User-facing
 # rendered content (plugin landing/MOTD, player-facing site docs) is excluded.
 header:
   license:

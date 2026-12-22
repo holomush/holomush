@@ -1,6 +1,8 @@
 ---
 paths:
   - "internal/store/migrations/**"
+  - "internal/store/migrat*.go"
+  - "plugins/*/migrations/**"
 ---
 
 # Database Migration Rules
