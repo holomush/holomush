@@ -49,7 +49,8 @@ expect_case "git-config-push" 'git -c a=b --no-pager push origin feat' "$ACCESS"
 expect_case "push-then-semicolon" 'git push; echo done' "$ACCESS" 'abac-reviewer'
 expect_case "push-in-subshell" '(git push)' "$ACCESS" 'abac-reviewer'
 expect_case "gh-repo-flag-first" 'gh -R holomush/holomush pr create --title x' "$ACCESS" 'abac-reviewer'
-expect_case "surface-first-of-many-paths" 'git push' "$ACCESS"$'\n'"$(seq 1 20000 | sed 's|^|docs/f|')" 'abac-reviewer'
+# One environment string holds at most 128 KiB on Linux, so the list stays under it.
+expect_case "surface-first-of-many-paths" 'git push' "$ACCESS"$'\n'"$(seq 1 8000 | sed 's|^|docs/f|')" 'abac-reviewer'
 DOMAIN_GATE_CONTENT_DIFF='+ALTER TABLE events_audit ALTER COLUMN ts TYPE BIGINT;' \
   expect_case "migration-content-on-events-audit" 'git push' 'internal/store/migrations/000038_timestamps_to_bigint.sql' 'crypto-reviewer'
 DOMAIN_GATE_CONTENT_DIFF='+  emits:' \
