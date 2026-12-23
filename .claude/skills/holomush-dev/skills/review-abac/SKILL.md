@@ -5,7 +5,7 @@ description: Adversarially review ABAC-domain code changes against the access-co
 
 @agent-abac-reviewer Review the ABAC-domain code changes described below
 against the access-control architecture in `internal/access/`. This gate runs
-BEFORE the generic pre-push code review (`/suite-review` or `dev-flow:review-pr`) for any change touching the access control surface
+BEFORE the generic pre-push code review (`/sb-agent-skills:suite-review`) for any change touching the access control surface
 (`internal/access/`, policy DSL, attribute providers, authorization decision
 points, seed policies). It carries the dispositive verdict for that surface.
 

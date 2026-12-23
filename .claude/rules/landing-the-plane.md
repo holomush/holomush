@@ -19,7 +19,7 @@ When ending a work session, work is **NOT complete until changes are pushed**. V
    git branch -d <branch>                                  # delete the merged branch
    ```
    The `cd <repo-root>` matters — `../.worktrees/<name>` is unsafe from any nested cwd.
-6. **Hand off context** — use the `superpowers:handoff-prompt` skill if there's pickup work for the next session
+6. **Hand off context** — run `/sb-agent-skills:wrap` if there's pickup work for the next session
 
 ## Critical rules
 

@@ -1,5 +1,5 @@
 {
   "name": "holomush-dev",
-  "description": "HoloMUSH in-repo dev tooling: release notes, review gates, pr-prep, workspace + bead helpers.",
+  "description": "HoloMUSH in-repo dev tooling: the crypto and ABAC review gates.",
   "version": "0.1.0"
 }

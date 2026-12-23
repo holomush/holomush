@@ -28,6 +28,22 @@ mise run workspace:new -- my-feature
 # → /Volumes/Code/github.com/holomush/.worktrees/my-feature
 ```
 
+## Code index
+
+CodeGraph (`codegraph`) keeps a local index of the
+symbols and call paths of the repository, and agents query it before they
+search text. The index is in `.codegraph/`, which git ignores, so each checkout
+has its own. Set it up once per clone, from the main checkout:
+
+```bash
+codegraph init
+codegraph githooks install
+```
+
+The git hooks then build the index in each new worktree and update it on each
+commit and merge. `codegraph status` shows the state of the index. This step
+is optional: without an index, agents search with `rg`.
+
 ## For agents
 
 Run `mise run workspace:new -- <name>`, then `cd` into the printed path. Sub-agents launched via the `Task` tool inherit the parent's worktree; the parent MUST NOT dispatch parallel `Task` calls that edit the same files.

@@ -19,7 +19,7 @@ leading comment fails the build.
 
 ## Ground every comment in the Go handler
 
-Before writing a comment, find the implementing handler (probe the RPC/message
+Before writing a comment, find the implementing handler (look up the RPC/message with CodeGraph
 name) and describe what it actually does. Do NOT invent behavior from the field
 name. Handler locations: core→`internal/grpc`, world→`internal/world`,
 scene→`plugins/core-scenes`, web→`internal/web`, control→`internal/control`,

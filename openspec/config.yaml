@@ -1,33 +1,112 @@
-schema: spec-driven
+schema: spec-driven-reviewed
 skillsScope: project
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+# Constraints that an agent cannot infer from the code. Each one points to the
+# file that owns the rule. Do not restate a rule here.
+context: |
+  Gateway boundary: the gateway (`cmd/holomush/gateway.go`, `internal/web`,
+  `internal/telnet`) translates protocols only. It reaches game state through
+  core server RPCs and never imports `internal/core`. The owner is
+  `.claude/rules/gateway-boundary.md`.
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+  Plugin runtime symmetry: the host treats binary plugins and Lua plugins
+  the same. Each trust check, validation and manifest gate applies to both at
+  the common code path. The owner is `.claude/rules/plugin-runtime-symmetry.md`.
 
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+  Access control: `internal/access` is ABAC and denies by default. A command
+  passes two layers at dispatch. The architecture page
+  `site/src/content/docs/contributing/explanation/architecture.md` owns the
+  detail.
+
+  Invariants: a named system invariant lives in
+  `docs/architecture/invariants.yaml`, and a test binds it with a
+  `// Verifies: INV-<SCOPE>-N` annotation. Read `.claude/rules/invariants.md`
+  before an artifact adds or changes one. Do not make a new invariant family.
+
+  World state: PostgreSQL holds the world state. The event feed is an
+  append-only audit and notification log. The decision is
+  `docs/adr/holomush-i4784-world-state-model-decision.md`.
+
+  Terminology: `.claude/rules/terminology.md` owns the terms. The spatial
+  concept is always `location`, never `room`.
+
+  Tests: a test covers what the project owns - its code, its configuration
+  and its requirements. No test proves the behavior of another test, of an
+  upstream tool or of the wording of a guide. The spec `verification-scope`
+  owns this rule. Write the test first.
+
+  Commands: each build, test, lint and format command runs through
+  `mise run`. Before an artifact states what a task does, read the task
+  source that `mise tasks info <name>` names.
+
+  Finding code: for a Go symbol, its callers or the effect of a change, use
+  CodeGraph first (`codegraph explore`, `codegraph callers`,
+  `codegraph impact`, or the MCP tools of the same names). Use `rg` for text
+  and for files that are not Go.
+
+  One-test commands: go: `mise run test -- -run '^<TestName>$' ./<package>/`.
+  go integration: `mise run test:int -- ./<package>/...` (needs Docker).
+  ginkgo: `mise run test:int:focus -- -ginkgo.focus="<spec text>"`.
+  vitest: `pnpm --dir web exec vitest run -t "<test name>"`.
+  bats: `mise run test:bats`.
+
+  Library rows: go modules: go.mod (require).
+  tool pins: mise.toml ([tools]).
+  check commands: mise.toml ([tasks]), mise-tasks/ (file tasks).
+  web packages: web/package.json (dependencies, devDependencies).
+  test support: internal/testsupport/ (integrationtest, abactest, natstest, sessiontest, holomushtest).
+  structured errors: pkg/errutil/ (LogErrorContext, AssertErrorCode, AssertErrorContext).
+  identifiers: internal/ulidgen/ (New), internal/idgen/ (New).
+
+  Explore: in Claude Code, /sb-agent-skills:explore runs an exploration and keeps its record.
+
+rules:
+  proposal:
+    - Name the GitHub issue that tracks the change
+    - State what is not in the change
+    - Give the acceptance command as the last shell block
+  specs:
+    - Write each scenario so that a test on built behavior can decide it
+    - If a requirement adds or changes a system invariant, name its entry in `docs/architecture/invariants.yaml`
+    - Use RFC 2119 keywords
+  design:
+    - For each rule, state what enforces it - a test, a lint, a CI step or review alone
+    - For each proto message or Go interface that the change reshapes, list every caller of each changed or dropped field
+      or method, tests included, and show the `codegraph callers` or `codegraph impact` command that gave the list
+    - Look up each cited symbol, constant, constructor and helper in the current tree before the design names it
+    - If the change exempts a kind from an invariant, list every site that makes that kind
+    - If the change amends a contract that an earlier spec shipped, list every string, code comment and meta-test that states
+      the old contract
+  tasks:
+    - Each task names the `mise run` command or the observable result that verifies it
+    - Leave no signature, helper or test harness to be decided during implementation
+    - If a task touches the crypto surface or `internal/access/`, name the domain review as a task
+
+operations:
+  apply:
+    guidance:
+      - If the diff touches the crypto surface that the description of the `crypto-reviewer` agent lists, run that agent and
+        get READY before the implementation review
+      - If the diff touches `internal/access/`, run the `abac-reviewer` agent and get READY before the implementation review
+      - After the last task outside the post-merge group, and before the change merges, run /sb-agent-skills:openspec-review
+        <change> implementation and treat changes-requested as a blocker
+  archive:
+    guidance:
+      - Archive only with an implementation-phase review.md whose verdict is not changes-requested; the gate of the plugin
+        refuses otherwise
+
+lifecycle:
+  actions:
+    explore-before-create:
+      instructions: In Claude Code, run /sb-agent-skills:explore for this change, if no open or ready record has its name.
+        In another agent, go on.
+    explore-adopt:
+      instructions: In Claude Code, adopt the ready record of this change into the new change, as /sb-agent-skills:explore
+        says. With no record, go on.
+  triggers:
+    - on: change.create.before
+      action: explore-before-create
+      mode: auto
+    - on: change.create.completed
+      action: explore-adopt
+      mode: auto

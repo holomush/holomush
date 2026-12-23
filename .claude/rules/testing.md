@@ -155,4 +155,14 @@ See [site/src/content/docs/contributing/how-to/quarantine.md](../../site/src/con
 mise run test:int
 ```
 
+## Test support packages
+
+| Requirement | Description |
+| --- | --- |
+| **MUST** use `sessiontest.NewStore(t)` for session-store tests | They need Docker even under `mise run test`. This is the one deliberate SharedPostgres exception. |
+| **MUST** use `internal/testsupport/integrationtest` for the in-process stack | Postgres, embedded NATS JetStream and the production `CoreServer`, behind the `integration` build tag. Its `DenyAllEngine` covers the denial path. |
+| **MUST NOT** import `eventbustest`, `coretest` or `natstest` in production code | depguard enforces this. Embedded NATS is right at every test tier except behavior that is specific to external mode, which uses a real NATS container through `internal/testsupport/natstest`. |
+
+The guide is `site/src/content/docs/contributing/how-to/integration-tests.md`.
+
 Deep reference: .claude/references/testing-detail.md (read on demand).

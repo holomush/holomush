@@ -65,9 +65,9 @@ filing a new one.
 ### 3. Ground in the code
 
 Follow the stacktrace to the exact `path:line`. Per the project's tool
-precedence, reach for `mcp__probe__search_code` / `extract_code` before `rg`,
-and `rg` before full-file `Read` — probe returns the whole enclosing function
-in one call. Then:
+precedence, reach for CodeGraph (`codegraph_explore`, or `codegraph explore` in a shell)
+before `rg`, and `rg` before full-file `Read` — CodeGraph returns the whole
+enclosing function and its call paths in one call. Then:
 
 - Read the function the error came from **and** the call site that logged it.
 - Distinguish **symptom from root cause**. The logged frame is where it
@@ -151,7 +151,7 @@ Symptom (where observed — tip of main? commit? version=dev/prod? date):
   <the verbatim log essentials: level, msg, error.code, key context, top frames>
 
 Root cause: <the upstream cause at path:line — not just the surfacing frame;
-  cite the grep/probe evidence and the introducing PR if known>
+  cite the CodeGraph or rg evidence and the introducing PR if known>
 
 Blast radius: <localized, or system-wide? currently benign but latent?>
 
@@ -194,4 +194,4 @@ user, with grounded proof.
 
 ## Related infrastructure
 
-- CLAUDE.md tool precedence — probe → rg → Read.
+- `.claude/rules/search-tools.md` tool precedence — CodeGraph → rg → Read.

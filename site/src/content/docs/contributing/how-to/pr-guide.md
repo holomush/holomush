@@ -225,16 +225,19 @@ gh pr edit --add-reviewer username
 
 ## Pre-Push Review Gates
 
-Three adversarial read-only sub-agents (`design-reviewer`, `plan-reviewer`,
-`code-reviewer`, plus `crypto-reviewer` / `abac-reviewer` when applicable) gate
-hand-offs BEFORE the PR surface. They complement `pr-review-toolkit:review-pr`
-(which runs on the PR itself) by providing an earlier, in-session review pass.
-The gate tables (which agent fires when, and the READY / NOT READY contract)
-live in the root `CLAUDE.md` under "Pre-Push Review Gates".
+Two adversarial read-only sub-agents, `crypto-reviewer` and `abac-reviewer`,
+review a change on their surface before the generic review. The description of
+each agent in `.claude/agents/` lists its surface. Each returns findings with a
+`path:line` citation and a READY or NOT READY verdict.
 
-Agent definitions live in `.claude/agents/`; slash commands in
-`.claude/commands/`; persistent memory in `.claude/agent-memory/`
-(checked into VCS).
+The generic review is `/sb-agent-skills:suite-review`. An OpenSpec change also
+gets a plan review and an implementation review from
+`/sb-agent-skills:openspec-review`. Both skills come from the `sb-agent-skills`
+plugin, which a session needs before it can use the reviewed OpenSpec schema
+that `openspec/config.yaml` selects.
+
+Agent definitions live in `.claude/agents/`, and the repository skills in
+`.claude/skills/`. The reviewers keep no memory files in the repository.
 
 ## Further Reading
 
