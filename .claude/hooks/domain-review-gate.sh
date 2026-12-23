@@ -30,19 +30,27 @@ else
   cwd="$(jq -r '.cwd // ""' <<<"$input" 2>/dev/null)"
   [ -n "$cwd" ] && [ -d "$cwd" ] || cwd="$PWD"
   case "$dir" in
-    "") ;;
-    /*) [ -d "$dir" ] && cwd="$dir" ;;
-    *) [ -d "$cwd/$dir" ] && cwd="$cwd/$dir" ;;
+    "" | /*) ;;
+    *) dir="$cwd/$dir" ;;
   esac
-  base="$(git -C "$cwd" merge-base HEAD origin/main 2>/dev/null)" || exit 0
-  changed_paths="$(git -C "$cwd" diff --name-only "$base"...HEAD 2>/dev/null)" || exit 0
+  # Use the directory from the command only when it is a worktree of this
+  # repository. Git must not run in a directory that the command chose freely.
+  common_dir() { git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }
+  project="${CLAUDE_PROJECT_DIR:-$cwd}"
+  if [ -n "$dir" ] && [ -d "$dir" ] && [ -n "$(common_dir "$project")" ] &&
+    [ "$(common_dir "$dir")" = "$(common_dir "$project")" ]; then
+    cwd="$dir"
+  fi
+  safe_git() { git -C "$cwd" -c core.fsmonitor=false "$@" 2>/dev/null; }
+  base="$(safe_git merge-base HEAD origin/main)" || exit 0
+  changed_paths="$(safe_git diff --no-ext-diff --no-textconv --name-only "$base"...HEAD)" || exit 0
   # A migration or a plugin manifest is on the crypto surface by its content.
-  content_diff="$(git -C "$cwd" diff -U0 "$base"...HEAD -- \
-    '*migrations/*.sql' 'plugins/*/plugin.yaml' 2>/dev/null)" || content_diff=""
+  content_diff="$(safe_git diff --no-ext-diff --no-textconv -U0 "$base"...HEAD -- \
+    '*migrations/*.sql' 'plugins/*/plugin.yaml')" || content_diff=""
 fi
 
 crypto_paths='internal/eventbus/crypto/|internal/eventbus/codec/|internal/eventbus/history/dispatcher\.go|internal/eventbus/history/cold_postgres\.go|internal/plugin/event_emitter\.go|internal/eventbus/audit/projection\.go|migrations/.*crypto_keys|migrations/.*events_audit'
-crypto_content='^[+-].*(crypto_keys|events_audit|crypto:|emits:)'
+crypto_content='^[+-].*(crypto_keys|events_audit|crypto:|emits:|sensitivity:|event_type:)'
 access_paths='(^|/)internal/access/'
 
 message=""

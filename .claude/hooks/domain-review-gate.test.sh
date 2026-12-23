@@ -54,6 +54,8 @@ DOMAIN_GATE_CONTENT_DIFF='+ALTER TABLE events_audit ALTER COLUMN ts TYPE BIGINT;
   expect_case "migration-content-on-events-audit" 'git push' 'internal/store/migrations/000038_timestamps_to_bigint.sql' 'crypto-reviewer'
 DOMAIN_GATE_CONTENT_DIFF='+  emits:' \
   expect_case "manifest-crypto-emits" 'git push' 'plugins/core-scenes/plugin.yaml' 'crypto-reviewer'
+DOMAIN_GATE_CONTENT_DIFF=$'-      sensitivity: always\n+      sensitivity: never' \
+  expect_case "manifest-sensitivity-change" 'git push' 'plugins/core-scenes/plugin.yaml' 'crypto-reviewer'
 DOMAIN_GATE_CONTENT_DIFF='+description: a scene plugin' \
   expect_case "manifest-other-change" 'git push' 'plugins/core-scenes/plugin.yaml' ''
 
