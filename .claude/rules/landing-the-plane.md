@@ -19,7 +19,7 @@ When ending a work session, work is **NOT complete until changes are pushed**. V
    git branch -d <branch>                                  # delete the merged branch
    ```
    The `cd <repo-root>` matters — `../.worktrees/<name>` is unsafe from any nested cwd.
-6. **Hand off context** — use the `superpowers:handoff-prompt` skill if there's pickup work for the next session
+6. **Hand off context** — run `/sb-agent-skills:wrap` if there's pickup work for the next session
 
 ## Critical rules
 
@@ -32,4 +32,4 @@ When ending a work session, work is **NOT complete until changes are pushed**. V
 
 ## Skipping the chain
 
-For small fixes (typo, dependency bump, single-file bug) the issue → implementation → review → PR direct path is the right shape, with no OpenSpec change. The OpenSpec loop (`/opsx:explore` → `/opsx:propose` → `/opsx:apply` → review → PR → `/opsx:archive` after merge) is for multi-task work.
+For small fixes (typo, dependency bump, single-file bug) the issue → implementation → review → PR direct path is the right shape, with no OpenSpec change. The OpenSpec loop is for multi-task work. Its stages are in the Workflow table of `CLAUDE.md`.

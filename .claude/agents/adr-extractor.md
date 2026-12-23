@@ -10,8 +10,12 @@ tools:
   - Read
   - Grep
   - Glob
-  - mcp__probe__search_code
-  - mcp__probe__extract_code
+  - mcp__codegraph__codegraph_explore
+  - mcp__codegraph__codegraph_search
+  - mcp__codegraph__codegraph_node
+  - mcp__codegraph__codegraph_callers
+  - mcp__codegraph__codegraph_callees
+  - mcp__codegraph__codegraph_impact
   - Bash
 ---
 
@@ -33,7 +37,7 @@ A candidate is ADR-worthy iff ALL of the following are true:
 3. **Load-bearing** for future decisions or contributors — six months
    from now someone asking "why is X this way" should be able to find
    the answer here.
-4. **Not already captured** in `docs/adr/` — you MUST grep / probe the
+4. **Not already captured** in `docs/adr/` — you MUST search the
    directory (`docs/adr/` filenames + `**Decision:**` headers are the
    canonical decision record) before proposing a new candidate. If a
    related ADR exists, propose `supersedes` rather than "new."
@@ -46,8 +50,8 @@ borderline — surface it anyway, but flag in your output.
 1. **Windowed (default).** Locate the spec's `Write`/`Edit` tool calls
    in the transcript; read 100 turns before each (cap configurable via
    the caller's `TRANSCRIPT_WINDOW` parameter).
-2. **Brainstorm marker.** If the transcript contains a `Skill:
-   superpowers:brainstorming` invocation line, scan from that turn
+2. **Brainstorm marker.** If the transcript contains an explore or
+   brainstorming skill invocation line, scan from that turn
    forward.
 3. **Full fallback.** Grep the entire transcript for decision-shaped
    phrases (`reject`, `chose`, `alternative`, `trade-off`, `instead

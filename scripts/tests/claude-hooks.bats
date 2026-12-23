@@ -18,3 +18,8 @@ setup() {
   run "$REPO_ROOT/.claude/hooks/nudge-adr-capture.test.sh"
   [ "$status" -eq 0 ]
 }
+
+@test "domain-review-gate hook harness passes" {
+  run "$REPO_ROOT/.claude/hooks/domain-review-gate.test.sh"
+  [ "$status" -eq 0 ]
+}

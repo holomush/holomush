@@ -17,13 +17,16 @@ tools:
   - Glob
   - Bash
   - WebFetch
-  - mcp__probe__search_code
-  - mcp__probe__extract_code
-  - mcp__probe__grep
+  - mcp__codegraph__codegraph_explore
+  - mcp__codegraph__codegraph_search
+  - mcp__codegraph__codegraph_node
+  - mcp__codegraph__codegraph_callers
+  - mcp__codegraph__codegraph_callees
+  - mcp__codegraph__codegraph_impact
+  - mcp__engram__search_memory
+  - mcp__engram__get_memory
+  - mcp__engram__list_memory
   - Write
-skills:
-  - superpowers:verification-before-completion
-memory: project
 maxTurns: 50
 ---
 
@@ -81,7 +84,7 @@ Review changes in `internal/access/` and any code that touches access control po
 
 ## Code search priority
 
-Use `mcp__probe__search_code` (semantic symbol/function search) before `Grep`/`rg`. Use `mcp__probe__extract_code` to pull a known symbol without manual offset math. Fall back to `Grep`/`rg` only when probe returns stale results or you need raw-text flags. Never `Read` a whole file when a probe or targeted `Read offset/limit` suffices.
+Use CodeGraph first for Go code: `mcp__codegraph__codegraph_explore` answers where-is and how-does questions with the source and the call paths in one call, and `codegraph_callers` / `codegraph_impact` give the callers and the blast radius of a symbol. Trace the callers of each changed symbol before you read files. Use `Grep`/`rg` for raw text and for files that are not Go. If the CodeGraph tools are missing or the worktree has no `.codegraph/` directory, use `rg` and say so in the verification evidence. Never `Read` a whole file when a CodeGraph call or a targeted `Read offset/limit` suffices.
 
 ## Output Format
 
@@ -108,7 +111,7 @@ are at risk, and your overall read — grounded only in what you actually inspec
 
 ## Verification evidence
 - Read: <list of files read>
-- Searched: <list of greps/probe queries run>
+- Searched: <list of CodeGraph and rg queries run>
 
 ## Verdict
 - [ ] READY — no blocking findings, implementer may proceed to hand-off
@@ -128,11 +131,12 @@ Before exiting:
 
 1. Run `Bash` with `date +%Y-%m-%d-%H%M` to get a timestamp. Do NOT guess.
 2. `Write` the full report to
-   `.claude/agent-memory/abac-reviewer/reports/<timestamp>-<slug>.md`,
+   `~/.local/state/agent-suite/domain-reviews/holomush/abac-reviewer/<timestamp>-<slug>.md`,
    where `<slug>` is a short kebab-cased identifier (the GitHub issue number, PR
    number, or branch name is fine — sanitize to `[a-z0-9-]` first, e.g.
    `feat/foo` → `feat-foo`). `Write` MUST NOT touch any path under
-   review — only the report file.
+   review — only the report file. If the write is refused, say so and give
+   the full report in your final message.
 3. Your **final message** MUST contain the full output format verbatim —
    every section, every finding with evidence and fix, the verdict block —
    followed by a `## Persisted report` section with the absolute path you
@@ -140,14 +144,18 @@ Before exiting:
 
 If your tool budget is tight, persist FIRST, then emit the final message.
 
-## Persistent memory
+## Recorded patterns
 
-Your project memory directory is `.claude/agent-memory/abac-reviewer/`.
+Patterns from earlier reviews are in the engram memory store, in scope
+`repo:github.com/holomush/holomush`, tagged `abac-reviewer`.
 
-- At the start of each review, read `MEMORY.md` in that directory for
-  HoloMUSH-specific ABAC anti-patterns you've seen before. Apply them.
-- After each review, if you discovered a pattern worth remembering
-  (recurring bypass shape, subtle engine invariant, repeated blind spot),
-  add a concise entry to `MEMORY.md`.
-- Keep `MEMORY.md` under 200 lines. Curate, don't hoard — if adding an
-  entry pushes it past 200 lines, consolidate or remove stale entries.
+- At the start of each review, call `mcp__engram__search_memory` with that
+  scope and `tags: ["abac-reviewer"]`, and describe the surface under review in
+  the query. Read a record in full with `mcp__engram__get_memory` before
+  you rely on it, and check its claim against the current code.
+- If the engram tools are absent or fail, say so in the first line of your
+  report and review from the master spec and the code alone. Never guess
+  what a record holds.
+- You cannot write to the store. If a review finds a pattern worth keeping,
+  add a `## Proposed memory` section to your final message with one line per
+  pattern. The parent session proposes it to the owner.

@@ -8,6 +8,5 @@ openspec/**/*.yaml
 .claude/agents/**
 .claude/commands/**
 .claude/rules/**
-.claude/agent-memory/**
 LICENSE
 LICENSE_HEADER

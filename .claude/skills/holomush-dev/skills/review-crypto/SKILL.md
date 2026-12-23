@@ -6,7 +6,7 @@ description: Adversarially review crypto-domain code changes against the master 
 @agent-crypto-reviewer Review the crypto-domain code changes described below
 against `docs/superpowers/specs/2026-04-25-event-payload-crypto-design.md` (the
 master spec) and the Phase 3a/3d grounding docs. This gate runs BEFORE
-the generic pre-push code review (`/suite-review` or `dev-flow:review-pr`) for any change touching the event-payload-cryptography surface
+the generic pre-push code review (`/sb-agent-skills:suite-review`) for any change touching the event-payload-cryptography surface
 (`internal/eventbus/crypto/`, `internal/eventbus/codec/`,
 `internal/eventbus/history/dispatcher.go`,
 `internal/eventbus/history/cold_postgres.go`,
@@ -34,9 +34,7 @@ Apply the adversarial stance and invariant checklist from your agent prompt.
 Produce findings grounded in `path:line` for code claims and `§N.N` for spec
 claims, with a binary READY / NOT READY verdict.
 
-**On receipt:** the agent's response IS the full report — read it. The agent
-also persists the full report to `.claude/agent-memory/crypto-reviewer/reports/`
-when it has memory configured. Do NOT spawn a second agent to "retrieve full
+**On receipt:** the agent's response IS the full report — read it. Do NOT spawn a second agent to "retrieve full
 findings"; subagents are stateless across invocations.
 
 **Ordering:** this gate runs BEFORE the generic pre-push code review. After

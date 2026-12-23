@@ -19,7 +19,7 @@ approved substrate-facing packages (`pkg/plugin/*`, generated proto under
 If your plugin needs a substrate capability that does not yet exist, that
 substrate change is **separate work**: its own issue, its own PR, its own review
 gate. Bundling a substrate change inside a plugin PR is forbidden — it bypasses
-the substrate review gates (`crypto-reviewer`, `abac-reviewer`, `code-reviewer`).
+the substrate review gates (`crypto-reviewer`, `abac-reviewer` and the pre-push code review).
 
 The dual invariant is **INV-S2**: substrate (`internal/`) MUST stay domain-free.
 No `internal/` package may contain entity types, event vocabularies, or domain

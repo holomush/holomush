@@ -215,9 +215,9 @@ while IFS= read -r segment; do
       # Soft nudge, NOT a block (no exit 2): the built-in Grep tool the old
       # message pointed at isn't always provisioned in the deferred-tool /
       # ToolSearch session model, so a hard block could dead-end. rg is always
-      # available in Bash; probe MCP returns whole AST blocks for Go symbol
+      # available in Bash; CodeGraph returns whole functions for Go symbol
       # reads; ast-grep matches by code structure for patterns/codemods.
-      echo "Nudge: prefer 'rg' over $word (faster, .gitignore-aware). For Go symbol/AST reads use mcp__probe__search_code; for structural patterns or codemods use ast-grep. ($word still runs.)" >&2
+      echo "Nudge: prefer 'rg' over $word (faster, .gitignore-aware). For Go symbols and callers use CodeGraph (codegraph explore); for structural patterns or codemods use ast-grep. ($word still runs.)" >&2
       ;;
     cat)
       # Soft nudge, NOT a block (no exit 2) — see header for the parallel-batch

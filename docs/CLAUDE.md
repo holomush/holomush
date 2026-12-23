@@ -7,7 +7,7 @@
 
 Guidelines for creating and maintaining documentation in the HoloMUSH project.
 
-For RFC2119 keyword definitions, see the root `CLAUDE.md`.
+For RFC2119 keyword definitions, see `site/src/content/docs/contributing/reference/coding-standards.md`.
 
 ## File Naming
 
