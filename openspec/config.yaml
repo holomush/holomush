@@ -1,3 +1,6 @@
+# The schema comes from the sb-agent-skills plugin. On a machine without it,
+# run /sb-agent-skills:openspec-review-setup once, or `openspec new change`
+# fails with an unknown schema.
 schema: spec-driven-reviewed
 skillsScope: project
 

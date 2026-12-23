@@ -13,7 +13,7 @@ GitHub Issues track the work. Project #1 of the holomush organization holds the 
 .claude/skills/tracking-audit/audit.py
 ```
 
-The script runs with `uv run --script` and needs `gh` with the `read:project` scope. It is read-only. It prints one line for each gap, or `no gaps`. Exit status 1 means that it found a gap.
+The script runs with `uv run --script` and needs `gh` with the `read:project` scope. It is read-only. It prints one line for each gap, or `no gaps`. Exit status 1 means that it found a gap. Exit status 2 means that the audit could not run: read the message, which is usually a `gh` error such as a missing scope.
 
 | Gap | Repair |
 | --- | --- |
@@ -22,8 +22,8 @@ The script runs with `uv run --script` and needs `gh` with the `read:project` sc
 | `not-on-board` | `gh project item-add 1 --owner holomush --url <issue url>` |
 | `no-board-priority`, `priority-differs` | Ask which value is right. Then set the label with `gh issue edit`, or the Priority field with `gh project item-edit` |
 | `change-without-proposal` | A folder in `openspec/changes/` with no proposal. Look at it, then delete it |
-| `change-names-no-issue` | Name the tracking issue in the proposal |
-| `change-issue-not-open` | If the change is merged, archive it. Otherwise open the issue again |
+| `change-names-no-issue` | The proposal has no `#n` and no issue link. Name the tracking issue in the proposal. The text `project #1` does not count |
+| `change-issue-not-open` | No number in the proposal is an open issue. A number can be a closed issue or a pull request. If the change is merged, archive it. Otherwise open the issue again, or name the open issue. One open issue is enough, so the audit does not report other closed ones |
 
 ## 2. Check what the script cannot check
 

@@ -51,7 +51,7 @@ Phase 3 of the crypto epic (`holomush-ojw1`) shipped across four sub-phases in 2
 4. Nil-guard panics (cold-tier production wiring leaves `authGuard`/`dekManager`/`auditEmitter` nil; sensitive read must fail-closed not panic)
 5. Downgrade fence symmetry between Lua and binary plugin runtimes (per `CLAUDE.md` "Plugin Runtime Symmetry" invariant)
 6. Sensitive flag round-trip through the full plugin chain (proto → SDK → buffer → manager → EmitIntent → fence)
-7. Migration idempotency on `events_audit` / `crypto_keys` (project rule per CLAUDE.md / AGENTS.md "Database Migrations")
+7. Migration idempotency on `events_audit` / `crypto_keys` (project rule per `.claude/rules/database-migrations.md`)
 
 These concerns generalize. Phases 4-7 will each touch the same surface and re-encounter the same risks. This agent front-runs the cycle.
 
@@ -220,6 +220,9 @@ Patterns from earlier reviews are in the engram memory store, in scope
   scope and `tags: ["crypto-reviewer"]`, and describe the surface under review in
   the query. Read a record in full with `mcp__engram__get_memory` before
   you rely on it, and check its claim against the current code.
+- If the engram tools are absent or fail, say so in the first line of your
+  report and review from the master spec and the code alone. Never guess
+  what a record holds.
 - You cannot write to the store. If a review finds a pattern worth keeping,
   add a `## Proposed memory` section to your final message with one line per
   pattern. The parent session proposes it to the owner.

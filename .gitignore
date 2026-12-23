@@ -105,8 +105,9 @@ scripts/.venv/
 *.db
 web/test-results/
 
-# Claude Code local-scope agent memory (never committed; project-scope memory
-# lives in .claude/agent-memory/ and IS committed).
+# Claude Code agent memory is never committed. The reviewers' recorded
+# patterns are in the engram memory store.
+.claude/agent-memory/
 .claude/agent-memory-local/
 
 # Beads issue tracker (retired 2026-07; export archived in .planning/archive/beads/)

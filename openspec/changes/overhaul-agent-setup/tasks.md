@@ -28,11 +28,12 @@
 - [x] 4.3 Delete the `landing-sequence`, `pr-prep` and `spawn-workspace` skills from `.claude/skills/holomush-dev/skills/`. If the plugin manifest lists them, update it. Verify `rg -n 'landing-sequence|spawn-workspace|holomush-dev:pr-prep' CLAUDE.md .claude` prints nothing
 - [x] 4.4 Remove the hook references from `review-abac`, `review-crypto` and `bug-triage`, and verify `rg -l 'dev-flow|mcp__probe|probe MCP|remind-pre-action-review' CLAUDE.md .claude` prints nothing
 - [x] 4.5 Port `tracking-audit` from mu-portal per design D7 and verify one run reports the open issues whose `priority::*` label and project #1 Priority differ, changing nothing
+- [x] 4.6 Add `.claude/hooks/domain-review-gate.sh` per design D5 with its test harness, wire it in `.claude/settings.json` and `scripts/tests/claude-hooks.bats`, and verify the bats task passes
 
 ## 5. Learnings and agent memory
 
 - [x] 5.1 Delete the two learnings files from `.claude/references/` and verify `rg -n 'review-learnings' CLAUDE.md .claude site openspec/specs` prints nothing
-- [ ] 5.2 Read each file under `.claude/agent-memory/`, propose the still-true facts without a home to the owner as memory records, and store each one only after a yes. Verify by listing the stored short ids in the pull request body
+- [x] 5.2 Read each file under `.claude/agent-memory/`, propose the still-true facts without a home to the owner as memory records, and store each one only after a yes. Verify by listing the stored short ids in the pull request body
 - [ ] 5.3 Remove `memory: project` from the three agents, add the read-only engram tools and the search-your-tag instruction to the two reviewers, delete `.claude/agent-memory/`, and verify a `crypto-reviewer` dispatch on an empty diff returns a verdict
 - [x] 5.4 Correct the agent section of `site/src/content/docs/contributing/how-to/pr-guide.md` (no `design-reviewer`, `plan-reviewer`, `.claude/commands/` or `.claude/agent-memory/`. Name the `sb-agent-skills` plugin as a prerequisite) and verify `mise run pr-prep:docs` passes
 

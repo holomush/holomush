@@ -4,7 +4,7 @@
 #
 # WorktreeRemove hook: cleans up the git worktree + on-disk directory that
 # WorktreeCreate provisioned. Mirrors the manual cleanup documented in
-# CLAUDE.md "Landing the Plane":
+# .claude/rules/landing-the-plane.md:
 #
 #     cd <repo-root>
 #     git worktree remove <path>

@@ -22,7 +22,7 @@ The agent setup grew over four retired workflows (beads, GSD, go-task, probe). `
 Not in this change:
 
 - No change to `crypto-reviewer` or `abac-reviewer` review logic, only to their tool lists and search instructions.
-- No change to `mise` tasks, CI workflows or Go code.
+- No change to `mise` tasks or Go code. The one CI change is a path entry in `scripts-tests.yaml`, so that a change to the audit script runs its test.
 - No new hook. CodeGraph use is driven by instructions and tool lists, not by a nudge on each `rg` call.
 - The historical documents under `docs/superpowers/`, `docs/plans/` and `.planning/` stay as written.
 

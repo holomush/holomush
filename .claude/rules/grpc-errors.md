@@ -28,7 +28,7 @@ return nil, status.Errorf(codes.Internal, "internal error")
 ```
 
 **Log with `errutil.LogErrorContext(ctx, msg, err, extraAttrs...)`** (per the
-CLAUDE.md Error Handling rule), not a bare `slog.*Context`. It forwards `ctx`
+`go-conventions.md` error handling rule), not a bare `slog.*Context`. It forwards `ctx`
 for trace/span correlation **and** lifts the oops `code` + context map to
 TOP-LEVEL structured fields. It still takes extra key/value attrs for handler
 context (`"scene_id", id`).

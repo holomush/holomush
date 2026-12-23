@@ -42,15 +42,6 @@ Trace context lives on the `context.Context`, so a bare call orphans the log lin
 
 A wrapper of `http.ResponseWriter` MUST implement `http.Flusher` and `Unwrap()`. ConnectRPC streaming calls `Flush()` for each frame.
 
-## License headers
-
-| Requirement | Description |
-| --- | --- |
-| **MUST** include an SPDX header | `.go`, `.sh` and `.proto` files (Apache-2.0) |
-| **MUST NOT** add one to generated files | Skip `*.pb.go` |
-
-`mise run fmt` applies the headers through `license-eye`, and `mise run license:check` verifies them.
-
 ## Formatting
 
 After an edit to an aligned `const`, `var` or `struct` block, run `mise run fmt`. Such an edit can pass `mise run build` and the unit tests and still fail `mise run fmt:check` in CI.

@@ -9,7 +9,8 @@
 
 It compares the open issues, project #1 of the holomush organization and the
 active OpenSpec changes, and prints one line for each gap. It changes nothing.
-Exit status 1 means that it found a gap.
+Exit status 1 means that it found a gap. Exit status 2 means that the audit
+could not run, for example because `gh` failed.
 """
 
 from __future__ import annotations
@@ -25,23 +26,38 @@ OWNER = os.environ.get("HOLOMUSH_PROJECT_OWNER", "holomush")
 PROJECT = os.environ.get("HOLOMUSH_PROJECT_NUMBER", "1")
 REPO = os.environ.get("HOLOMUSH_REPO", "holomush/holomush")
 PRIORITY_PREFIX = "priority::"
-ISSUE_REF = re.compile(r"#(\d+)")
+ISSUE_REF = re.compile(r"(?<!project )#(\d+)|/issues/(\d+)")
+ISSUE_LIMIT = 2000
+BOARD_LIMIT = 5000
+
+
+class AuditError(Exception):
+    """The audit could not read the tracking state."""
 
 
 def gh(*args: str) -> object:
-    out = subprocess.run(["gh", *args], check=True, capture_output=True, text=True)
+    out = subprocess.run(["gh", *args], capture_output=True, text=True)
+    if out.returncode != 0:
+        raise AuditError(f"gh {args[0]} {args[1]} failed: {out.stderr.strip()}")
     return json.loads(out.stdout)
+
+
+def complete(rows: list, limit: int, what: str) -> list:
+    """The rows, or an error when the list reached its limit and can lack rows."""
+    if len(rows) >= limit:
+        raise AuditError(f"{what}: reached the limit of {limit} rows")
+    return rows
 
 
 def open_issues() -> list[dict]:
     """Each open issue as {number, labels: [name]}."""
     rows = gh(
-        "issue", "list", "-R", REPO, "--state", "open", "--limit", "2000",
+        "issue", "list", "-R", REPO, "--state", "open", "--limit", str(ISSUE_LIMIT),
         "--json", "number,labels",
     )
     return [
         {"number": r["number"], "labels": [label["name"] for label in r["labels"]]}
-        for r in rows
+        for r in complete(rows, ISSUE_LIMIT, "open issues")
     ]
 
 
@@ -49,14 +65,14 @@ def board() -> dict[int, str | None]:
     """The Priority field of each issue of this repository on the project."""
     data = gh(
         "project", "item-list", PROJECT, "--owner", OWNER, "--format", "json",
-        "--limit", "5000",
+        "--limit", str(BOARD_LIMIT),
     )
     found: dict[int, str | None] = {}
-    for item in data["items"]:
+    for item in complete(data["items"], BOARD_LIMIT, "project items"):
         content = item.get("content") or {}
         if content.get("type") != "Issue":
             continue
-        if not str(content.get("repository", "")).endswith(REPO):
+        if str(content.get("repository", "")).removeprefix("https://github.com/") != REPO:
             continue
         found[content["number"]] = item.get("priority")
     return found
@@ -106,7 +122,7 @@ def gaps(
         if text is None:
             lines.append(f"change-without-proposal {name}")
             continue
-        refs = [int(n) for n in ISSUE_REF.findall(text)]
+        refs = [int(a or b) for a, b in ISSUE_REF.findall(text)]
         if not refs:
             lines.append(f"change-names-no-issue {name}")
         elif not any(n in open_numbers for n in refs):
@@ -121,7 +137,11 @@ def main() -> int:
             check=True, capture_output=True, text=True,
         ).stdout.strip()
     )
-    found = gaps(open_issues(), board(), changes(root))
+    try:
+        found = gaps(open_issues(), board(), changes(root))
+    except AuditError as err:
+        print(f"tracking-audit: {err}", file=sys.stderr)
+        return 2
     for line in found:
         print(line)
     if not found:

@@ -135,7 +135,8 @@ Before exiting:
    where `<slug>` is a short kebab-cased identifier (the GitHub issue number, PR
    number, or branch name is fine — sanitize to `[a-z0-9-]` first, e.g.
    `feat/foo` → `feat-foo`). `Write` MUST NOT touch any path under
-   review — only the report file.
+   review — only the report file. If the write is refused, say so and give
+   the full report in your final message.
 3. Your **final message** MUST contain the full output format verbatim —
    every section, every finding with evidence and fix, the verdict block —
    followed by a `## Persisted report` section with the absolute path you
@@ -152,6 +153,9 @@ Patterns from earlier reviews are in the engram memory store, in scope
   scope and `tags: ["abac-reviewer"]`, and describe the surface under review in
   the query. Read a record in full with `mcp__engram__get_memory` before
   you rely on it, and check its claim against the current code.
+- If the engram tools are absent or fail, say so in the first line of your
+  report and review from the master spec and the code alone. Never guess
+  what a record holds.
 - You cannot write to the store. If a review finds a pattern worth keeping,
   add a `## Proposed memory` section to your final message with one line per
   pattern. The parent session proposes it to the owner.

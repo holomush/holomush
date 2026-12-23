@@ -24,7 +24,7 @@ This file holds only the rules that apply in every session. A rule for one kind 
 | **MUST** write the test first | Watch it fail, then implement. Use table-driven tests. |
 | **MUST** have a plan before work starts | Multi-task work is an OpenSpec change. Specs and plans use RFC 2119 keywords. |
 | **MUST** run `mise run pr-prep` before a push | Run it inline as one command, to completion, and read the result file it prints. Guide: [pr-prep](site/src/content/docs/contributing/how-to/pr-prep.md). |
-| **MUST** review before a push | Run `/sb-agent-skills:suite-review` over the branch, and fix or answer every finding. |
+| **MUST** review before a push | Run `/sb-agent-skills:suite-review` over the branch, even for a small change. Fix or answer every finding. |
 | **MUST NOT** disable a lint or format rule | Without the explicit approval of the user. |
 | **MUST** pass `-R holomush/holomush` to `gh` | From a worktree. |
 
@@ -67,7 +67,7 @@ Skip the loop for a small fix (a typo, a dependency bump, a bug in one file): is
 
 ### Pre-Push Review Gates
 
-Two read-only adversarial agents run before the generic review. `crypto-reviewer` covers the event-payload crypto surface. `abac-reviewer` covers `internal/access/`. Each agent's description lists its exact surface. A finding cites `path:line`, and the verdict is READY or NOT READY. Skip one only with a written reason in the pull request.
+Two read-only adversarial agents run before the generic review. `crypto-reviewer` covers the event-payload crypto surface. `abac-reviewer` covers `internal/access/`. Each agent's description lists its exact surface, and a hook names the one to run before a push. A finding cites `path:line`, and the verdict is READY or NOT READY. Skip one only with a written reason in the pull request.
 
 **Review comments.** Answer every thread from every reviewer, each in its own reply. A summary comment does not resolve a thread.
 
@@ -81,7 +81,7 @@ Two read-only adversarial agents run before the generic review. `crypto-reviewer
 
 | Topic | Home |
 | --- | --- |
-| Go conventions: RNG, ULIDs, errors, logging, license headers | `.claude/rules/go-conventions.md`, `logging.md`, `grpc-errors.md` |
+| Go conventions: RNG, ULIDs, errors, logging, license headers | `.claude/rules/go-conventions.md`, `logging.md`, `grpc-errors.md`, `license-headers.md` |
 | Tests: coverage, naming, test support packages, Ginkgo | `.claude/rules/testing.md`, [integration-tests](site/src/content/docs/contributing/how-to/integration-tests.md) |
 | Generated code and proto comments | `.claude/rules/generated-code.md`, `proto-doc-comments.md` |
 | Database migrations | `.claude/rules/database-migrations.md` |

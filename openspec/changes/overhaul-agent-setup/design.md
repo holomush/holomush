@@ -15,7 +15,7 @@ See proposal.md for the motivation. Facts that shape the approach, checked on `m
 
 **Goals:**
 
-- A session that starts in this repository loads the instruction file and the three unscoped rules, under 15 KB in total.
+- A session that starts in this repository loads the instruction file and the three unscoped rules, under 18 KB in total, down from about 40 KB.
 - Each hard constraint has one home, and a plan meets it through `openspec/config.yaml`.
 - An agent reaches for CodeGraph first for a question about Go code.
 
@@ -90,12 +90,15 @@ Alternative: a PreToolUse hook that nudges on `rg` calls that look like symbol s
 | --- | --- | --- |
 | `require-grepping-skill.sh` | retire | forces a `dev-flow` skill that no longer exists. The `rg-guard` hook of `sb-agent-skills` covers the failures |
 | `nudge-probe-over-rg.sh` | retire | probe is gone |
-| `remind-pre-action-review.sh` | retire | the gates move to `openspec/config.yaml` and the agent descriptions. The hook fired on any diff that touched a rule file |
+| `remind-pre-action-review.sh` | retire | it matched on the words of a prompt, so it fired on unrelated messages, and it named retired reviewers |
+| `domain-review-gate.sh` | add | the security review of this change found that the retired hook was the only automatic trigger for the two domain reviews. The new hook runs before `git push` and `gh pr create`, reads only the branch diff, and reminds without blocking. The owner chose it on 2026-12-22 |
 | `session-reminder.sh` | retire | `sb-agent-skills:wrap` and `landing-the-plane.md` cover it |
 | `enforce-task-runner.sh` | keep, fix its `dev-flow` wording | enforces the offload rule. Tested |
 | `auto-format.sh`, `go-vet.sh`, `nudge-adr-capture.sh`, `post-push-cleanup-nudge.sh`, `warn-default-workspace.sh`, `worktree-create.sh`, `worktree-remove.sh` | keep | repo-specific, no plugin equivalent |
 
 ### D6. Agent memory
+
+The owner approved four records on 2026-12-22, the review heuristics only. The engine facts and the phase notes stay in git history, because the code and the specs hold them. `abac-reviewer` wrote its reports under the deleted directory, so it now writes them to `~/.local/state/agent-suite/domain-reviews/holomush/abac-reviewer/`, outside the repository.
 
 Read each file under `.claude/agent-memory/`. For each fact that is still true and has no home in the reviewer's master spec or the code, propose one memory record to the owner, tagged `abac-reviewer` or `crypto-reviewer`. Store after a yes, as the `engram:curating-memory` skill requires. Then remove `memory: project` from the three agents, give the two reviewers the read-only engram tools (`search_memory`, `get_memory`, `list_memory`) with an instruction to search their tag first, and delete the directory. Alternative: keep the files. Rejected: nothing prunes them, and 13.8 KB loads into every ABAC review.
 

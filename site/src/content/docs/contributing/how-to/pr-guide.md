@@ -236,6 +236,11 @@ gets a plan review and an implementation review from
 plugin, which a session needs before it can use the reviewed OpenSpec schema
 that `openspec/config.yaml` selects.
 
+Before a `git push` or a `gh pr create`, the hook
+`.claude/hooks/domain-review-gate.sh` reads the branch diff and reminds the
+agent to run the domain reviewer whose surface the diff touches. It does not
+block.
+
 Agent definitions live in `.claude/agents/`, and the repository skills in
 `.claude/skills/`. The reviewers keep no memory files in the repository.
 
