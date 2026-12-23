@@ -150,3 +150,25 @@ def test_changes_skips_the_archive_and_reports_a_folder_with_no_proposal(tmp_pat
     (base / "live" / "proposal.md").write_text("Tracks #7.")
 
     assert audit.changes(tmp_path) == {"empty": None, "live": "Tracks #7."}
+
+
+def test_a_reference_to_another_repository_or_the_project_is_no_reference():
+    text = "Project #7, other/repo#7 and https://github.com/other/repo/issues/7."
+
+    found = audit.gaps([issue(7, "priority::low")], {7: "Low"}, {"change": text})
+
+    assert found == ["change-names-no-issue change"]
+
+
+def test_a_missing_gh_is_an_audit_error(monkeypatch):
+    def missing(*args, **kwargs):
+        raise FileNotFoundError("gh")
+
+    monkeypatch.setattr(audit.subprocess, "run", missing)
+
+    try:
+        audit.gh("issue", "list")
+    except audit.AuditError as err:
+        assert "did not start" in str(err)
+    else:
+        raise AssertionError("gh() did not raise")

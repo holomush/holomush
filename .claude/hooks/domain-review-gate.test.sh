@@ -16,7 +16,7 @@ fail=0
 expect_case() {
   local name="$1" command="$2" paths="$3" want="$4" got status
   got="$(jq -cn --arg cmd "$command" '{tool_input:{command:$cmd}}' |
-    DOMAIN_GATE_CHANGED_PATHS="$paths" "$HOOK" 2>&1)"
+    DOMAIN_GATE_CHANGED_PATHS="$paths" DOMAIN_GATE_CONTENT_DIFF="${DOMAIN_GATE_CONTENT_DIFF:-}" "$HOOK" 2>&1)"
   status=$?
   if [ "$status" -ne 0 ]; then
     echo "FAIL $name: exit $status" >&2; fail=$((fail+1)); return
@@ -44,7 +44,21 @@ expect_case "context-json-shape" 'git push' "$ACCESS" '"hookEventName":"PreToolU
 expect_case "push-other-paths" 'git push' "$OTHER" ''
 expect_case "push-no-changes" 'git push' '' ''
 expect_case "access-lookalike-path" 'git push' 'docs/internal/accessibility.md' ''
+expect_case "git-dash-c-push" 'git -C /x/y push' "$ACCESS" 'abac-reviewer'
+expect_case "git-config-push" 'git -c a=b --no-pager push origin feat' "$ACCESS" 'abac-reviewer'
+expect_case "push-then-semicolon" 'git push; echo done' "$ACCESS" 'abac-reviewer'
+expect_case "push-in-subshell" '(git push)' "$ACCESS" 'abac-reviewer'
+expect_case "gh-repo-flag-first" 'gh -R holomush/holomush pr create --title x' "$ACCESS" 'abac-reviewer'
+expect_case "surface-first-of-many-paths" 'git push' "$ACCESS"$'\n'"$(seq 1 20000 | sed 's|^|docs/f|')" 'abac-reviewer'
+DOMAIN_GATE_CONTENT_DIFF='+ALTER TABLE events_audit ALTER COLUMN ts TYPE BIGINT;' \
+  expect_case "migration-content-on-events-audit" 'git push' 'internal/store/migrations/000038_timestamps_to_bigint.sql' 'crypto-reviewer'
+DOMAIN_GATE_CONTENT_DIFF='+  emits:' \
+  expect_case "manifest-crypto-emits" 'git push' 'plugins/core-scenes/plugin.yaml' 'crypto-reviewer'
+DOMAIN_GATE_CONTENT_DIFF='+description: a scene plugin' \
+  expect_case "manifest-other-change" 'git push' 'plugins/core-scenes/plugin.yaml' ''
+
 expect_case "not-a-push" 'git status' "$ACCESS" ''
+expect_case "stash-push-is-not-push" 'git stash push -m wip' "$ACCESS" ''
 expect_case "pr-view" 'gh pr view 12 --json state' "$ACCESS" ''
 expect_case "pushd-is-not-push" 'pushd internal/access' "$ACCESS" ''
 

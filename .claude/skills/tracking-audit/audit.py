@@ -26,7 +26,9 @@ OWNER = os.environ.get("HOLOMUSH_PROJECT_OWNER", "holomush")
 PROJECT = os.environ.get("HOLOMUSH_PROJECT_NUMBER", "1")
 REPO = os.environ.get("HOLOMUSH_REPO", "holomush/holomush")
 PRIORITY_PREFIX = "priority::"
-ISSUE_REF = re.compile(r"(?<!project )#(\d+)|/issues/(\d+)")
+ISSUE_REF = re.compile(
+    rf"(?<![Pp]roject\s)(?<![\w/])#(\d+)|github\.com/{re.escape(REPO)}/issues/(\d+)"
+)
 ISSUE_LIMIT = 2000
 BOARD_LIMIT = 5000
 
@@ -36,7 +38,10 @@ class AuditError(Exception):
 
 
 def gh(*args: str) -> object:
-    out = subprocess.run(["gh", *args], capture_output=True, text=True)
+    try:
+        out = subprocess.run(["gh", *args], capture_output=True, text=True)
+    except OSError as err:
+        raise AuditError(f"gh did not start: {err}") from err
     if out.returncode != 0:
         raise AuditError(f"gh {args[0]} {args[1]} failed: {out.stderr.strip()}")
     return json.loads(out.stdout)
@@ -130,15 +135,18 @@ def gaps(
     return lines
 
 
-def main() -> int:
-    root = Path(
-        subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"],
-            check=True, capture_output=True, text=True,
-        ).stdout.strip()
+def repo_root() -> Path:
+    out = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True
     )
+    if out.returncode != 0:
+        raise AuditError(f"not in a git repository: {out.stderr.strip()}")
+    return Path(out.stdout.strip())
+
+
+def main() -> int:
     try:
-        found = gaps(open_issues(), board(), changes(root))
+        found = gaps(open_issues(), board(), changes(repo_root()))
     except AuditError as err:
         print(f"tracking-audit: {err}", file=sys.stderr)
         return 2
