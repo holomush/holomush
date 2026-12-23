@@ -24,7 +24,7 @@ expect_case() {
   if [ -z "$want" ]; then
     [ -z "$got" ] || { echo "FAIL $name: output not empty: $got" >&2; fail=$((fail+1)); return; }
   else
-    printf '%s' "$got" | rg -q "$want" || { echo "FAIL $name: '$got' !~ /$want/" >&2; fail=$((fail+1)); return; }
+    grep -qE "$want" <<<"$got" || { echo "FAIL $name: '$got' !~ /$want/" >&2; fail=$((fail+1)); return; }
   fi
   pass=$((pass+1))
 }

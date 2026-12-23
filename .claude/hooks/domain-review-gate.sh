@@ -8,23 +8,29 @@
 #
 # The trigger is the diff, never the words of a prompt. Tests set
 # DOMAIN_GATE_CHANGED_PATHS and DOMAIN_GATE_CONTENT_DIFF in place of git.
+#
+# It uses POSIX grep and sed, not rg, because it must also run where rg is
+# not installed, such as the CI runner.
 
 set -u
 
 input="$(cat)"
 command="$(jq -r '.tool_input.command // ""' <<<"$input" 2>/dev/null)" || exit 0
 
-git_push='(^|[^\w-])git(\s+(-[Cc]\s+\S+|--?[\w-]+(=\S+)?))*\s+push([^\w-]|$)'
-gh_pr_create='(^|[^\w-])gh(\s+(-R\s+\S+|--repo(=|\s+)\S+))*\s+pr\s+create([^\w-]|$)'
-rg -q -e "$git_push" -e "$gh_pr_create" <<<"$command" || exit 0
+s='[[:space:]]+'
+w='[^[:space:]]+'
+edge='[^[:alnum:]_-]'
+git_push="(^|$edge)git($s(-[Cc]$s$w|--?[[:alnum:]_-]+(=$w)?))*${s}push($edge|\$)"
+gh_pr_create="(^|$edge)gh($s(-R$s$w|--repo(=|$s)$w))*${s}pr${s}create($edge|\$)"
+grep -qE -e "$git_push" -e "$gh_pr_create" <<<"$command" || exit 0
 
 if [ -n "${DOMAIN_GATE_CHANGED_PATHS+set}" ]; then
   changed_paths="$DOMAIN_GATE_CHANGED_PATHS"
   content_diff="${DOMAIN_GATE_CONTENT_DIFF:-}"
 else
   # The command can name its own directory: `git -C <dir> push` or `cd <dir> && ...`.
-  dir="$(rg -o -r '$1' 'git\s+-C\s+(\S+)' <<<"$command" | head -n 1)"
-  [ -n "$dir" ] || dir="$(rg -o -r '$1' '^\s*cd\s+(\S+)\s*(&&|;)' <<<"$command" | head -n 1)"
+  dir="$(sed -nE "s/.*git$s-C$s($w).*/\1/p" <<<"$command" | head -n 1)"
+  [ -n "$dir" ] || dir="$(sed -nE "s/^[[:space:]]*cd$s($w)[[:space:]]*(&&|;).*/\1/p" <<<"$command" | head -n 1)"
   dir="${dir%[\"\']}"
   dir="${dir#[\"\']}"
   cwd="$(jq -r '.cwd // ""' <<<"$input" 2>/dev/null)"
@@ -54,10 +60,10 @@ crypto_content='^[+-].*(crypto_keys|events_audit|crypto:|emits:|sensitivity:|eve
 access_paths='(^|/)internal/access/'
 
 message=""
-if rg -q "$crypto_paths" <<<"$changed_paths" || rg -q "$crypto_content" <<<"$content_diff"; then
+if grep -qE "$crypto_paths" <<<"$changed_paths" || grep -qE "$crypto_content" <<<"$content_diff"; then
   message="This branch changes the event-payload crypto surface. Run the crypto-reviewer agent and get READY before this push or pull request, unless it ran on the current branch tip or the user said to skip it."
 fi
-if rg -q "$access_paths" <<<"$changed_paths"; then
+if grep -qE "$access_paths" <<<"$changed_paths"; then
   message="${message:+$message }This branch changes internal/access/. Run the abac-reviewer agent and get READY before this push or pull request, unless it ran on the current branch tip or the user said to skip it."
 fi
 
