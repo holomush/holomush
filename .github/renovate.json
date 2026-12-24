@@ -146,7 +146,7 @@
       "addLabels": ["codegen", "web"]
     },
     {
-      "description": "Group the go.mod modules that hold the Go code generators. buf.gen.yaml and buf.gen.internal.yaml run them as go.mod tools (#5207): protoc-gen-go ships in google.golang.org/protobuf and protoc-gen-connect-go in connectrpc.com/connect, so each has the version of its runtime; protoc-gen-go-grpc is its own module, google.golang.org/grpc/cmd/protoc-gen-go-grpc, independent of the google.golang.org/grpc runtime. A bump doesn't regenerate the committed *.pb.go stubs, so CI's Lint job runs `mise run proto:check` and goes red until the regenerated stubs are pushed to the bump PR; minor/patch auto-merge is granted by the codegen automerge rule below (#5059). Placed after the broader gomod auto-merge and 'Google Go' grouping rules so it overrides them for these packages (holomush-9vyc3).",
+      "description": "Group the go.mod modules that hold the Go code generators. buf.gen.yaml and buf.gen.internal.yaml run them as go.mod tools (#5207): protoc-gen-go ships in google.golang.org/protobuf and protoc-gen-connect-go in connectrpc.com/connect, so each has the version of its runtime; protoc-gen-go-grpc is its own module, google.golang.org/grpc/cmd/protoc-gen-go-grpc, independent of the google.golang.org/grpc runtime. A bump doesn't regenerate the committed stubs, so CI's Lint job runs `mise run proto:check`: when the bump changes the output (a *.pb.go header holds the generator version, a *.connect.go header does not), the job is red until the regenerated stubs are pushed to the bump PR; minor/patch auto-merge is granted by the codegen automerge rule below (#5059). Placed after the broader gomod auto-merge and 'Google Go' grouping rules so it overrides them for these packages (holomush-9vyc3).",
       "matchPackageNames": [
         "google.golang.org/protobuf",
         "connectrpc.com/connect",
@@ -156,7 +156,7 @@
       "addLabels": ["codegen", "go"]
     },
     {
-      "description": "go.mod lists google.golang.org/grpc/cmd/protoc-gen-go-grpc as an indirect requirement, because only the `tool` directive uses it. Renovate skips indirect requirements by default, so this rule turns updates on for that one module (#5207).",
+      "description": "go.mod lists google.golang.org/grpc/cmd/protoc-gen-go-grpc as an indirect requirement, because only the `tool` directive uses it. Renovate turns updates on for an indirect requirement that a `tool` directive uses, so this rule is a safeguard: it keeps updates of that one module on if that default changes (#5207).",
       "matchManagers": ["gomod"],
       "matchDepTypes": ["indirect"],
       "matchPackageNames": [

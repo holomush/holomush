@@ -14,7 +14,8 @@ import (
 )
 
 // codegenPins are the Renovate-tracked packages whose bumps rewrite generated
-// output: the Go BSR plugin pins and their go.mod runtimes, and the web es pin.
+// output: the go.mod modules that hold the Go generators, and the web
+// generator of web/package.json.
 var codegenPins = []string{
 	"google.golang.org/protobuf",
 	"connectrpc.com/connect",
@@ -57,6 +58,6 @@ func TestRenovateCodegenGroupsAutoMergeMinorAndPatchOnly(t *testing.T) {
 	}
 	require.True(t, seenGroups["buf codegen"] && seenGroups["buf codegen go"], "both codegen groups must still exist")
 	for _, p := range codegenPins {
-		assert.True(t, automergeCovered[p], "codegen pin %q needs an explicit minor/patch automerge rule (the regex-manager pin inherits none from the gomod/npm rules)", p)
+		assert.True(t, automergeCovered[p], "codegen pin %q needs an explicit minor/patch automerge rule (the codegen groups must not rely on the broader gomod and npm rules)", p)
 	}
 }

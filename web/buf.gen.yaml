@@ -12,8 +12,9 @@
 version: v2
 plugins:
   # The generator is the `@bufbuild/protoc-gen-es` devDependency of
-  # package.json, so code generation needs no call to the buf registry and no
-  # BUF_TOKEN (#5207). package.json pins its exact version, and that version
+  # package.json, so no plugin runs on the buf registry (#5207). The registry
+  # still serves the module dependencies of buf.yaml when the local buf cache
+  # does not have them. package.json pins its exact version, and that version
   # is in the header of every `_pb.ts` stub. `mise run web:generate:check`
   # regenerates and fails on a difference, so a bump MUST land with the
   # regenerated `_pb.ts` (#5059). `mise run web:generate` installs the web

@@ -55,9 +55,15 @@ jobs:
       - run: mise run tools:check
       - if: needs.route.outputs.lane == 'docs'
         run: mise run check:docs
-      - if: needs.route.outputs.lane == 'full'
+      # The token is only for the download of the buf.yaml module dependencies.
+      # The next step runs the code generators and the web dependencies, so it
+      # MUST NOT have the token (#5207).
+      - name: Fetch the buf module dependencies
+        if: needs.route.outputs.lane == 'full'
         env:
           BUF_TOKEN: ${{ secrets.BUF_TOKEN }}
+        run: buf build
+      - if: needs.route.outputs.lane == 'full'
         run: |-
           mise run generated:check
           mise run license:check
