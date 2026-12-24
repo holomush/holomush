@@ -14,11 +14,13 @@ import (
 )
 
 // codegenPins are the Renovate-tracked packages whose bumps rewrite generated
-// output: the go.mod modules that hold the Go generators, and the web
-// generator of web/package.json.
+// output: the Go generators of mise.toml, the go.mod runtime modules that
+// Renovate bumps together with them, and the web generator of web/package.json.
 var codegenPins = []string{
 	"google.golang.org/protobuf",
+	"google.golang.org/protobuf/cmd/protoc-gen-go",
 	"connectrpc.com/connect",
+	"connectrpc.com/connect/cmd/protoc-gen-connect-go",
 	"google.golang.org/grpc/cmd/protoc-gen-go-grpc",
 	"@bufbuild/protoc-gen-es",
 }

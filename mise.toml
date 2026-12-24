@@ -14,6 +14,12 @@ hk = "2.18.0"
 changie = "1.27.0"
 cocogitto = "7.0.0"
 buf = "1.67.0"
+# The proto code generators that buf.gen.yaml and buf.gen.internal.yaml run.
+# Renovate bumps protoc-gen-go and protoc-gen-connect-go together with their
+# runtime modules in go.mod (group "buf codegen go" in .github/renovate.json).
+"go:google.golang.org/protobuf/cmd/protoc-gen-go" = "1.36.12"
+"go:google.golang.org/grpc/cmd/protoc-gen-go-grpc" = "1.6.2"
+"go:connectrpc.com/connect/cmd/protoc-gen-connect-go" = "1.21.1"
 "go:github.com/pseudomuto/protoc-gen-doc/cmd/protoc-gen-doc" = "1.5.1"
 gotestsum = "1.13.0"
 gofumpt = "0.10.0"
@@ -195,7 +201,7 @@ set -eu
 DRIFT=$(git status --porcelain -- 'pkg/proto/*.pb.go' 'pkg/proto/*.connect.go' 'internal/eventbus/cursor/cursorv1/*.pb.go')
 if [ -n "$DRIFT" ]; then
   echo "$DRIFT" >&2
-  echo "Generated Go protobuf code out of sync with api/proto + the generator versions in go.mod. Run 'mise run proto' and commit." >&2
+  echo "Generated Go protobuf code out of sync with api/proto + the generator versions in mise.toml. Run 'mise run proto' and commit." >&2
   exit 1
 fi
 '''

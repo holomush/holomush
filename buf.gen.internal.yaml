@@ -19,10 +19,9 @@ version: v2
 managed:
   enabled: false
 plugins:
-  # The same go.mod tool as in buf.gen.yaml, so the cursor stubs always have
-  # the generator version of the google.golang.org/protobuf runtime.
+  # The same mise.toml tool as in buf.gen.yaml.
   # `mise run proto:check` fails if the committed cursorv1 stubs differ (#5059).
-  - local: [go, tool, protoc-gen-go]
+  - local: protoc-gen-go
     out: internal/eventbus/cursor/cursorv1
     opt: paths=source_relative
 inputs:

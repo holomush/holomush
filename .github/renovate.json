@@ -153,34 +153,16 @@
       "addLabels": ["codegen", "web"]
     },
     {
-      "description": "Group the go.mod modules that hold the Go code generators. buf.gen.yaml and buf.gen.internal.yaml run them as go.mod tools (#5207): protoc-gen-go ships in google.golang.org/protobuf and protoc-gen-connect-go in connectrpc.com/connect, so each has the version of its runtime; protoc-gen-go-grpc is its own module, google.golang.org/grpc/cmd/protoc-gen-go-grpc, independent of the google.golang.org/grpc runtime. A bump doesn't regenerate the committed stubs, so CI's Lint job runs `mise run proto:check`: when the bump changes the output (a *.pb.go header holds the generator version, a *.connect.go header does not), the job is red until the regenerated stubs are pushed to the bump PR; minor/patch auto-merge is granted by the codegen automerge rule below (#5059). Placed after the broader gomod auto-merge and 'Google Go' grouping rules so it overrides them for these packages (holomush-9vyc3).",
+      "description": "Group the Go code generators with the runtime modules that their output needs. The generators are `go:` tools of mise.toml, and buf.gen.yaml and buf.gen.internal.yaml run them as local plugins (#5207). protoc-gen-go ships in google.golang.org/protobuf and protoc-gen-connect-go in connectrpc.com/connect, so this group bumps each generator in mise.toml and its runtime in go.mod in one pull request. protoc-gen-go-grpc is its own module, independent of the google.golang.org/grpc runtime. A bump doesn't regenerate the committed stubs, so CI's Lint job runs `mise run proto:check`: when the bump changes the output (a *.pb.go header holds the generator version, a *.connect.go header does not), the job is red until the regenerated stubs are pushed to the bump PR. Minor/patch auto-merge is granted by the codegen automerge rule at the end of this list (#5059). Placed after the broader gomod auto-merge and 'Google Go' grouping rules so it overrides them for these packages (holomush-9vyc3).",
       "matchPackageNames": [
         "google.golang.org/protobuf",
+        "google.golang.org/protobuf/cmd/protoc-gen-go",
         "connectrpc.com/connect",
+        "connectrpc.com/connect/cmd/protoc-gen-connect-go",
         "google.golang.org/grpc/cmd/protoc-gen-go-grpc"
       ],
       "groupName": "buf codegen go",
       "addLabels": ["codegen", "go"]
-    },
-    {
-      "description": "go.mod lists google.golang.org/grpc/cmd/protoc-gen-go-grpc as an indirect requirement, because only the `tool` directive uses it. Renovate turns updates on for an indirect requirement that a `tool` directive uses, so this rule is a safeguard: it keeps updates of that one module on if that default changes (#5207).",
-      "matchManagers": ["gomod"],
-      "matchDepTypes": ["indirect"],
-      "matchPackageNames": [
-        "google.golang.org/grpc/cmd/protoc-gen-go-grpc"
-      ],
-      "enabled": true
-    },
-    {
-      "description": "Generator bumps from the two groups above auto-merge for minor/patch/digest: CI's Lint job runs `mise run proto:check` + `mise run web:generate:check`, which regenerate the committed stubs and fail on drift, so a generator version that does not match the committed output cannot merge green (#5059). Majors stay manual via the major-update rule above.",
-      "matchPackageNames": [
-        "google.golang.org/protobuf",
-        "connectrpc.com/connect",
-        "google.golang.org/grpc/cmd/protoc-gen-go-grpc",
-        "@bufbuild/protoc-gen-es"
-      ],
-      "matchUpdateTypes": ["minor", "patch", "digest"],
-      "automerge": true
     },
     {
       "description": "Hold typescript below 7 until the Svelte toolchain supports it standalone. TypeScript 7 support currently requires BOTH TypeScript 7 and TypeScript 6 installed in the project, plus the `--tsgo` or `--tsgo-experimental-api` flag — svelte-check hard-errors otherwise, which is what closed PR #4848. This is an ecosystem-readiness pin, not a repo defect. Issue #5000 is the trigger to REMOVE this rule; do not remove it before that issue confirms the toolchain is ready. `allowedVersions` rather than `enabled: false` so TypeScript 6 patch/minor updates keep flowing normally.",
@@ -218,6 +200,19 @@
       "matchManagers": ["mise", "npm"],
       "matchDepNames": ["pnpm"],
       "groupName": "pnpm"
+    },
+    {
+      "description": "Generator bumps from the two codegen groups auto-merge for minor/patch/digest: CI's Lint job runs `mise run proto:check` + `mise run web:generate:check`, which regenerate the committed stubs and fail on drift, so a generator version that does not match the committed output cannot merge green (#5059). Majors stay manual via the major-update rule above. This rule is last so that it overrides the rule that turns auto-merge off for the mise manager: Renovate auto-merges a group only if each update in it does.",
+      "matchPackageNames": [
+        "google.golang.org/protobuf",
+        "google.golang.org/protobuf/cmd/protoc-gen-go",
+        "connectrpc.com/connect",
+        "connectrpc.com/connect/cmd/protoc-gen-connect-go",
+        "google.golang.org/grpc/cmd/protoc-gen-go-grpc",
+        "@bufbuild/protoc-gen-es"
+      ],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "automerge": true
     }
   ],
   "vulnerabilityAlerts": {
