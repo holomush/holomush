@@ -2744,7 +2744,7 @@ func TestWorldService_NilSceneRepo(t *testing.T) {
 
 // --- Error Code Tests ---
 // These tests verify that service layer methods return proper oops error codes
-// as required for API boundaries (see CLAUDE.md).
+// as required for API boundaries (see .claude/rules/go-conventions.md).
 
 func TestService_ErrorCodes_Location(t *testing.T) {
 	ctx := context.Background()

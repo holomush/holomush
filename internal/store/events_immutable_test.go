@@ -22,8 +22,8 @@ import (
 // monotonic CAS, and every read path assumes an event, once written, is
 // permanent. A stray mutation would silently corrupt derived state.
 //
-// Per project policy (CLAUDE.md: "MUST NOT use triggers or functions —
-// All logic lives in Go; PostgreSQL is storage only") this static check
+// Per project policy (.claude/rules/database-migrations.md: no triggers and
+// no functions, all logic lives in Go and PostgreSQL is storage only) this static check
 // is the authoritative enforcement. The plugin threat vector from the
 // original finding (holomush-3saa) is mitigated separately by schema-role
 // isolation (internal/plugin/schema_provisioner.go): plugins run as roles

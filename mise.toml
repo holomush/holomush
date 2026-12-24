@@ -195,7 +195,7 @@ set -eu
 DRIFT=$(git status --porcelain -- 'pkg/proto/*.pb.go' 'pkg/proto/*.connect.go' 'internal/eventbus/cursor/cursorv1/*.pb.go')
 if [ -n "$DRIFT" ]; then
   echo "$DRIFT" >&2
-  echo "Generated Go protobuf code out of sync with api/proto + buf.gen*.yaml pins. Run 'mise run proto' and commit." >&2
+  echo "Generated Go protobuf code out of sync with api/proto + the generator versions in go.mod. Run 'mise run proto' and commit." >&2
   exit 1
 fi
 '''
@@ -242,6 +242,7 @@ run = "pnpm install --frozen-lockfile"
 
 [tasks."web:generate"]
 description = "Generate TypeScript ConnectRPC clients from proto"
+depends = ["web:install"]
 dir = "web"
 run = "buf generate"
 
@@ -253,7 +254,7 @@ set -eu
 DRIFT=$(git status --porcelain -- 'web/src/lib/connect/*_pb.ts')
 if [ -n "$DRIFT" ]; then
   echo "$DRIFT" >&2
-  echo "Generated web Connect clients out of sync with api/proto + web/buf.gen.yaml pin. Run 'mise run web:generate' and commit." >&2
+  echo "Generated web Connect clients out of sync with api/proto + the @bufbuild/protoc-gen-es version in web/package.json. Run 'mise run web:generate' and commit." >&2
   exit 1
 fi
 '''

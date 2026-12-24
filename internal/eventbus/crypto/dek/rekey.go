@@ -18,7 +18,7 @@ import (
 )
 
 // RequestID is the 16-byte ULID PK of a crypto_rekey_checkpoints row.
-// Generated via idgen.New() per CLAUDE.md "ULID Generation".
+// Generated via idgen.New() per .claude/rules/go-conventions.md ("ULID generation").
 type RequestID [16]byte
 
 // String returns the ULID-formatted string.

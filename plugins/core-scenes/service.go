@@ -2066,7 +2066,7 @@ func mapTransitionError(err error, sceneID string) error {
 }
 
 // newSceneID generates a ULID using crypto/rand for entropy. Per project
-// convention, math/rand is forbidden everywhere — see CLAUDE.md.
+// convention, math/rand is forbidden everywhere — see .claude/rules/go-conventions.md.
 func newSceneID() (string, error) {
 	ms := ulid.Timestamp(time.Now())
 	id, err := ulid.New(ms, rand.Reader)

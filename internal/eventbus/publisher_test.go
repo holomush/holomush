@@ -104,7 +104,7 @@ func goodEvent(subject eventbus.Subject) eventbus.Event {
 		// Use the project-standard helper for Event IDs (core.NewULID is
 		// monotonic within a millisecond); ulid.MustNew would mint a
 		// non-monotonic fresh-entropy ULID which is the wrong tool for
-		// event IDs per CLAUDE.md.
+		// event IDs per .claude/rules/go-conventions.md.
 		ID:        core.NewULID(),
 		Subject:   subject,
 		Type:      eventbus.Type("scene.pose"),
