@@ -242,6 +242,7 @@ run = "pnpm install --frozen-lockfile"
 
 [tasks."web:generate"]
 description = "Generate TypeScript ConnectRPC clients from proto"
+depends = ["web:install"]
 dir = "web"
 run = "buf generate"
 

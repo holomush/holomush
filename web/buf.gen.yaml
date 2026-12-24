@@ -11,23 +11,19 @@
 # regenerated locally — doing so creates duplicate runtime registries.
 version: v2
 plugins:
-  # The remote plugin version is pinned (not bare `buf.build/bufbuild/es`) so
-  # `buf generate` is a pure function of checked-in inputs. A bare reference
-  # resolves to whatever is latest on the BSR at run time, which silently
-  # re-stamped every generated `_pb.ts` stub from v2.12.0 to a newer release on
-  # an unrelated web build (holomush-h6aj1). `bufbuild/es` MUST track the
-  # `@bufbuild/protoc-gen-es` pin in package.json; bump both together — the
-  # `# renovate:` annotation below wires that into Renovate
-  # (see .github/renovate.json customManagers + "buf codegen" packageRule).
-  # CI's Lint job runs `mise run web:generate:check`, which regenerates and fails
-  # on drift, so a pin bump MUST land with the regenerated `_pb.ts` (#5059).
+  # The generator is the `@bufbuild/protoc-gen-es` devDependency of
+  # package.json, so code generation needs no call to the buf registry and no
+  # BUF_TOKEN (#5207). package.json pins its exact version, and that version
+  # is in the header of every `_pb.ts` stub. `mise run web:generate:check`
+  # regenerates and fails on a difference, so a bump MUST land with the
+  # regenerated `_pb.ts` (#5059). `mise run web:generate` installs the web
+  # dependencies first.
   #
   # connect-es v2 derives clients directly from the `GenService` descriptors in
   # the `_pb.ts` stubs (`createClient(SomeService, transport)`), so the v1
   # `protoc-gen-connect-es` plugin that emitted `_connect.ts` service stubs was
   # removed per the connect-es v2 migration (holomush-dxmqg).
-  # renovate: datasource=npm depName=@bufbuild/protoc-gen-es
-  - remote: buf.build/bufbuild/es:v2.14.0
+  - local: ./node_modules/.bin/protoc-gen-es
     out: src/lib/connect
     opt: target=ts
     include_imports: true

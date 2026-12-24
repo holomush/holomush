@@ -4,6 +4,8 @@ paths:
   - "pkg/proto/**"
   - "buf.gen*.yaml"
   - "web/buf.gen.yaml"
+  - "go.mod"
+  - "web/package.json"
   - "web/src/lib/connect/**"
 ---
 
@@ -14,10 +16,12 @@ Some generated output is committed. Regenerate it and commit it in the **same ch
 | After a change to | Run | Commit |
 | --- | --- | --- |
 | `api/proto/**` schemas | `mise run proto && mise run web:generate` | `pkg/proto/**/*.pb.go` and the web `*_pb.ts` files |
-| `buf.gen.yaml` or `buf.gen.internal.yaml` plugin pins | `mise run proto` | `pkg/proto/**/*.pb.go` and `internal/eventbus/cursor/cursorv1/*.pb.go` |
-| `web/buf.gen.yaml` es pin (and `@bufbuild/protoc-gen-es`) | `mise run web:generate` | `web/src/lib/connect/**/*_pb.ts` |
+| A Go generator module in `go.mod`: `google.golang.org/protobuf`, `connectrpc.com/connect` or `google.golang.org/grpc/cmd/protoc-gen-go-grpc` | `mise run proto` | `pkg/proto/**/*.pb.go` and `internal/eventbus/cursor/cursorv1/*.pb.go` |
+| `@bufbuild/protoc-gen-es` in `web/package.json` | `mise run web:generate` | `web/src/lib/connect/**/*_pb.ts` |
 
-Each stub header carries the generator version. A Renovate bump of a codegen pin therefore fails that gate until the regenerated output is pushed to the bump pull request.
+The generators run on this machine, with no call to the buf registry. The Go generators are `tool` entries of `go.mod`, and `buf.gen.yaml` runs them with `go tool`. The web generator is a devDependency of `web/package.json`. So `go.mod` and `web/package.json` hold the only pins. The module dependencies of `buf.yaml` still come from the buf registry on the first run, and buf caches them.
+
+Each stub header carries the generator version. A Renovate bump of a generator therefore fails that gate until the regenerated output is pushed to the bump pull request.
 
 `mise run lint:proto` MUST pass after any proto change. Never edit a generated file by hand.
 
