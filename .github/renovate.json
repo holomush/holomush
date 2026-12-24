@@ -7,6 +7,7 @@
   "timezone": "America/New_York",
   "labels": ["dependencies", "renovate-bot"],
   "platformAutomerge": true,
+  "prHeader": "No release impact: dependency update by Renovate",
   "gomod": {
     "managerFilePatterns": [
       "/(^|/)go\\.mod$/"
@@ -103,6 +104,12 @@
       "addLabels": ["npm"]
     },
     {
+      "description": "Playwright gets its own PR. compose.e2e.yaml pins the browser image of the same version, so a lone @playwright/test bump fails the required E2E Test check until a person moves the image too. Inside the npm batch it held every other npm update (#5193, red since 2026-11-09). Placed after the npm rule, because the last matching rule sets the group.",
+      "matchPackageNames": ["@playwright/test"],
+      "groupName": "playwright",
+      "automerge": false
+    },
+    {
       "description": "Docs site (site/: bun + .bun-version) bumps get their own PR and are never auto-merged. The Starlight plugins are pre-1.0 (every minor is the breaking channel) and the site build (site.yml `Build site`) is NOT a required check, so inside the all-non-major group a broken docs build rode in unseen on PR #5014. A human runs `mise run docs:build` on this group's PR.",
       "matchManagers": ["bun", "bun-version"],
       "groupName": "docs site",
@@ -195,6 +202,11 @@
         "typescript"
       ],
       "allowedVersions": "<7"
+    },
+    {
+      "description": "Never bump the JCS canonicalizer. INV-CRYPTO-80 pins this exact revision, because another one can change the canonical bytes and break the hash chain, and TestJCSCanonicalizationLockedToVendoredImpl fails on any other version (#5170). A new revision needs a spec amendment first.",
+      "matchPackageNames": ["github.com/cyberphone/json-canonicalization"],
+      "enabled": false
     },
     {
       "matchManagers": ["mise"],
