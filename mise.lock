@@ -297,6 +297,11 @@ url = "https://dl.google.com/go/go1.26.12.linux-amd64.tar.gz"
 checksum = "sha256:8b4ad658d0e26c675a8ea1577dd19720e0abaa71d1b74745fb780e271889674d"
 url = "https://dl.google.com/go/go1.26.12.darwin-arm64.tar.gz"
 
+[[tools."go:connectrpc.com/connect/cmd/protoc-gen-connect-go"]]
+version = "1.21.1"
+backend = "go:connectrpc.com/connect/cmd/protoc-gen-connect-go"
+specifiers = ["1.21.1"]
+
 [[tools."go:github.com/apache/skywalking-eyes/cmd/license-eye"]]
 version = "0.8.0"
 backend = "go:github.com/apache/skywalking-eyes/cmd/license-eye"
@@ -311,6 +316,16 @@ specifiers = ["1.5.1"]
 version = "1.6.0"
 backend = "go:golang.org/x/vuln/cmd/govulncheck"
 specifiers = ["1.6.0"]
+
+[[tools."go:google.golang.org/grpc/cmd/protoc-gen-go-grpc"]]
+version = "1.6.2"
+backend = "go:google.golang.org/grpc/cmd/protoc-gen-go-grpc"
+specifiers = ["1.6.2"]
+
+[[tools."go:google.golang.org/protobuf/cmd/protoc-gen-go"]]
+version = "1.36.12"
+backend = "go:google.golang.org/protobuf/cmd/protoc-gen-go"
+specifiers = ["1.36.12"]
 
 [[tools.gofumpt]]
 version = "0.10.0"

@@ -17,26 +17,25 @@ managed:
     - file_option: go_package_prefix
       value: github.com/holomush/holomush/pkg/proto
 plugins:
-  # Each generator is a `tool` of go.mod, and `go tool` runs it. So no plugin
-  # runs on the buf registry (#5207), and go.mod is the one pin for each
-  # generator. The registry still serves the module dependencies of buf.yaml
-  # when the local buf cache does not have them. protoc-gen-go ships in
-  # google.golang.org/protobuf and protoc-gen-connect-go in
-  # connectrpc.com/connect, so each has the version of its runtime.
-  # protoc-gen-go-grpc is its own module,
-  # google.golang.org/grpc/cmd/protoc-gen-go-grpc, with its own version.
+  # Each generator is a `go:` tool of mise.toml, and buf runs it by name from
+  # the PATH that mise sets. So no plugin runs on the buf registry (#5207), and
+  # mise.toml is the one pin for each generator. The registry still serves the
+  # module dependencies of buf.yaml when the local buf cache does not have
+  # them. protoc-gen-go ships in google.golang.org/protobuf and
+  # protoc-gen-connect-go in connectrpc.com/connect. Renovate bumps each one
+  # together with that runtime module of go.mod.
   #
   # The generator version is in the header of every `*.pb.go` and `*_grpc.pb.go`
   # stub. A `*.connect.go` stub has no version in its header. `mise run
   # proto:check` regenerates and fails on a difference, so a bump that changes
   # the output MUST land together with the regenerated stubs (#5059).
-  - local: [go, tool, protoc-gen-go]
+  - local: protoc-gen-go
     out: pkg/proto
     opt: paths=source_relative
-  - local: [go, tool, protoc-gen-go-grpc]
+  - local: protoc-gen-go-grpc
     out: pkg/proto
     opt: paths=source_relative
-  - local: [go, tool, protoc-gen-connect-go]
+  - local: protoc-gen-connect-go
     out: pkg/proto
     opt: paths=source_relative
 inputs:
