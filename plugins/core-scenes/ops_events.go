@@ -101,7 +101,7 @@ func recordOpsEventTx(ctx context.Context, tx pgx.Tx, sceneID string, kind OpsEv
 }
 
 // newOpsEventID generates a ULID using crypto/rand. Mirrors newSceneID in
-// service.go — math/rand is forbidden everywhere per CLAUDE.md.
+// service.go — math/rand is forbidden everywhere per .claude/rules/go-conventions.md.
 func newOpsEventID() (string, error) {
 	ms := ulid.Timestamp(time.Now())
 	id, err := ulid.New(ms, rand.Reader)

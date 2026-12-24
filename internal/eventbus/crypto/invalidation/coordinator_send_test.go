@@ -134,6 +134,6 @@ func TestCoordinatorRequestInvalidationReturnsRateLimitedWhenProbeAndPillRefuses
 		invalidation.ActionRekey, 1, 2,
 	)
 	// Discriminate by oops code (NOT errors.Is — tautological for oops
-	// sentinels). See feedback in CLAUDE.md and probe_pill.go.
+	// sentinels). See .claude/rules/go-conventions.md ("Error handling") and probe_pill.go.
 	errutil.AssertErrorCode(t, err, "INVALIDATION_RATE_LIMITED")
 }

@@ -12,7 +12,7 @@ import (
 
 // NewULID generates a monotonic-within-millisecond ULID using crypto/rand.
 // The generator's single home is internal/ulidgen; NewULID is retained as
-// the canonical core-side spelling (CLAUDE.md § ULID Generation) so the
+// the canonical core-side spelling (.claude/rules/go-conventions.md, "ULID generation") so the
 // existing call sites and the internal/eventbus -> internal/core import edge
 // are unchanged (CONTEXT.md D-03 rejects inverting that dependency). This is
 // a forwarder, not a second generator — there is exactly one entropy source,
