@@ -112,8 +112,9 @@ func TestRenovateWebCodegenGroupAutoMergesMinorAndPatchOnly(t *testing.T) {
 // runtime modules.
 func TestRenovateGoCodegenGroupHoldsGeneratorsAndRuntimes(t *testing.T) {
 	root := findRepoRoot(t)
-	var want []string
-	for _, tool := range goGenerators(t, root) {
+	generators := goGenerators(t, root)
+	want := make([]string, 0, len(generators)+len(goGeneratorRuntimes))
+	for _, tool := range generators {
 		want = append(want, tool[0])
 	}
 	for _, runtime := range goGeneratorRuntimes {
