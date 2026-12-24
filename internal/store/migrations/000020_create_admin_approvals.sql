@@ -4,7 +4,7 @@
 -- +goose Up
 
 -- Phase 5 sub-epic D: admin_approvals table for dual-control approval rows.
--- Idempotent (project rule per CLAUDE.md): IF NOT EXISTS guards.
+-- Idempotent (project rule, .claude/rules/database-migrations.md): IF NOT EXISTS guards.
 
 CREATE TABLE IF NOT EXISTS admin_approvals (
     request_id              BYTEA PRIMARY KEY,         -- 16-byte ULID

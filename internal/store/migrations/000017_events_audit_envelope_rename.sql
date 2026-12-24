@@ -12,8 +12,8 @@
 -- clarifies semantics for cold-tier readers and SQL tooling.
 --
 -- ALTER TABLE ... RENAME COLUMN is metadata-only — no row-level work.
--- Idempotent guard (project rule per CLAUDE.md / AGENTS.md "Every
--- database migration MUST be idempotent"): only rename when the source
+-- Idempotent guard (project rule, .claude/rules/database-migrations.md):
+-- only rename when the source
 -- column is present and the destination is absent, so reruns and
 -- partially-reconciled environments stay safe.
 
