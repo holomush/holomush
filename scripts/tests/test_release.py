@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -91,6 +92,15 @@ def test_release_identity_rejects_another_author_base_or_branch(change):
     assert not release.owned(pr | change, "release[bot]")
 
 
+def test_release_identity_requires_an_app_login():
+    pr = {
+        "user": {"login": "person"},
+        "base": {"ref": "main"},
+        "head": {"ref": "automation/release", "repo": {"full_name": "holomush/holomush"}},
+    }
+    assert not release.owned(pr, "person")
+
+
 SOURCE = Path(release.__file__).resolve().parents[1]
 
 
@@ -98,6 +108,11 @@ SOURCE = Path(release.__file__).resolve().parents[1]
 def history(tmp_path, monkeypatch):
     """A disposable repository that holds this repository's release configuration."""
     monkeypatch.chdir(tmp_path)
+    # Keep the caller's Git configuration and hook environment out of the repository.
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for name in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"):
+        monkeypatch.delenv(name, raising=False)
 
     def git(*args):
         return subprocess.check_output(["git", *args], text=True).strip()
@@ -149,13 +164,13 @@ def test_candidate_accepts_only_the_generated_release(history, tmp_path):
 def test_candidate_refuses_a_release_with_no_notes(history):
     _, commit = history
     base = commit("no notes")
-    with pytest.raises(subprocess.CalledProcessError):
+    with pytest.raises(subprocess.CalledProcessError) as refused:
         release.candidate(base)
+    assert refused.value.cmd[:2] == ("changie", "batch")
 
 
 def test_candidate_keeps_a_fix_when_a_feature_raises_the_version(history):
     git, commit = history
-    commit("fix", [("Fixes", "A repaired command.")])
     base = commit("feature", [("Fixes", "A repaired command."), ("Features", "A new command.")])
     tag, tree = release.candidate(base)
     assert tag == "v0.14.0"

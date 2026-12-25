@@ -22,6 +22,10 @@ setup() {
   TMP="$(cd "$BATS_TEST_TMPDIR" && pwd -P)"
   STUBS="$TMP/stubs"
   mkdir -p "$STUBS"
+  # Keep the caller's Git configuration and hook environment out of the
+  # repositories that the cases build.
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+  unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE
 }
 
 stub() {
@@ -33,14 +37,16 @@ stub() {
   stub gotestsum 'printf "%s\n" "$@" >"$RECORD"'
   RECORD="$TMP/args" PATH="$STUBS:$PATH" run bash mise-tasks/test/_default -run TestName ./internal/command/
   [ "$status" -eq 0 ]
-  [ "$(tr '\n' ' ' <"$TMP/args")" = "--format pkgname -- -race -count=1 -run TestName ./internal/command/ " ]
+  printf '%s\n' --format pkgname -- -race -count=1 -run TestName ./internal/command/ >"$TMP/want"
+  diff "$TMP/want" "$TMP/args"
 }
 
 @test "test runs every package when it gets no arguments" {
   stub gotestsum 'printf "%s\n" "$@" >"$RECORD"'
   RECORD="$TMP/args" PATH="$STUBS:$PATH" run bash mise-tasks/test/_default
   [ "$status" -eq 0 ]
-  [ "$(tr '\n' ' ' <"$TMP/args")" = "--format pkgname -- -race -count=1 ./... " ]
+  printf '%s\n' --format pkgname -- -race -count=1 ./... >"$TMP/want"
+  diff "$TMP/want" "$TMP/args"
 }
 
 @test "test fails when the test runner fails" {
@@ -84,11 +90,21 @@ primary() {
   [ "$(git worktree list | wc -l)" -eq 2 ]
 }
 
+@test "workspace:new checks out a branch that exists" {
+  primary
+  git branch feature-two
+  git commit -q --allow-empty -m later
+  PATH="$STUBS:$PATH" run --separate-stderr bash mise-tasks/workspace/new feature-two
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$TMP/.worktrees/feature-two" rev-parse HEAD)" = "$(git rev-parse feature-two)" ]
+  [ "$(git rev-parse feature-two)" != "$(git rev-parse main)" ]
+}
+
 @test "workspace:new refuses a name that leaves the worktree directory" {
   primary
-  for name in ../escape a/b -x ""; do
+  for name in ../escape a/b -x "" . .. a..b; do
     PATH="$STUBS:$PATH" run --separate-stderr bash mise-tasks/workspace/new "$name"
-    [ "$status" -eq 1 ]
+    [ "$status" -eq 1 ] || { echo "name '$name' gave status $status" >&2; return 1; }
     [ -z "$output" ]
   done
   [ ! -e "$TMP/.worktrees" ]
