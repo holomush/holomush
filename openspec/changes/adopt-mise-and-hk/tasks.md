@@ -15,4 +15,4 @@
 
 ## 3. Exercise shared setup
 
-- [ ] 3.1 Run the proposal command and `mise exec -- task test`. Compare a fresh checkout with the initial baseline and record remaining unrelated failures. Confirm the hook does not invoke full validation.
+- [ ] 3.1 Run the proposal command and `mise run test`. Compare a fresh checkout with the initial baseline and record remaining unrelated failures. Confirm the hook does not invoke full validation.
