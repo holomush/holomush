@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -54,7 +55,10 @@ def stub_mise(directory, exit_code=0):
     tool = directory / "mise"
     tool.write_text(f'#!/bin/sh\necho "$@" > "{directory}/mise-args"\nexit {exit_code}\n')
     tool.chmod(0o755)
-    return dict(os.environ, PATH=f"{directory}:{os.environ['PATH']}", TMPDIR=str(directory))
+    env = dict(os.environ, PATH=f"{directory}:{os.environ['PATH']}", TMPDIR=str(directory))
+    # A forced full gate exports this variable to the tests that it runs.
+    env.pop("HOLOMUSH_PR_PREP_FORCE_FULL", None)
+    return env
 
 
 def gate_command(directory):
@@ -211,18 +215,46 @@ def test_fast_gate_chooses_its_lane_from_the_path_policy(repo, tmp_path_factory,
     assert gate_command(stubs) == command
 
 
-@pytest.mark.parametrize("job", ["vuln", "test", "integration", "e2e", "build"])
-def test_full_lane_job_runs_only_for_the_full_lane(job):
-    query = f".jobs.{job}"
-    config = json.loads(subprocess.check_output(["yq", "-o=json", query, WORKFLOW]))
-    assert config["needs"] == "route"
-    assert config["if"] == "needs.route.outputs.lane == 'full'"
+def holds(condition, lane):
+    """Evaluate one `if` of ci.yaml for a lane. An absent condition holds."""
+    if condition is None or condition == "always()":
+        return True
+    (wanted,) = re.fullmatch(r"needs\.route\.outputs\.lane == '(\w+)'", condition).groups()
+    return lane == wanted
 
 
-def test_lint_job_runs_the_docs_checks_for_the_docs_lane():
-    job = json.loads(subprocess.check_output(["yq", "-o=json", ".jobs.lint", WORKFLOW]))
-    (step,) = [s for s in job["steps"] if s.get("run") == "mise run check:docs"]
-    assert step["if"] == "needs.route.outputs.lane == 'docs'"
+@pytest.mark.parametrize(
+    ("lane", "jobs"),
+    [
+        ("full", {"route", "lint", "vuln", "test", "integration", "e2e", "build"}),
+        ("docs", {"route", "lint"}),
+        ("", {"route", "lint"}),
+    ],
+)
+def test_lane_selects_the_jobs_that_run(lane, jobs):
+    config = json.loads(subprocess.check_output(["yq", "-o=json", ".jobs", WORKFLOW]))
+    for name, job in config.items():
+        assert name == "route" or job["needs"] == "route", name
+    assert {name for name, job in config.items() if holds(job.get("if"), lane)} == jobs
+
+
+@pytest.mark.parametrize(
+    ("lane", "runs", "skips"),
+    [
+        ("docs", "mise run check:docs", "mise run lint"),
+        ("full", "mise run lint", "mise run check:docs"),
+    ],
+)
+def test_lane_selects_the_checks_of_the_lint_job(lane, runs, skips):
+    steps = json.loads(subprocess.check_output(["yq", "-o=json", ".jobs.lint.steps", WORKFLOW]))
+    commands = [
+        line
+        for step in steps
+        if holds(step.get("if"), lane)
+        for line in step.get("run", "").splitlines()
+    ]
+    assert runs in commands
+    assert skips not in commands
 
 
 @pytest.mark.parametrize("base", ["", "0" * 40, "f" * 40])

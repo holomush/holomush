@@ -76,3 +76,33 @@ def test_docs_lane_runs_the_registry_guard():
     source = "".join(path.read_text() for path in (ROOT / package).glob("*_test.go"))
     for name in names:
         assert re.search(rf"^func {name}\(", source, re.MULTILINE), name
+
+
+def reached(task):
+    """Every task that a run of `task` starts through `depends`."""
+    found, queue = set(), [task]
+    while queue:
+        name = queue.pop()
+        if name not in found and name in TASKS:
+            found.add(name)
+            queue.extend(TASKS[name].get("depends", []))
+    return found
+
+
+@pytest.mark.parametrize("gate", ["check", "check:full"])
+def test_gate_runs_every_generated_output_check(gate):
+    checks = {
+        "proto:check",
+        "web:generate:check",
+        "generate:ebnf:check",
+        "generate:schema:check",
+        "generate:luabridge:check",
+    }
+    assert checks <= reached(gate)
+
+
+@pytest.mark.parametrize(
+    ("check", "generator"), [("proto:check", "proto"), ("web:generate:check", "web:generate")]
+)
+def test_generated_output_check_regenerates_first(check, generator):
+    assert generator in TASKS[check]["depends"]
