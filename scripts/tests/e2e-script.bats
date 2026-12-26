@@ -3,9 +3,9 @@
 # Copyright 2026 HoloMUSH Contributors
 
 # Behavior cases for scripts/e2e.sh, which `mise run test:e2e` and
-# `mise run test:e2e:cover` call. Each case runs the script in an empty
-# directory with recording substitutes for `docker` and `go` on PATH, so no
-# container starts and no browser runs.
+# `mise run test:e2e:cover` call. Each case runs a copy of the script in a
+# temporary directory with recording substitutes for `docker` and `go` on
+# PATH, so no container starts and no browser runs.
 
 bats_require_minimum_version 1.5.0
 
@@ -29,6 +29,7 @@ setup() {
 echo "docker $*" >>"$CALLS"
 case "$*" in
   *" ps -aq") printf '%s' "${EXISTING:-}" ;;
+  *" down -v") exit "${DOWN_STATUS:-0}" ;;
   *" run --rm playwright "*) exit "${BROWSER_STATUS:-0}" ;;
 esac
 STUB
@@ -47,6 +48,7 @@ STUB
   [ "$status" -eq 0 ]
   [[ "$(<"$CALLS")" == *" run --rm playwright npx playwright test --grep smoke"* ]]
   [[ "$(<"$CALLS")" == *"-f compose.e2e.cover.yaml down -v"* ]]
+  [[ "$(<"$CALLS")" == *" stop core gateway"*"go tool covdata"* ]]
   [ -f coverage-e2e.out ]
   [ ! -e .coverdata ]
 }
@@ -90,4 +92,27 @@ STUB
   [[ "$output" == *"Stop the existing holomush-e2e project first."* ]]
   [[ "$(<"$CALLS")" != *" down -v"* ]]
   [[ "$(<"$CALLS")" != *" run --rm "* ]]
+}
+
+@test "a failed cleanup fails a passing run" {
+  export DOWN_STATUS=5
+  PATH="$STUBS:$PATH" run bash scripts/e2e.sh
+  [ "$status" -eq 1 ]
+}
+
+@test "the results of an earlier run are not shown again" {
+  mkdir -p web/test-results
+  echo "OLD RUN" >web/test-results/summary.md
+  PATH="$STUBS:$PATH" run bash scripts/e2e.sh
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"No E2E summary found"* ]]
+  [[ "$output" != *"OLD RUN"* ]]
+}
+
+@test "a coverage run does not keep the profile of an earlier run" {
+  export CONVERT_STATUS=4
+  echo "OLD PROFILE" >coverage-e2e.out
+  PATH="$STUBS:$PATH" COVER=1 run bash scripts/e2e.sh
+  [ "$status" -eq 4 ]
+  [ ! -e coverage-e2e.out ]
 }
