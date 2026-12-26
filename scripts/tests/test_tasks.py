@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Properties of the task definitions that a run of one command does not show."""
 
+import os
 import re
 import subprocess
 import tomllib
@@ -39,6 +40,8 @@ def test_each_platform_set_of_the_plugins_has_one_build_task():
 def test_generated_output_check_fails_on_drift(tmp_path, monkeypatch, task, stub, drift):
     for name in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"):
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
 
     def git(*args):
         subprocess.run(["git", *args], cwd=tmp_path, check=True)
@@ -68,9 +71,9 @@ def test_generated_output_check_fails_on_drift(tmp_path, monkeypatch, task, stub
 
 def test_docs_lane_runs_the_registry_guard():
     assert "test:registry" in TASKS["check:docs"]["depends"]
-    (package, pattern) = re.fullmatch(
-        r"go test (\S+) -run '([^']+)'", TASKS["test:registry"]["run"]
-    ).groups()
+    command = re.search(r"go test (\S+) .*-run '([^']+)'", TASKS["test:registry"]["run"])
+    assert command, TASKS["test:registry"]["run"]
+    (package, pattern) = command.groups()
     names = pattern.split("|")
     assert "TestEveryRegistryInvariantHasBinding" in names
     source = "".join(path.read_text() for path in (ROOT / package).glob("*_test.go"))

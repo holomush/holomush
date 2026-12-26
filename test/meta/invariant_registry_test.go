@@ -346,8 +346,8 @@ func TestEveryRegistryInvariantHasBinding(t *testing.T) {
 }
 
 // TestFindSpecOrphansReportsUnregisteredID shows that the orphan scan can
-// fail: the repository holds no orphan, so the scan of the real tree passes
-// with or without it.
+// fail. The repository holds no orphan, so the scan of the real tree would
+// also pass if the scan could report nothing.
 func TestFindSpecOrphansReportsUnregisteredID(t *testing.T) {
 	reg := registryDoc{
 		Scopes:     []scopeRecord{{Name: "INV-EXAMPLE", Status: "migrated"}, {Name: "INV-LATER", Status: "pending"}},
