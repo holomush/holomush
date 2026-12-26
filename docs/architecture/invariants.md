@@ -11,13 +11,13 @@ Canonical registry of all named system invariants. Paired with
 
 **This document is generated** inside the `BEGIN GENERATED` / `END GENERATED`
 regions below: `cmd/inv-render` renders them from `invariants.yaml`. Do not
-hand-edit inside those regions — edit the YAML and run `task invariants:render`.
+hand-edit inside those regions — edit the YAML and run `mise run invariants:render`.
 The prose outside the regions is hand-authored. CI runs `inv-render -check`
 (generate-and-diff) and fails if the rendered regions drift from the YAML.
 
 ## Scope index
 
-<!-- BEGIN GENERATED: scope-index (edit invariants.yaml + run `task invariants:render`) -->
+<!-- BEGIN GENERATED: scope-index (edit invariants.yaml + run `mise run invariants:render`) -->
 
 | Scope | Description | Boundary |
 |-------|-------------|----------|
@@ -47,7 +47,7 @@ invariants.
 
 ## Invariant tables
 
-<!-- BEGIN GENERATED: invariant-tables (edit invariants.yaml + run `task invariants:render`) -->
+<!-- BEGIN GENERATED: invariant-tables (edit invariants.yaml + run `mise run invariants:render`) -->
 
 ### `INV-CRYPTO`
 
@@ -452,7 +452,7 @@ invariants.
 | `INV-TELEMETRY-5` | SLO thresholds gate against .benchmarks/load-baseline.json (relative regression), not hard-coded absolutes, once a baseline exists. | `INV-LOAD-5` | pending |
 | `INV-TELEMETRY-6` | Load scenario must not issue command verbs not registered in the running server (command-availability gating). | `INV-LOAD-6` | pending |
 | `INV-TELEMETRY-7` | Load action selection is seeded deterministically so two runs of the same scenario config produce the same action sequence. | `INV-LOAD-7` | pending |
-| `INV-TELEMETRY-8` | The load harness must not be wired into task pr-prep (fast lane). | `INV-LOAD-8` | pending |
+| `INV-TELEMETRY-8` | The load harness must not be wired into `mise run pr-prep` (fast lane). | `INV-LOAD-8` | pending |
 
 ### `INV-COMMAND`
 

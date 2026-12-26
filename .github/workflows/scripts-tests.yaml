@@ -12,6 +12,7 @@ on:
       - ".claude/hooks/**"
       - ".claude/skills/**"
       - ".github/workflows/scripts-tests.yaml"
+      - ".github/workflows/ci.yaml"
       - ".github/workflows/issue-gate.yaml"
       - ".github/workflows/release.yaml"
       - ".github/workflows/release-pr.yaml"

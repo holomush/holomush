@@ -8,11 +8,8 @@ the agent's system prompt to catch prompt drift.
 
 ## Running
 
-```bash
-task test:agents
-```
-
-(Wired in Task 19 of the implementation plan.)
+No command runs this set. Give each fixture to the `adr-extractor` agent by
+hand and compare its JSON with the expected behavior.
 
 Each fixture's expected behavior is documented inline at the bottom of
 the fixture file.
