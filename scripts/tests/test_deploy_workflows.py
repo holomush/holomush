@@ -68,9 +68,9 @@ def bootstrap(tmp_path, dry_run, replies):
 
     def contained(body):
         """Keep the fixed path of the workflow inside the test directory."""
-        body = body.replace("/tmp/user-data.mime", str(tmp_path / "user-data.mime"))
-        assert "/tmp/" not in body, "a step names a path outside the test directory"
-        return body
+        fixed = "/tmp/user-data.mime"
+        assert "/tmp/" not in body.replace(fixed, ""), "a step names another fixed path"
+        return body.replace(fixed, str(tmp_path / "user-data.mime"))
 
     for found in steps("bootstrap-sandbox.yaml", "bootstrap"):
         if "run" not in found:
