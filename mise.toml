@@ -532,6 +532,7 @@ rm -rf internal/web/dist
 [tasks."check"]
 description = "Run the fast local gate"
 depends = [
+  "tools:check",
   "generated:check",
   "license:check",
   "lint",
@@ -606,6 +607,12 @@ test "$(go env GOVERSION)" = "go$(awk '$1=="go"{print $2}' go.mod)"
 test "$(go env GOVERSION)" = "go$(awk '$1=="go"{print $2}' gorules/go.mod)"
 test "pnpm@$(pnpm --version)" = "$(jq -r .packageManager web/package.json)"
 test "v$(golangci-lint version --short)" = "$(yq .version .custom-gcl.yml)"
+# The project scripts use associative arrays, and their `[[ ]]` guards stop a
+# script only from bash 4.1. The system bash of macOS is 3.2.
+bash -c '((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 401))' || {
+  echo "tools:check: the first bash on PATH must be 4.1 or later, found $(bash -c 'echo "$BASH_VERSION"')" >&2
+  exit 1
+}
 '''
 
 [tasks."lint:docs-paths-sync"]

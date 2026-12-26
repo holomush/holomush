@@ -58,9 +58,9 @@ def flow(history, tmp_path):
             **{"RELEASE_APP_LOGIN": BOT, **extra},
         )
 
-    def operation(name, state=(), sha=None, **extra):
+    def operation(name, state=(), sha=None, shell="bash", **extra):
         result = subprocess.run(
-            ["bash", "scripts/release-pr.sh", name],
+            [shell, "scripts/release-pr.sh", name],
             env=env(dict(state), sha or git("rev-parse", "HEAD"), **extra),
             capture_output=True,
             text=True,
@@ -258,6 +258,26 @@ def test_plan_refuses_a_login_that_is_not_an_app(flow):
     _, commit, operation = flow
     commit("fix", [FIX])
     result, planned = operation("plan", RELEASE_APP_LOGIN="person")
+    refused(result)
+    assert planned == {}
+
+
+def old_system_bash():
+    """True where /bin/bash is older than 4.1, as on macOS."""
+    probe = subprocess.run(
+        ["/bin/bash", "-c", "echo $((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return probe.returncode == 0 and int(probe.stdout) < 401
+
+
+@pytest.mark.skipif(not old_system_bash(), reason="/bin/bash is 4.1 or later")
+def test_a_failed_guard_stops_the_plan_under_an_old_bash(flow):
+    _, commit, operation = flow
+    commit("fix", [FIX])
+    result, planned = operation("plan", shell="/bin/bash", RELEASE_APP_LOGIN="person")
     refused(result)
     assert planned == {}
 

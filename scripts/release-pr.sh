@@ -2,29 +2,31 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 HoloMUSH Contributors
 set -euo pipefail
+# Each guard ends in `|| exit 1`: before bash 4.1 a failed `[[ ]]` does not stop
+# a script under `set -e`, and the system bash of macOS is 3.2.
 repo=holomush/holomush
 branch=automation/release
 case "$1" in
   plan)
-    [[ "$RELEASE_APP_LOGIN" == *"[bot]" ]]
+    [[ "$RELEASE_APP_LOGIN" == *"[bot]" ]] || exit 1
     tag=$(changie latest)
-    [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+    [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
     if [[ "$tag" != v0.13.0 ]]; then
       # Recover the exact merge even when another main push queued first.
       merge=$(git log -1 --format=%H --first-parent --diff-filter=A -- ".changes/$tag.md")
-      [[ $(python3 scripts/release.py reviewed "$merge") == "$tag" ]]
+      [[ $(python3 scripts/release.py reviewed "$merge") == "$tag" ]] || exit 1
       if ! git show-ref --verify --quiet "refs/tags/$tag"; then
         printf 'operation=tag\ntag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
         exit 0
       fi
-      [[ $(git rev-parse "refs/tags/$tag") == "$merge" ]]
+      [[ $(git rev-parse "refs/tags/$tag") == "$merge" ]] || exit 1
       runs=$(gh run list -R "$repo" -w release.yaml --event push --commit "$merge" --status success --json headBranch)
       jq -e --arg tag "$tag" 'any(.[]; .headBranch == $tag)' <<< "$runs" >/dev/null || {
         echo "Waiting for verified publication of $tag"
         exit 0
       }
     fi
-    [[ $(gh release view -R "$repo" --json tagName -q .tagName) == "$tag" ]]
+    [[ $(gh release view -R "$repo" --json tagName -q .tagName) == "$tag" ]] || exit 1
     [[ $(gh api "repos/$repo/commits/main" --jq .sha) == "$GITHUB_SHA" ]] || exit 0
     prs=$(gh api "repos/$repo/pulls?state=open&head=holomush:$branch&base=main")
     jq -e --arg bot "$RELEASE_APP_LOGIN" 'length <= 1 and all(.[]; .user.login == $bot)' <<< "$prs" >/dev/null
