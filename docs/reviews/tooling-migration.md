@@ -105,6 +105,78 @@ The CI logs showed a second defect. The shared setup action passed `install: fal
 
 On pull request 5223, CI run 51982369604 gave the cold and the warm result on Linux x64. In the first attempt the Vuln job found no cache, installed 34 tools in 36 seconds and saved the cache. The Build job installed them in 75 seconds, and the Lint job, which has no cache, in 68 seconds. That attempt passed all required checks, which include the generated code check with Buf and the documentation build. In a second attempt of the Vuln job, the cache came back in 10 seconds and the installation step installed no tool. The whole job took 23 seconds. Its 34 tool versions are the same as those of the clean macOS setup.
 
+## Task migration evidence
+
+This section covers the open tasks of the change `replace-go-task-with-mise`. The runs used macOS arm64 with Docker and commit `638942d3`.
+
+### Inventory
+
+The base Taskfile at `3fe08d0c` has 94 entries. `mise tasks ls` lists 103 tasks now. 89 names are in both lists, 5 old names are gone and 14 names are new. The table in "Task migration" gives the decision for each of the 5. The other 89 are kept.
+
+| Property of the old Taskfile | Count | Now |
+| --- | ---: | --- |
+| Lines outside the Taskfile that name a Task command | 211 | None in active files. They were in scripts, agent hooks and agents, `CLAUDE.md`, workflows, templates, the README, the contributor guide, Renovate, the Dockerfile and GoReleaser. |
+| Command names in those lines | 43 | 40 have a mise task of the same name. `release:cut` is retired. `lint:shellcheck` and `test:agents` were never Taskfile entries. |
+| Entries that take arguments after `--` | 10 | 9 are file tasks that pass `"$@"`. `release:notes:collect` is retired. |
+| Named variables | 6 | `RACE`, `FUZZ_TIME`, `FUZZ_PACKAGE`, `BENCH_TIME`, `BENCH_PACKAGE` and `BENCH_COUNT` are environment variables. |
+| Entries with deferred cleanup | 2 | `test:e2e` and `test:e2e:cover` call `scripts/e2e.sh`, which cleans up in an exit trap. |
+
+Five lines still named a Task command. Four were in the invariant registry and one was in the test data note of the `adr-extractor` agent. They are corrected.
+
+In a new clone with empty Go and lint caches, `mise run pr-prep` passed in 228 seconds. Two more runs with the caches filled passed in 301 and 157 seconds. The unit tests run with `-count=1`, so a filled cache does not skip them, and the load of the machine decides the difference.
+
+### Behavior cases
+
+The cases for scoped test arguments, workspace output, path routing, gate results and stale generation were written after the runner changed, not before. They run with no Task executable: the clean clone and the CI runners have none. With one command broken at a time, a case failed in each of 8 runs: dropped test arguments, extra output from `workspace:new`, an empty diff routed to the docs lane, every diff routed to the docs lane, a result file with exit 0, an ignored forced full lane, a stale grammar that passes, and an exempt mixed diff.
+
+`scripts/e2e.sh` had no case. Six cases now run it with substitutes for `docker` and `go`. The routing step had cases for the push event only. Eight more cases cover a pull request that replaces `scripts/gate.py`, three bases that Git cannot compare, and the Lint job's check for a routing decision. With that code broken one way at a time, a case failed in each of 9 runs.
+
+### Operational commands
+
+| Command | Result |
+| --- | --- |
+| `migrate:status`, `migrate:up`, `migrate:down` | On a Postgres container made for the run: version 0, then 57, then 56 after one rollback. The container was removed. |
+| `dev:down`, `dev:clean` | With a recording `docker` first on `PATH`: `docker compose down` and `docker compose down -v`. |
+| `clean` | Removed seven marker paths. No tracked file changed. |
+| `test:verbose`, `plugin:validate` | The selected test ran. A wrong package, a wrong plugin and a missing argument each failed. |
+| `test:int:focus` | One spec selected by `-ginkgo.focus` ran and passed. |
+| `test:bench` and the benchmark check | 7 of 7 benchmarks under their limits. The check reads `BENCH_PACKAGE`, and `test:bench` reads the count and the time. |
+| `lint:proto`, `lint:actions`, `docs:linkcheck` | Passed. The link check scanned 110 links after one site build. |
+| `RACE=-race mise run test:int` | 12,237 cases, 6 skipped, 243 seconds. |
+| `docker:build:cover` | Built the image. |
+| `soak:eventbus` | Ran 25 specs. One failed: heap growth of 223 MB against the 50 MB ceiling. The nightly job failed on this step in the eight runs read from 6 to 13 November, before the migration. |
+| `test:e2e:cover -- --grep @quarantine` | Playwright found no test and exited 1, because no browser spec carries `@quarantine`. The script still removed its containers. The nightly step has `continue-on-error`. |
+
+`migrate:plugin-actors-cutover` truncates `events_audit` and purges a stream. The design forbids a smoke test of it, so it was read and not run. It stops with no `DATABASE_URL`. `HOLOMUSH_RUN_QUARANTINED=1 mise run test:int` was not run.
+
+### CI routing
+
+The rule set `protect-main` requires seven results: Build, Lint, Test, Integration Test, E2E Test, Vuln and Conventional Commit (PR title).
+
+| Event | Run | Result |
+| --- | --- | --- |
+| Pull request, documents only | 5208 | `route` and Lint ran. The other five CI jobs were skipped. |
+| Push to `main`, documents only | Merge of 5208 | The same. |
+| Pull request, code and documents | 5223 | Each of the seven names once, all passed. |
+| Push to `main`, code | Merge of 5223 | Each of the six CI names once, all passed. |
+| Pull request with a failed test | 5221, run 51961714806 | E2E Test failed and the other five passed, so the required result failed. |
+| Edit of a pull request | 5223 | The title check ran again. A push followed by an edit gives two runs of that check on one commit, one for each event. |
+
+A document that names an unregistered invariant (`INV-CRYPTO-9999` in an OpenSpec design) made `mise run test:registry` fail, and the docs lane runs that task. A manual dispatch has no base, and the routing step selects the full lane for an empty base. `ci-docs-skip.yaml` is gone. The site workflow has a job named `build`, which differs from the required `Build` only in case.
+
+### Other workflows
+
+| Workflow | Checked |
+| --- | --- |
+| `buf.yml` | Runs on `main` only. `BUF_TOKEN` is on the publish step only, after `lint:proto`. |
+| `scripts-tests.yaml` | The path filter names `mise*` and `mise-tasks/**`. It runs the Python tests, one site build and the Bats tests. |
+| `site.yml` | The path filter names the tool files, the workflow and the setup action. It publishes on `main` after a push, a manual dispatch or a completed release, and never from a pull request. The design names pushes only. |
+| `benchmark-check.yml` | Manual dispatch only. |
+| `nightly-soak.yml` | The image build is a step of its own with no `continue-on-error`. Only the two quarantine steps have it. |
+| `issue-gate.yaml` | Reads the policy of the base. It has `pull-requests: write` for its label. |
+
+Each of the six has `contents: read`. Two checkouts kept the job token: the one in `benchmark-check.yml` and the `soak` job of the nightly workflow. Both now set `persist-credentials: false`.
+
 ## Evidence still needed
 
 - The nightly jobs have no run with the shared setup, because the Nightly Soak workflow is disabled on GitHub. Task 1.4 of `adopt-mise-and-hk` stays open for that run. The push event on `main` with the cache has no run before the merge of this change.
