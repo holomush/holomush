@@ -13,6 +13,7 @@ lenses:
   verify: ok
   second-opinion: not-applicable
 ---
+
 # Review
 
 ## Findings
