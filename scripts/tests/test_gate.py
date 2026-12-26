@@ -103,23 +103,74 @@ def test_interruption_releases_lock(tmp_path):
     assert "status=fail" in report.read_text().splitlines()
 
 
-def run_ci_route(repo):
+WORKFLOW = GATE.parents[1] / ".github/workflows/ci.yaml"
+
+
+def ci_step(job, selector):
+    query = f".jobs.{job}.steps[] | select({selector}) | .run"
+    return subprocess.check_output(["yq", query, WORKFLOW], text=True)
+
+
+def run_ci_route(repo, event="push", base="HEAD^"):
     """Run the workflow's routing step against the same Git comparison."""
-    workflow = GATE.parents[1] / ".github/workflows/ci.yaml"
-    script = subprocess.check_output(
-        ["yq", '.jobs.route.steps[] | select(.id == "diff") | .run', workflow], text=True
-    )
     output = repo / "outputs"
+    output.unlink(missing_ok=True)
     env = dict(
         os.environ,
-        BASE="HEAD^",
+        BASE=base,
         HEAD_SHA="HEAD",
-        GITHUB_EVENT_NAME="push",
+        GITHUB_EVENT_NAME=event,
         GITHUB_OUTPUT=str(output),
     )
     scripts = repo / "scripts"
-    scripts.mkdir(exist_ok=True)
-    shutil.copy(GATE, scripts)
-    shutil.copytree(GATE.parent / "paths", scripts / "paths")
-    subprocess.run(["bash", "-ec", script], cwd=repo, env=env, check=True)
+    if not scripts.exists():
+        scripts.mkdir()
+        shutil.copy(GATE, scripts)
+        shutil.copytree(GATE.parent / "paths", scripts / "paths")
+    subprocess.run(
+        ["bash", "-ec", ci_step("route", '.id == "diff"')], cwd=repo, env=env, check=True
+    )
     return output.read_text().strip()
+
+
+def commit(repo, message, files):
+    for name, text in files.items():
+        path = repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", message, "--allow-empty"], cwd=repo, check=True)
+
+
+@pytest.fixture
+def repo(tmp_path):
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=tmp_path, check=True)
+    return tmp_path
+
+
+def test_pull_request_is_routed_by_the_gate_of_its_base(repo):
+    shutil.copytree(GATE.parent / "paths", repo / "scripts/paths")
+    shutil.copy(GATE, repo / "scripts")
+    commit(repo, "base", {})
+    commit(repo, "change", {"scripts/gate.py": 'print("docs")\n'})
+    assert run_ci_route(repo, event="push") == "lane=docs"
+    assert run_ci_route(repo, event="pull_request") == "lane=full"
+
+
+@pytest.mark.parametrize("base", ["", "0" * 40, "f" * 40])
+def test_route_without_a_usable_base_is_full(repo, base):
+    commit(repo, "base", {})
+    commit(repo, "change", {"docs/a.md": "text\n"})
+    assert run_ci_route(repo, base="HEAD^") == "lane=docs"
+    assert run_ci_route(repo, base=base) == "lane=full"
+
+
+@pytest.mark.parametrize(
+    ("lane", "accepted"), [("full", True), ("docs", True), ("", False), ("fast", False)]
+)
+def test_lint_job_requires_a_routing_decision(lane, accepted):
+    script = ci_step("lint", '.name == "Require a routing decision"')
+    result = subprocess.run(["bash", "-ec", script], env=dict(os.environ, LANE=lane))
+    assert (result.returncode == 0) is accepted
