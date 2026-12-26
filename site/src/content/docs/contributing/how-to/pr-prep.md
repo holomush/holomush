@@ -2,7 +2,7 @@
 title: Run the pre-push checks
 ---
 
-Install [mise](https://mise.jdx.dev/) and Docker. Review the tool and task definitions before you trust a checkout.
+Install [mise](https://mise.jdx.dev/) and Docker. The project scripts need bash 4.1 or later as the first `bash` on `PATH`. The system bash of macOS is 3.2, so install a current one there. Review the tool and task definitions before you trust a checkout.
 From the repository root, run these commands.
 
 ```bash

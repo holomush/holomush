@@ -27,6 +27,8 @@ route in than reading the issue list.
 ## Prerequisites
 
 - [mise](https://mise.jdx.dev/) installs the pinned toolchain and runs project commands.
+- bash 4.1 or later as the first `bash` on `PATH`. The system bash of macOS is 3.2, so
+  install a current one there. `mise run setup` checks this.
 - Docker — required. Some unit tests stand up a Postgres container, and the integration
   and E2E suites need the full stack. The Compose file provides PostgreSQL, so you do not
   need to install it separately.
