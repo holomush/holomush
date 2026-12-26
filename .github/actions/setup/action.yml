@@ -1,6 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 name: HoloMUSH tools
 description: Install the locked project toolchain
+inputs:
+  cache:
+    description: >-
+      Restore and save the installed tools with the GitHub cache. A restored tool is not checked against mise.lock again,
+      so only a job with read-only permissions sets this. Release, deployment and pull_request_target jobs keep the default.
+    default: "false"
 runs:
   using: composite
   steps:
@@ -10,3 +16,4 @@ runs:
         # The action must run the installation itself. It saves the tool
         # cache only after its own installation step.
         install_args: --locked
+        cache: ${{ inputs.cache }}
