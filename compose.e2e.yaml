@@ -65,6 +65,10 @@ services:
       # the 30s the call site asks for on CI. Empty default so a local run
       # (where CI is unset) keeps the shorter, faster budgets.
       CI: ${CI:-}
+      # Forward the quarantine switch too. web/playwright.config.ts drops
+      # every @quarantine spec unless this is "1", so the nightly health
+      # job selects nothing without it.
+      HOLOMUSH_RUN_QUARANTINED: ${HOLOMUSH_RUN_QUARANTINED:-}
     networks:
       - frontend
       - backend

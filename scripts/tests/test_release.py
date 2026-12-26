@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 import hashlib
 import json
-import os
-import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
 
 import release
+from tests.support import generated
 
 
 def test_archives(tmp_path):
@@ -99,53 +97,6 @@ def test_release_identity_requires_an_app_login():
         "head": {"ref": "automation/release", "repo": {"full_name": "holomush/holomush"}},
     }
     assert not release.owned(pr, "person")
-
-
-SOURCE = Path(release.__file__).resolve().parents[1]
-
-
-@pytest.fixture
-def history(tmp_path, monkeypatch):
-    """A disposable repository that holds this repository's release configuration."""
-    monkeypatch.chdir(tmp_path)
-    # Keep the caller's Git configuration and hook environment out of the repository.
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    for name in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"):
-        monkeypatch.delenv(name, raising=False)
-
-    def git(*args):
-        return subprocess.check_output(["git", *args], text=True).strip()
-
-    git("init", "-q", "-b", "main")
-    git("config", "user.name", "Test")
-    git("config", "user.email", "test@example.com")
-    for name in (".changie.yaml", ".changes/header.tpl.md", ".changes/v0.13.0.md", "CHANGELOG.md"):
-        target = tmp_path / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(SOURCE / name, target)
-    (tmp_path / ".changes/unreleased").mkdir()
-    (tmp_path / ".changes/unreleased/.gitkeep").touch()
-
-    def commit(message, notes=()):
-        for index, (kind, body) in enumerate(notes):
-            (tmp_path / f".changes/unreleased/{kind}-{index}.yaml").write_text(
-                f"kind: {kind}\nbody: {body}\ntime: 2026-12-21T21:23:55.39663{index}-05:00\n"
-            )
-        git("add", "-A")
-        git("commit", "-qm", message)
-        return git("rev-parse", "HEAD")
-
-    return git, commit
-
-
-def generated(git):
-    """Prepare the release the way the release PR does, without release.candidate."""
-    release.run("changie", "batch", "auto")
-    release.run("changie", "merge")
-    git("add", "-A")
-    git("commit", "-qm", "release")
-    return git("rev-parse", "HEAD^{tree}")
 
 
 def test_candidate_accepts_only_the_generated_release(history, tmp_path):

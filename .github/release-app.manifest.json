@@ -1,0 +1,16 @@
+{
+  "name": "HoloMUSH Release",
+  "url": "https://github.com/holomush/holomush",
+  "description": "Opens the release pull request of holomush/holomush and creates its release tag.",
+  "public": false,
+  "hook_attributes": {
+    "url": "https://github.com/holomush/holomush",
+    "active": false
+  },
+  "redirect_url": "http://127.0.0.1:8721/",
+  "default_permissions": {
+    "contents": "write",
+    "pull_requests": "write"
+  },
+  "default_events": []
+}

@@ -14,7 +14,7 @@ Give contributors one place to describe a change and maintainers one release app
 
 **Non-Goals:**
 
-Do not automate milestone closure, change hosting providers, backfill every historical release, publish a test tag or perform a trial deployment. Keep the existing GitHub App and independent deployment approval.
+Do not automate milestone closure, change hosting providers, backfill every historical release, publish a test tag or perform a trial deployment. Keep the existing GitHub App and independent deployment approval. If that App cannot take the permissions the release needs, register its replacement from the committed manifest `.github/release-app.manifest.json`. Never configure a release App by hand in the settings form, so that its permissions stay under review.
 
 ## Decisions
 
