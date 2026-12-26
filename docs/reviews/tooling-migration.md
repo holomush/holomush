@@ -57,11 +57,23 @@ A later audit compared the open tasks of the three OpenSpec changes with the rep
 
 The audit also found that the nightly quarantine job hid a failed E2E image build, because the build ran inside a step that is allowed to fail. The image now builds in a step of its own. Compose startup and the coverage check stay inside that step. The acceptance command of `adopt-mise-and-hk` named Go Task, which the migration removed. It now names `mise run pr-prep`.
 
+## Release and deployment rehearsals
+
+These tests run the real scripts and the real workflow steps. A substitute answers each call to GitHub, the cloud provider and SSH from local state, and records the call. A workflow step runs with `bash -e`, as the runner runs it, and on a search path that holds only the substitutes and a list of local programs. Nothing reaches a network.
+
+- `scripts/tests/test_release_pr.py` runs `scripts/release-pr.sh` and the approval step of `release.yaml` in a disposable repository. Without notes, no release PR is proposed, and a pending one is closed. A feature that follows a fix updates the same PR to a minor release with both notes. A run for an older main commit does nothing. A second release PR, or one from another author, stops the run. The tag names the release merge after main advances. No tag is planned without one merged release PR from the App that a member approved at its final revision. While the tagged release has no successful publication run, the next batch waits. A tag on another commit stops the run. Publication refuses a version that has a release, a tag name that differs from the reviewed version, and a tag on an ordinary commit.
+- `scripts/tests/test_deploy_workflows.py` runs every step of the bootstrap job with the dry-run input, in order, with each lookup finding nothing. The steps made eight read calls and no call that writes. Without the pinned host key, bootstrap and deploy stop before any SSH call, and deploy writes exactly the address and the key of the secret to the known hosts file. Every `ssh` call in both workflows requires strict host key checking, and both workflows install one `doctl` version.
+- Each of these tests failed when its guard was removed: 13 changes on the release side, and 19 on the deployment side, among them each of the 14 dry-run guards.
+
+One rehearsal is a record and not a test. An OpenSSH 10.6 client connected to a local server on the loopback address with the options of the deploy workflow. With the key of another host in the known hosts file, and with no key in it, the client stopped with `Host key verification failed`, exit status 255, and the remote command did not run. With the right key the command ran.
+
+The nightly quarantine job now sets `HOLOMUSH_RUN_QUARANTINED` on its E2E step, and `compose.e2e.yaml` passes it to the Playwright container. With a tagged probe spec, Playwright listed no test without the variable and one test with it. The changed job did not run on GitHub yet.
+
 ## Evidence still needed
 
-- Concurrent release input, partial publication and retry, and the dry-run and wrong-host deployment cases have no test and no named record.
 - The effective tool versions on a clean machine and in CI, the repeated installation and an independent Vuln result have no record.
 
 - Compare cold and warm Linux runner installs and required results with the local macOS run. Exercise the PR and main events on GitHub.
+- The release rehearsals use substitute GitHub responses. They do not show that the installed App holds the permissions, that a tag rule lets it create the tag, or that a push of the release branch after a workflow file changed on main succeeds without the Workflows permission.
 - Confirm App permissions, tag protection and approval rules before setting `RELEASE_APP_LOGIN`. Follow the [release guide](../../site/src/content/docs/contributing/how-to/releases.md).
 - Provision the trusted sandbox SSH host key. The deployment rehearsal used substitutes for SSH and registry responses. No release, cloud write or deployment took place.

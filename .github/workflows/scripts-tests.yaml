@@ -13,6 +13,11 @@ on:
       - ".claude/skills/**"
       - ".github/workflows/scripts-tests.yaml"
       - ".github/workflows/issue-gate.yaml"
+      - ".github/workflows/release.yaml"
+      - ".github/workflows/release-pr.yaml"
+      - ".github/workflows/deploy.yaml"
+      - ".github/workflows/bootstrap-sandbox.yaml"
+      - ".github/release-app.manifest.json"
       - ".github/actions/**"
 permissions:
   contents: read
