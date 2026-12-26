@@ -102,6 +102,9 @@ build_plugin() {
 
   # Also copy migrations if they exist
   if [ -d "$dir/migrations" ]; then
+    # A second run must replace the copy: cp -r into a directory that exists
+    # nests the source inside it.
+    rm -rf "$BUILD_DIR/$name/migrations"
     cp -r "$dir/migrations" "$BUILD_DIR/$name/migrations"
   fi
 
