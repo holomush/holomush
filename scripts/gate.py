@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Route Git changes and serialize local checks across worktrees."""
 
+import contextlib
 import fcntl
 import os
 import signal
@@ -95,12 +96,19 @@ def prep(lane):
             child = None
             received = []
 
+            def send(sig):
+                # The child can be gone already, for example when a signal
+                # arrives after the checks end.
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.killpg(child.pid, sig)
+
             # The handlers exist before the child does, so a signal that
             # arrives while the child starts is kept and sent on below.
             def forward(sig, _frame):
-                received.append(sig)
-                if child:
-                    os.killpg(child.pid, sig)
+                if child is None:
+                    received.append(sig)
+                else:
+                    send(sig)
 
             for sig in (signal.SIGINT, signal.SIGTERM):
                 signal.signal(sig, forward)
@@ -111,7 +119,7 @@ def prep(lane):
             )
             with child:
                 for sig in received:
-                    os.killpg(child.pid, sig)
+                    send(sig)
                 rc = child.wait()
                 if rc < 0:
                     rc = 128 - rc

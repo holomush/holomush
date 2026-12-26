@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
+import importlib.util
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -114,6 +117,80 @@ def test_interruption_releases_lock(tmp_path):
     assert "status=fail" in report.read_text().splitlines()
 
 
+class FakeChild:
+    """A child process that a test controls. Each hook runs when the gate reaches that step."""
+
+    pid = 4242
+
+    def __init__(self, status, on_enter=lambda: None, on_wait=lambda: None):
+        self.status, self.on_enter, self.on_wait = status, on_enter, on_wait
+
+    def __enter__(self):
+        self.on_enter()
+        return self
+
+    def __exit__(self, *_exc):
+        return False
+
+    def wait(self):
+        self.on_wait()
+        return self.status
+
+
+@pytest.fixture
+def gate(tmp_path, monkeypatch):
+    """The gate as a module, with its result directory in `tmp_path` and the handlers restored."""
+    spec = importlib.util.spec_from_file_location("gate_under_test", GATE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    saved = {sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGTERM)}
+    # A signal that the gate does not handle must fail a case, not stop the test run.
+    for sig in saved:
+        signal.signal(sig, lambda *_args: None)
+    yield module
+    for sig, handler in saved.items():
+        signal.signal(sig, handler)
+
+
+def signal_this_process():
+    os.kill(os.getpid(), signal.SIGTERM)
+
+
+def test_signal_during_child_start_reaches_the_child_once(gate, monkeypatch):
+    sent = []
+
+    def start(*_args, **_kwargs):
+        signal_this_process()
+        return FakeChild(-signal.SIGTERM)
+
+    monkeypatch.setattr(gate.subprocess, "Popen", start)
+    monkeypatch.setattr(gate.os, "killpg", lambda pid, sig: sent.append((pid, sig)))
+    assert gate.prep("full") == 128 + signal.SIGTERM
+    assert sent == [(FakeChild.pid, signal.SIGTERM)]
+
+
+def test_signal_after_child_start_reaches_the_child_once(gate, monkeypatch):
+    sent = []
+    child = FakeChild(-signal.SIGTERM, on_enter=signal_this_process)
+    monkeypatch.setattr(gate.subprocess, "Popen", lambda *_args, **_kwargs: child)
+    monkeypatch.setattr(gate.os, "killpg", lambda pid, sig: sent.append((pid, sig)))
+    assert gate.prep("full") == 128 + signal.SIGTERM
+    assert sent == [(FakeChild.pid, signal.SIGTERM)]
+
+
+def test_signal_after_the_child_ended_keeps_the_result(gate, tmp_path, monkeypatch):
+    def gone(_pid, _sig):
+        raise ProcessLookupError
+
+    child = FakeChild(0, on_wait=signal_this_process)
+    monkeypatch.setattr(gate.subprocess, "Popen", lambda *_args, **_kwargs: child)
+    monkeypatch.setattr(gate.os, "killpg", gone)
+    assert gate.prep("full") == 0
+    (report,) = (tmp_path / "holomush-pr-prep/runs").glob("*.result")
+    assert "status=pass" in report.read_text().splitlines()
+
+
 WORKFLOW = GATE.parents[1] / ".github/workflows/ci.yaml"
 
 
@@ -157,6 +234,8 @@ def commit(repo, message, files):
 def repo(tmp_path, monkeypatch):
     for name in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"):
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
     subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=tmp_path, check=True)
     subprocess.run(["git", "config", "user.name", "Test"], cwd=tmp_path, check=True)
@@ -234,7 +313,8 @@ def holds(condition, lane):
 def test_lane_selects_the_jobs_that_run(lane, jobs):
     config = json.loads(subprocess.check_output(["yq", "-o=json", ".jobs", WORKFLOW]))
     for name, job in config.items():
-        assert name == "route" or job["needs"] == "route", name
+        needs = job.get("needs", [])
+        assert name == "route" or "route" in ([needs] if isinstance(needs, str) else needs), name
     assert {name for name, job in config.items() if holds(job.get("if"), lane)} == jobs
 
 
