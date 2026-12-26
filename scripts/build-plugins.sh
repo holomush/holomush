@@ -17,6 +17,8 @@
 #   Override with PLUGIN_PLATFORMS (space- or comma-separated); the literal
 #   token `host` expands to the native GOOS-GOARCH. The integration/E2E test
 #   path passes PLUGIN_PLATFORMS=host to skip the cross-compiles it never loads.
+#   The token `cross` expands to linux/amd64 and linux/arm64 without the native
+#   platform, so a run after the host build compiles no target twice.
 #
 # Usage:
 #   ./scripts/build-plugins.sh              # build all binary plugins
@@ -39,6 +41,12 @@ if [ -n "${PLUGIN_PLATFORMS:-}" ]; then
   for _platform in "${_requested_platforms[@]}"; do
     [ -z "$_platform" ] && continue
     [ "$_platform" = "host" ] && _platform="${HOST_OS}-${HOST_ARCH}"
+    if [ "$_platform" = "cross" ]; then
+      for _linux in linux-amd64 linux-arm64; do
+        [ "$_linux" = "${HOST_OS}-${HOST_ARCH}" ] || PLATFORMS["$_linux"]=1
+      done
+      continue
+    fi
     PLATFORMS["$_platform"]=1
   done
 else

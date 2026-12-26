@@ -142,7 +142,7 @@ running the whole-system suite:
 mise run plugin:build-all   # compile all binary plugins for linux/amd64
 ```
 
-`mise run test:int` runs `plugin:build-all` automatically, so CI always has fresh
+`mise run test:int` runs `plugin:build:host` automatically, so CI always has fresh
 artifacts. If you run integration tests outside `mise run test:int` without prior
 builds, the harness skips: locally it calls `t.Skip`; when
 `HOLOMUSH_REQUIRE_PLUGINS=1` is set (as in CI), it calls `t.Fatalf` so CI

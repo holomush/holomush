@@ -158,12 +158,17 @@ run = "go build ./..."
 
 [tasks."plugin:build-all"]
 description = "Discover and compile all binary plugins (host + linux/amd64 + linux/arm64)"
-run = "./scripts/build-plugins.sh"
+depends = ["plugin:build:linux"]
 
 [tasks."plugin:build:host"]
 description = "Compile binary plugins for the host platform only (test path — no cross-compile)"
-wait_for = ["plugin:build-all"]
 env = { PLUGIN_PLATFORMS = "host" }
+run = "./scripts/build-plugins.sh"
+
+[tasks."plugin:build:linux"]
+description = "Compile binary plugins for the Linux platforms that the host build did not cover"
+depends = ["plugin:build:host"]
+env = { PLUGIN_PLATFORMS = "cross" }
 run = "./scripts/build-plugins.sh"
 
 [tasks."docker:build"]
