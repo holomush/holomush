@@ -118,18 +118,20 @@ The base Taskfile at `3fe08d0c` has 94 entries. `mise tasks ls` lists 103 tasks 
 | Lines outside the Taskfile that name a Task command | 211 | None in active files. They were in scripts, agent hooks and agents, `CLAUDE.md`, workflows, templates, the README, the contributor guide, Renovate, the Dockerfile and GoReleaser. |
 | Command names in those lines | 43 | 40 have a mise task of the same name. `release:cut` is retired. `lint:shellcheck` and `test:agents` were never Taskfile entries. |
 | Entries that take arguments after `--` | 10 | 9 are file tasks that pass `"$@"`. `release:notes:collect` is retired. |
-| Named variables | 6 | `RACE`, `FUZZ_TIME`, `FUZZ_PACKAGE`, `BENCH_TIME`, `BENCH_PACKAGE` and `BENCH_COUNT` are environment variables. |
+| Named variables | 8 | `RACE`, `FUZZ_TIME`, `FUZZ_PACKAGE`, `BENCH_TIME`, `BENCH_PACKAGE` and `BENCH_COUNT` are environment variables. `tag` is the positional argument of `release:deploy`. `increment` went with `release:cut`. |
 | Entries with deferred cleanup | 2 | `test:e2e` and `test:e2e:cover` call `scripts/e2e.sh`, which cleans up in an exit trap. |
 
-Five lines still named a Task command. Four were in the invariant registry and one was in the test data note of the `adr-extractor` agent. They are corrected.
+Ten lines still named a Task command. Nine were in the two files of the invariant registry and one was in the test data note of the `adr-extractor` agent. This change corrects them.
 
 In a new clone with empty Go and lint caches, `mise run pr-prep` passed in 228 seconds. Two more runs with the caches filled passed in 301 and 157 seconds. The unit tests run with `-count=1`, so a filled cache does not skip them, and the load of the machine decides the difference.
 
 ### Behavior cases
 
-The cases for scoped test arguments, workspace output, path routing, gate results and stale generation were written after the runner changed, not before. They run with no Task executable: the clean clone and the CI runners have none. With one command broken at a time, a case failed in each of 8 runs: dropped test arguments, extra output from `workspace:new`, an empty diff routed to the docs lane, every diff routed to the docs lane, a result file with exit 0, an ignored forced full lane, a stale grammar that passes, and an exempt mixed diff.
+The cases for scoped test arguments, workspace output, path routing, gate results and stale generation were written after the runner changed, not before. They run with no Task executable: the clean clone and the CI runners have none. With one command broken at a time, a case failed in each of 8 runs. The breaks were dropped test arguments, extra output from `workspace:new` and an empty diff routed to the docs lane. They were also every diff routed to the docs lane, a result file with exit 0 and an ignored forced full lane. The last two were a stale grammar that passes and an exempt mixed diff.
 
-`scripts/e2e.sh` had no case. Six cases now run it with substitutes for `docker` and `go`. The routing step had cases for the push event only. Eight more cases cover a pull request that replaces `scripts/gate.py`, three bases that Git cannot compare, and the Lint job's check for a routing decision. With that code broken one way at a time, a case failed in each of 9 runs.
+`scripts/e2e.sh` had no case. Nine cases now run it with substitutes for `docker` and `go`. The routing step had cases for the push event only. Eleven more cases cover a pull request that replaces `scripts/gate.py` or adds a module that the gate imports, a base with no gate and a base branch that moved ahead. They also cover three bases that Git cannot compare and the Lint job's check for a routing decision. With that code broken one way at a time, a case failed in each of 18 runs.
+
+The branch review found one defect in the routing step. The gate of the base ran from the checkout, so a pull request that added `scripts/tempfile.py` ran its own code inside the gate and could select the docs lane. The step now runs the gate from a copy outside the checkout with `python3 -I`, and a base with no gate selects the full lane directly.
 
 ### Operational commands
 
@@ -145,9 +147,10 @@ The cases for scoped test arguments, workspace output, path routing, gate result
 | `RACE=-race mise run test:int` | 12,237 cases, 6 skipped, 243 seconds. |
 | `docker:build:cover` | Built the image. |
 | `soak:eventbus` | Ran 25 specs. One failed: heap growth of 223 MB against the 50 MB ceiling. The nightly job failed on this step in the eight runs read from 6 to 13 November, before the migration. |
+| `HOLOMUSH_RUN_QUARANTINED=1 mise run test:int` | 12,237 cases, 3 skipped, 1 failed: four specs of the resilience harness, which is quarantined. The nightly step has `continue-on-error`. |
 | `test:e2e:cover -- --grep @quarantine` | Playwright found no test and exited 1, because no browser spec carries `@quarantine`. The script still removed its containers. The nightly step has `continue-on-error`. |
 
-`migrate:plugin-actors-cutover` truncates `events_audit` and purges a stream. The design forbids a smoke test of it, so it was read and not run. It stops with no `DATABASE_URL`. `HOLOMUSH_RUN_QUARANTINED=1 mise run test:int` was not run.
+`migrate:plugin-actors-cutover` truncates `events_audit` and purges a stream. The design forbids a smoke test of it, so it was read and not run. It stops with no `DATABASE_URL`.
 
 ### CI routing
 
@@ -169,8 +172,8 @@ A document that names an unregistered invariant (`INV-CRYPTO-9999` in an OpenSpe
 | Workflow | Checked |
 | --- | --- |
 | `buf.yml` | Runs on `main` only. `BUF_TOKEN` is on the publish step only, after `lint:proto`. |
-| `scripts-tests.yaml` | The path filter names `mise*` and `mise-tasks/**`. It runs the Python tests, one site build and the Bats tests. |
-| `site.yml` | The path filter names the tool files, the workflow and the setup action. It publishes on `main` after a push, a manual dispatch or a completed release, and never from a pull request. The design names pushes only. |
+| `scripts-tests.yaml` | The path filter names `mise*` and `mise-tasks/**`. It runs the Python tests, one site build and the Bats tests. The filter now names `ci.yaml` too, because the gate tests run two of its steps. |
+| `site.yml` | The path filter names the tool files, the workflow and the setup action. It publishes on `main` after a push, a manual dispatch or a completed release, and never from a pull request. The design names pushes only. The release trigger came with task 4.2 of `harden-release-and-deployment`, which feeds the release notes into the site. No recorded decision covers the manual dispatch. |
 | `benchmark-check.yml` | Manual dispatch only. |
 | `nightly-soak.yml` | The image build is a step of its own with no `continue-on-error`. Only the two quarantine steps have it. |
 | `issue-gate.yaml` | Reads the policy of the base. It has `pull-requests: write` for its label. |
@@ -179,7 +182,7 @@ Each of the six has `contents: read`. Two checkouts kept the job token: the one 
 
 ## Evidence still needed
 
-- The nightly jobs have no run with the shared setup, because the Nightly Soak workflow is disabled on GitHub. Task 1.4 of `adopt-mise-and-hk` stays open for that run. The push event on `main` with the cache has no run before the merge of this change.
+- The nightly jobs have no run with the shared setup, because the Nightly Soak workflow is disabled on GitHub. Task 1.4 of `adopt-mise-and-hk` stays open for that run. The first push run on `main` after pull request 5223 (run 51985701667) found no cache, installed 34 tools in 39 seconds in the Vuln job and saved the cache. A run on `main` that restores it is not yet shown.
 - The release rehearsals use substitute GitHub responses. They do not show that the installed App holds the permissions, that a tag rule lets it create the tag, or that a push of the release branch after a workflow file changed on main succeeds without the Workflows permission. A replacement App stops the release plan after a release of the old App ([#5220](https://github.com/holomush/holomush/issues/5220)).
 - Confirm App permissions, tag protection and approval rules before setting `RELEASE_APP_LOGIN`. Follow the [release guide](../../site/src/content/docs/contributing/how-to/releases.md).
 - Provision the trusted sandbox SSH host key. The deployment rehearsal used substitutes for SSH and registry responses. No release, cloud write or deployment took place.
