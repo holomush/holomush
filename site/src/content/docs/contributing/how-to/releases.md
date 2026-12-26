@@ -40,6 +40,7 @@ Keep the existing App while it can take the permissions above. If you must repla
    The form holds no secret.
 
 2. Make sure that no program listens at the redirect address: `nc -z 127.0.0.1 8721` must fail. A program that listens there receives the code. Then select Register and create the App. GitHub sends the browser to `http://127.0.0.1:8721/?code=...`, and the browser shows a connection error. Copy the code from the address bar.
+
 3. Set `CODE` to that code. Exchange it within one hour, and store the result as secrets. These commands keep the key in memory, write no file and print only the login. They change no secret unless the exchange returned an App id, a key and a name:
 
    ```bash
