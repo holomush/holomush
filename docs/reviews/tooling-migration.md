@@ -76,11 +76,38 @@ One rehearsal is a record and not a test. An OpenSSH 10.6 client connected to a 
 
 The nightly quarantine job now sets `HOLOMUSH_RUN_QUARANTINED` on its E2E step, and `compose.e2e.yaml` passes it to the Playwright container. A local run of the job's command, `mise run --skip-deps test:e2e:cover -- --grep @quarantine`, with a temporary tagged spec gave `No tests found` without the variable. With the variable, the spec ran and passed. The changed job did not run on GitHub yet. Its E2E step is allowed to fail, so a run that selects no spec still passes. No spec carries the tag today.
 
+## Toolchain evidence
+
+The commit before the migration (`3fe08d0c`) asked for these versions in different places:
+
+| Tool | Sources before the migration | Now |
+| --- | --- | --- |
+| pnpm | 11.28.9 in `web/package.json`, 11.9.0 in `ci.yaml`, 11.0.3 in `release.yaml` | 11.28.9 in `mise.toml` and `web/package.json` |
+| Node | the floating major `24` in both workflows | 24.21.0 |
+| Buf | a pinned download in one CI job, `bufbuild/buf-setup-action@v1` with no version in another | 1.67.0 |
+| Go | 1.26.10 in `go.mod`. A host with Go 1.27.5 used 1.27.5, and a character name test failed | 1.26.12, with `GOTOOLCHAIN=local` |
+
+Renovate holds Go below 1.27 for the `go.mod` directive and for the mise pin, until the custom linter and the Unicode tests support the next release.
+
+A clean setup ran on macOS arm64 in a new clone of `1dcef736`, with an empty home directory, a minimal `PATH`, and a substitute `go` that reports 1.99.0 as the first entry of that `PATH`:
+
+- `mise install --locked` installed 34 tools in 17 seconds. The second run installed nothing. `git status` was empty after each run.
+- `mise exec -- go version` printed 1.26.12, so the pin won over the host program. `mise run tools:check` passed.
+- The 34 tool versions are the same as the 34 that the Lint job of CI run 51976312363 installed on Linux x64. They are the pins of `mise.toml` at that commit, which include the formatters, Bun, Python, uv, Cog and the release tools.
+- `mise exec -- hk install --mise` and `mise exec -- hk check` passed. No global Git setting changed.
+- `mise run test` passed with 11,709 cases and 3 skipped in 88 seconds. The migration sample above has 11,707 cases and 3 skipped, and the base sample has 11,891 cases and 4 skipped, with the two failures that the table note names. No unrelated failure remains.
+- `mise run lint:vuln` found no vulnerability, and the separate Vuln job of the same CI run passed.
+- A commit of one README line ran the hooks in 0.3 seconds. Only the conflict step and the subject step ran.
+
+`mise run pr-prep` failed in that clone, in 14 release tests. The system bash of macOS is 3.2, and before bash 4.1 a failed `[[ ]]` command does not stop a script under `set -e`. Five guards of `scripts/release-pr.sh` had that form, so under that shell the plan went on after a failed guard. The release workflow runs on Linux with bash 5, where the guards stopped the script. Each guard now ends in `|| exit 1`. Where `/bin/bash` is older than 4.1, every release test runs under that shell as well as under the first `bash` on `PATH`. With each guard removed in turn, a test failed. The review of this change found three more guards of that form in `mise-tasks/workspace/new`, which have the same fix and no test, and two defects that do not depend on the shell: a failed GitHub call ended the plan as a success, and the tag operation could delete a remote tag when it found no release merge. Both have a fix and a test. With that fix the gate stopped at `scripts/build-plugins.sh`, which uses an associative array, a feature that bash 3.2 lacks. The project therefore needs bash 4.1 or later. `mise run tools:check` now fails with a message when the first `bash` on `PATH` is older, the fast gate runs that check, and the README states the requirement. With only the system bash the gate now stops in under a second with that message. With bash 5.3 first on `PATH`, `mise run pr-prep` passed in the clean clone in 179 seconds and left no generated difference.
+
+The CI logs showed a second defect. The shared setup action passed `install: false` to `jdx/mise-action` and ran the installation in a later step. The action saves its tool cache only after its own installation, so no cache existed and each job installed all 34 tools: 35 to 83 seconds in the four jobs read. The action now runs the locked installation itself. A restored tool is not checked against `mise.lock` again, so the cache is an input of the setup action and is off by default. Only the Vuln and Build jobs of `ci.yaml` turn it on. They hold read permission only and receive no secret, and a test keeps that rule. Every other job, which includes the nightly jobs, installs every tool from the lock, so a nightly job has no warm run.
+
+On pull request 5223, CI run 51982369604 gave the cold and the warm result on Linux x64. In the first attempt the Vuln job found no cache, installed 34 tools in 36 seconds and saved the cache. The Build job installed them in 75 seconds, and the Lint job, which has no cache, in 68 seconds. That attempt passed all required checks, which include the generated code check with Buf and the documentation build. In a second attempt of the Vuln job, the cache came back in 10 seconds and the installation step installed no tool. The whole job took 23 seconds. Its 34 tool versions are the same as those of the clean macOS setup.
+
 ## Evidence still needed
 
-- The effective tool versions on a clean machine and in CI, the repeated installation and an independent Vuln result have no record.
-
-- Compare cold and warm Linux runner installs and required results with the local macOS run. Exercise the PR and main events on GitHub.
+- The nightly jobs have no run with the shared setup, because the Nightly Soak workflow is disabled on GitHub. Task 1.4 of `adopt-mise-and-hk` stays open for that run. The push event on `main` with the cache has no run before the merge of this change.
 - The release rehearsals use substitute GitHub responses. They do not show that the installed App holds the permissions, that a tag rule lets it create the tag, or that a push of the release branch after a workflow file changed on main succeeds without the Workflows permission. A replacement App stops the release plan after a release of the old App ([#5220](https://github.com/holomush/holomush/issues/5220)).
 - Confirm App permissions, tag protection and approval rules before setting `RELEASE_APP_LOGIN`. Follow the [release guide](../../site/src/content/docs/contributing/how-to/releases.md).
 - Provision the trusted sandbox SSH host key. The deployment rehearsal used substitutes for SSH and registry responses. No release, cloud write or deployment took place.

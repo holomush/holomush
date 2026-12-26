@@ -25,6 +25,20 @@ from tests.support import (
 )
 
 BOT = "release[bot]"
+
+
+def shells():
+    """The first bash on PATH, and /bin/bash where it is older than 4.1, as on macOS."""
+    probe = subprocess.run(
+        ["/bin/bash", "-c", "echo $((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    old = probe.returncode == 0 and int(probe.stdout) < 401
+    return ["bash", "/bin/bash"] if old else ["bash"]
+
+
 FIX = ("Fixes", "A repaired command.")
 FEATURE = ("Features", "A new command.")
 PENDING = {"number": 12, "user": {"login": BOT}}
@@ -32,8 +46,8 @@ PENDING = {"number": 12, "user": {"login": BOT}}
 BROKEN = ("gh substitute", "command not found", "Traceback")
 
 
-@pytest.fixture
-def flow(history, tmp_path):
+@pytest.fixture(params=shells())
+def flow(request, history, tmp_path):
     """Run one operation of scripts/release-pr.sh, or one release workflow step."""
     git, commit = history
     for name in ("release.py", "release-pr.sh"):
@@ -60,7 +74,7 @@ def flow(history, tmp_path):
 
     def operation(name, state=(), sha=None, **extra):
         result = subprocess.run(
-            ["bash", "scripts/release-pr.sh", name],
+            [request.param, "scripts/release-pr.sh", name],
             env=env(dict(state), sha or git("rev-parse", "HEAD"), **extra),
             capture_output=True,
             text=True,
@@ -68,6 +82,7 @@ def flow(history, tmp_path):
         return result, outputs(output)
 
     operation.env = env
+    operation.tools = tools
     operation.pull_request_calls = lambda: [c[2:] for c in tools.calls() if c[:2] == ["gh", "pr"]]
     return git, commit, operation
 
@@ -260,6 +275,33 @@ def test_plan_refuses_a_login_that_is_not_an_app(flow):
     result, planned = operation("plan", RELEASE_APP_LOGIN="person")
     refused(result)
     assert planned == {}
+
+
+def test_plan_refuses_a_version_that_is_not_a_release_tag(flow):
+    _, commit, operation = flow
+    commit("fix", [FIX])
+    script(operation.tools.bin / "changie", "#!/bin/sh\necho v0.13\n")
+    result, planned = operation("plan")
+    refused(result, "changie latest gave no release tag: v0.13")
+    assert planned == {}
+
+
+def test_plan_fails_when_github_does_not_answer(flow):
+    _, commit, operation = flow
+    commit("fix", [FIX])
+    result, planned = operation("plan", {"api": "down"})
+    refused(result, "HTTP 503")
+    assert planned == {}
+
+
+def test_tag_keeps_a_remote_tag_when_no_release_merge_exists(flow, origin):
+    git, commit, operation = flow
+    commit("fix", [FIX])
+    git("tag", "v9.9.9")
+    git("push", "-q", "origin", "v9.9.9")
+    result, _ = operation("tag", TAG="v9.9.9")
+    refused(result)
+    assert git("ls-remote", "--tags", "origin", "v9.9.9")
 
 
 def test_plan_refuses_an_invalid_note(flow):

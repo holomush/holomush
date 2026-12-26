@@ -23,8 +23,8 @@ if [ ! -d "$TARGET" ]; then
   fi
 fi
 
-[[ $(git -C "$TARGET" rev-parse --show-toplevel) == "$TARGET" ]]
-[[ $(git -C "$TARGET" rev-parse --path-format=absolute --git-common-dir) == "$(git rev-parse --path-format=absolute --git-common-dir)" ]]
-[[ $(git -C "$TARGET" branch --show-current) == "$NAME" ]]
+[[ $(git -C "$TARGET" rev-parse --show-toplevel) == "$TARGET" ]] || exit 1
+[[ $(git -C "$TARGET" rev-parse --path-format=absolute --git-common-dir) == "$(git rev-parse --path-format=absolute --git-common-dir)" ]] || exit 1
+[[ $(git -C "$TARGET" branch --show-current) == "$NAME" ]] || exit 1
 (cd "$TARGET" && mise trust && mise install --locked && mise exec -- hk install --mise) >&2
 echo "$TARGET"

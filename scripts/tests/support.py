@@ -59,6 +59,8 @@ def matches(item, wanted):
 
 def api(path):
     if path == "commits/main":
+        if state.get("api") == "down":
+            sys.exit("HTTP 503")
         return {{"sha": state["main"]}}
     if path.startswith("pulls?"):
         query = {{k: v[0] for k, v in parse_qs(path.partition("?")[2]).items()}}
