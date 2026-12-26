@@ -18,6 +18,7 @@ GATE = Path(__file__).resolve().parents[1] / "gate.py"
         (["docs/CODEOWNERS"], "full"),
         (["main.go", "docs/how.md"], "full"),
         (["openspec/changes/example/.openspec.yaml"], "docs"),
+        (["openspec/x_test.go"], "full"),
     ],
 )
 def test_route(tmp_path, paths, expected):
@@ -48,20 +49,25 @@ def test_route(tmp_path, paths, expected):
         )
 
 
+def stub_mise(directory, exit_code=0):
+    """Put a `mise` that records its arguments first on PATH and return the environment."""
+    tool = directory / "mise"
+    tool.write_text(f'#!/bin/sh\necho "$@" > "{directory}/mise-args"\nexit {exit_code}\n')
+    tool.chmod(0o755)
+    return dict(os.environ, PATH=f"{directory}:{os.environ['PATH']}", TMPDIR=str(directory))
+
+
+def gate_command(directory):
+    return (directory / "mise-args").read_text().split()[-1]
+
+
 @pytest.mark.parametrize(("forced", "exit_code"), [("0", 0), ("1", 23)])
 def test_gate_result(tmp_path, forced, exit_code):
 
-    tool = tmp_path / "mise"
-    tool.write_text(f"#!/bin/sh\nexit {exit_code}\n")
-    tool.chmod(0o755)
-    env = dict(
-        os.environ,
-        PATH=f"{tmp_path}:{os.environ['PATH']}",
-        TMPDIR=str(tmp_path),
-        HOLOMUSH_PR_PREP_FORCE_FULL=forced,
-    )
+    env = dict(stub_mise(tmp_path, exit_code), HOLOMUSH_PR_PREP_FORCE_FULL=forced)
     result = subprocess.run(["python3", GATE, "docs"], cwd=tmp_path, env=env)
     assert result.returncode == exit_code
+    assert gate_command(tmp_path) == ("check:full" if forced == "1" else "check:docs")
     (report,) = (tmp_path / "holomush-pr-prep/runs").glob("*.result")
     values = dict(line.split("=", 1) for line in report.read_text().splitlines())
     assert values["status"] == ("fail" if exit_code else "pass")
@@ -188,6 +194,35 @@ def test_pull_request_is_compared_with_its_merge_base(repo):
     commit(repo, "later", {"main.go": "package main\n"})
     subprocess.run(["git", "checkout", "-q", "topic"], cwd=repo, check=True)
     assert run_ci_route(repo, event="pull_request", base="main") == "lane=docs"
+
+
+@pytest.mark.parametrize(
+    ("path", "command"),
+    [("openspec/changes/example/.openspec.yaml", "check:docs"), ("main.go", "check")],
+)
+def test_fast_gate_chooses_its_lane_from_the_path_policy(repo, tmp_path_factory, path, command):
+    commit(repo, "base", {})
+    subprocess.run(["git", "update-ref", "refs/remotes/origin/main", "HEAD"], cwd=repo, check=True)
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    (repo / path).touch()
+    stubs = tmp_path_factory.mktemp("stubs")
+    result = subprocess.run(["python3", GATE, "fast"], cwd=repo, env=stub_mise(stubs))
+    assert result.returncode == 0
+    assert gate_command(stubs) == command
+
+
+@pytest.mark.parametrize("job", ["vuln", "test", "integration", "e2e", "build"])
+def test_full_lane_job_runs_only_for_the_full_lane(job):
+    query = f".jobs.{job}"
+    config = json.loads(subprocess.check_output(["yq", "-o=json", query, WORKFLOW]))
+    assert config["needs"] == "route"
+    assert config["if"] == "needs.route.outputs.lane == 'full'"
+
+
+def test_lint_job_runs_the_docs_checks_for_the_docs_lane():
+    job = json.loads(subprocess.check_output(["yq", "-o=json", ".jobs.lint", WORKFLOW]))
+    (step,) = [s for s in job["steps"] if s.get("run") == "mise run check:docs"]
+    assert step["if"] == "needs.route.outputs.lane == 'docs'"
 
 
 @pytest.mark.parametrize("base", ["", "0" * 40, "f" * 40])
