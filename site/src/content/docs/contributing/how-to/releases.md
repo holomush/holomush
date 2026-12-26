@@ -32,22 +32,34 @@ Keep the existing App while it can take the permissions above. If you must repla
 1. Write the registration form, then open the file in a browser where you are signed in as an organization owner:
 
    ```bash
+   form="$(mktemp -d)/register-release-app.html"
    jq -r '@html "<form method=\"post\" action=\"https://github.com/organizations/holomush/settings/apps/new\"><input type=\"hidden\" name=\"manifest\" value=\"\(tojson)\"><button>Register</button></form>"' \
-     .github/release-app.manifest.json > "$TMPDIR/register-release-app.html"
+     .github/release-app.manifest.json > "$form" && echo "$form"
    ```
 
-2. Select Register, then create the App. GitHub sends the browser to `http://127.0.0.1:8721/?code=...`. Nothing listens at that address. Copy the code from the address bar.
-3. Exchange the code within one hour, and store the result as secrets without printing the key:
+   The form holds no secret.
+
+2. Make sure that no program listens at the redirect address: `nc -z 127.0.0.1 8721` must fail. A program that listens there receives the code. Then select Register and create the App. GitHub sends the browser to `http://127.0.0.1:8721/?code=...`, and the browser shows a connection error. Copy the code from the address bar.
+3. Set `CODE` to that code. Exchange it within one hour, and store the result as secrets. These commands keep the key in memory, write no file and print only the login. They change no secret unless the exchange returned an App id, a key and a name:
 
    ```bash
-   gh api -X POST "app-manifests/$CODE/conversions" > "$TMPDIR/release-app.json"
-   jq -r .id "$TMPDIR/release-app.json" | gh secret set RELEASE_APP_ID -R holomush/holomush
-   jq -r .pem "$TMPDIR/release-app.json" | gh secret set RELEASE_APP_PRIVATE_KEY -R holomush/holomush
-   jq -r '.slug + "[bot]"' "$TMPDIR/release-app.json"
-   rm -f "$TMPDIR/release-app.json" "$TMPDIR/register-release-app.html"
+   (
+     set -euo pipefail
+     app=$(gh api -X POST "app-manifests/$CODE/conversions")
+     id=$(printf '%s' "$app" | jq -er .id)
+     key=$(printf '%s' "$app" | jq -er .pem)
+     login=$(printf '%s' "$app" | jq -er '.slug + "[bot]"')
+     printf '%s\n' "$id" | gh secret set RELEASE_APP_ID -R holomush/holomush
+     printf '%s\n' "$key" | gh secret set RELEASE_APP_PRIVATE_KEY -R holomush/holomush
+     echo "$login"
+   )
    ```
 
+   GitHub accepts a code once. If the exchange fails, or if another person or program had the code, delete the new App in the organization settings and start again.
+
 4. Install the App on this repository only. Add it to the bypass list of the tag rule. Set `RELEASE_APP_LOGIN` to the login that step 3 printed, under the conditions above.
+
+Replace the App only before it publishes its first release. The release plan checks the release merge of the latest version on every run, and it accepts only a pull request that the login in `RELEASE_APP_LOGIN` opened. After a release by the old App, a new login stops every plan with `Expected one merged release PR`. Issue [#5220](https://github.com/holomush/holomush/issues/5220) tracks a reviewed way to change the login. Do not change it after a release until that issue closes.
 
 No App was registered from this manifest yet. Treat the first registration as a rehearsal and read the permissions that GitHub shows before you create the App.
 

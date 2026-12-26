@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Run the bootstrap and deploy steps with recording substitutes. Nothing here reaches a host."""
 
+import itertools
 import re
 
 import pytest
@@ -12,11 +13,36 @@ HOST_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPinnedPinnedPinnedPinnedPinnedP
 ADDRESS = "203.0.113.7"
 
 
-def bootstrap(tmp_path, dry_run, secrets=None):
+# Every lookup finds nothing, so each step takes its "would create" path.
+EMPTY = {"curl": """#!/bin/sh\necho '{"success": true, "result": []}'\n"""}
+# Every lookup finds its resource, so each step takes its "reuse" path.
+EXISTING = {
+    "curl": """#!/bin/sh
+for address; do :; done
+case "$address" in
+  */token) echo '{"success": true, "result": "tunnel-token"}' ;;
+  *) echo '{"success": true, "result": [{"id": "tunnel-1"}]}' ;;
+esac
+""",
+    "doctl": f"""#!/bin/sh
+case "$*" in
+  "compute volume list"*) echo "holomush-sandbox-data volume-1 $REGION" ;;
+  "compute firewall list"*) echo "$FW_NAME firewall-1" ;;
+  "compute droplet get"*PublicIPv4*) echo {ADDRESS} ;;
+  "compute droplet get"*) echo droplet-1 ;;
+esac
+""",
+    "gh": """#!/bin/sh
+case "$*" in "secret list"*) echo KOPIA_SANDBOX_PASSWORD ;; esac
+""",
+}
+
+
+def bootstrap(tmp_path, dry_run, replies):
     """Run every `run:` step of the bootstrap job in order. Stop at the first failure."""
     tools = Tools(tmp_path / "tools", remote=REMOTE, local=LOCAL)
-    # Every lookup finds nothing, so each step takes its "would create" path.
-    tools.reply("curl", '#!/bin/sh\necho \'{"success": true, "result": []}\'\n')
+    for name, body in replies.items():
+        tools.reply(name, body)
     output = tmp_path / "output"
     home = tmp_path / "home"
     home.mkdir()
@@ -34,11 +60,17 @@ def bootstrap(tmp_path, dry_run, secrets=None):
         if kind == "inputs":
             return inputs[rest]
         if kind == "secrets":
-            return (secrets or {}).get(rest, "secret-" + rest)
+            return "secret-" + rest
         if kind == "steps":
             owner, _, key = rest.partition(".outputs.")
             return results.get(owner, {}).get(key, "")
         raise KeyError(name)
+
+    def contained(body):
+        """Keep the fixed path of the workflow inside the test directory."""
+        body = body.replace("/tmp/user-data.mime", str(tmp_path / "user-data.mime"))
+        assert "/tmp/" not in body, "a step names a path outside the test directory"
+        return body
 
     for found in steps("bootstrap-sandbox.yaml", "bootstrap"):
         if "run" not in found:
@@ -48,34 +80,64 @@ def bootstrap(tmp_path, dry_run, secrets=None):
             found,
             tools.env(HOME=str(home), GITHUB_OUTPUT=str(output), TMPDIR=str(tmp_path)),
             lookup,
-            # Keep the one fixed path of the workflow inside the test directory.
-            rewrite=lambda body: body.replace(
-                "/tmp/user-data.mime", str(tmp_path / "user-data.mime")
-            ),
+            rewrite=contained,
         )
         results[found.get("id", found["name"])] = outputs(output)
         if result.returncode:
-            return found["name"], result, tools
-    return None, None, tools
+            return found["name"], result, tools, results
+    return None, None, tools, results
+
+
+READS = {"list", "get", "list-objects"}
+SENDS = ("-X", "--request", "-d", "--data", "--json", "-T", "--upload-file", "-F", "--form")
 
 
 def writes(call):
     """Say whether a recorded call can change something outside the runner."""
     name, *args = call
     if name == "doctl":
-        return not {"list", "get", "list-objects"} & set(args)
+        verbs = list(itertools.takewhile(lambda arg: not arg.startswith("-"), args))
+        return not READS & set(verbs[:4])
     if name == "gh":
         return args[:2] not in (["release", "list"], ["secret", "list"], ["auth", "setup-git"])
     if name == "curl":
-        return bool({"-X", "--request", "-d", "--data", "--data-raw", "-T", "-F"} & set(args))
+        return any(arg.startswith(SENDS) for arg in args)
     return True
 
 
-def test_bootstrap_dry_run_changes_nothing_outside_the_runner(tmp_path):
-    failed, result, tools = bootstrap(tmp_path, dry_run=True)
+@pytest.mark.parametrize(
+    "call",
+    [
+        ["curl", "-fsSL", "-XPOST", "https://api.example"],
+        ["curl", "--data-binary", "@file", "https://api.example"],
+        ["curl", "--json", "{}", "https://api.example"],
+        ["curl", "--upload-file", "file", "https://api.example"],
+        ["doctl", "compute", "droplet", "create", "name", "--tag-names", "get"],
+        ["doctl", "compute", "firewall", "add-droplets", "id", "--droplet-ids", "list"],
+        ["gh", "secret", "set", "NAME"],
+        ["ssh", "host", "true"],
+    ],
+)
+def test_a_call_that_can_change_something_counts_as_a_write(call):
+    assert writes(call)
+
+
+@pytest.mark.parametrize(
+    ("replies", "found"),
+    [
+        (EMPTY, {"tunnel_id": "dry-run-tunnel-id", "volume_id": "dry-run-volume-id"}),
+        (EXISTING, {"tunnel_id": "tunnel-1", "volume_id": "volume-1", "droplet_ip": ADDRESS}),
+    ],
+    ids=["nothing exists", "every resource exists"],
+)
+def test_bootstrap_dry_run_changes_nothing_outside_the_runner(tmp_path, replies, found):
+    failed, result, tools, results = bootstrap(tmp_path, dry_run=True, replies=replies)
     assert failed is None, f"{failed}\n{result.stdout}\n{result.stderr}"
+    # The lookups ran, and each step took the path that the replies select.
+    merged = {key: value for step in results.values() for key, value in step.items()}
+    assert found.items() <= merged.items()
     calls = tools.calls()
-    assert calls, "the dry run made no lookup, so it did not run the steps"
+    assert {"curl", "doctl", "gh"} <= {call[0] for call in calls}
     assert [call for call in calls if writes(call)] == []
 
 
@@ -129,7 +191,10 @@ def remote_shell_calls():
         for found in steps(name, job):
             body = found.get("run", "").replace("\\\n", " ")
             for line in body.splitlines():
-                if re.match(r"\s*(until |if |! )*(ssh|scp)\s", line):
+                # Any use of the two programs, wherever it is on the line. A comment is no call.
+                if re.search(r"(^|[\s(|;&`])(ssh|scp)\s", line) and not line.lstrip().startswith(
+                    "#"
+                ):
                     yield f"{name}: {found['name']}", line.strip()
 
 

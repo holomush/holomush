@@ -11,11 +11,12 @@ from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parents[2]
 
-# Local programs a workflow step can use. A step that calls any other program fails with
-# "command not found", so a call to a remote tool cannot pass unseen.
+# Local programs a workflow step can use. A step that calls any other program by name fails with
+# "command not found", so a call to a remote tool by name cannot pass unseen. A call by absolute
+# path is outside this limit.
 LOCAL = (
     "awk base64 basename bash cat chmod cp cut date dirname env git grep head jq mkdir mktemp "
-    "mv od openssl python3 rm sed seq sh sleep sort tail tee tr uniq wc xargs yq"
+    "mv od openssl python3 rm sed seq sh sort tail tee tr uniq wc xargs yq"
 ).split()
 
 RECORDER = f"""#!{sys.executable}
@@ -28,36 +29,48 @@ if os.access(reply, os.X_OK):
     os.execv(reply, [reply, *sys.argv[1:]])
 """
 
-# Answers the read calls of scripts/release-pr.sh and scripts/release.py from a state file and
-# from the local repository. It answers no other call.
+# Answers the calls of scripts/release-pr.sh and scripts/release.py from a state file and from
+# the local repository, and records each call. It applies the filters of a call, so that a call
+# without its filter gets the wider answer that GitHub gives. It refuses any other call.
 GH = f"""#!{sys.executable}
 import json, os, subprocess, sys
+from urllib.parse import parse_qs
 
 state = json.load(open(os.environ["GH_STATE"]))
 args = sys.argv[1:]
+with open(os.environ["STUB_LOG"], "a") as log:
+    log.write(json.dumps(["gh", *args]) + "\\n")
 REPO = "repos/holomush/holomush/"
+OPEN = {{"head": "holomush:automation/release", "base": "main"}}
+RUN = {{"workflow": "release.yaml", "event": "push", "status": "success"}}
 
 
 def git(*a):
     return subprocess.check_output(["git", *a], text=True).strip()
 
 
-def option(name):
-    return args[args.index(name) + 1] if name in args else None
+def option(*names):
+    return next((args[args.index(n) + 1] for n in names if n in args), None)
+
+
+def matches(item, wanted):
+    return all(value is None or item[key] == value for key, value in wanted.items())
 
 
 def api(path):
     if path == "commits/main":
         return {{"sha": state["main"]}}
-    if path.startswith("pulls?state=open"):
-        return state.get("open", [])
+    if path.startswith("pulls?"):
+        query = {{k: v[0] for k, v in parse_qs(path.partition("?")[2]).items()}}
+        wanted = {{key: query.get(key) for key in OPEN}}
+        return [pr for pr in state.get("open", []) if matches({{**OPEN, **pr}}, wanted)]
     if path == "releases":
         return [{{"tag_name": tag}} for tag in state.get("releases", [])]
     part = path.split("/")
     if part[0] == "commits" and part[2:] == ["pulls"]:
         return state.get("merged", {{}}).get(part[1], [])
     if part[0] == "pulls" and part[2:] == ["reviews"]:
-        reviews = state.get("reviews", [])
+        reviews = state.get("reviews", {{}}).get(part[1], [])
         return [reviews] if "--slurp" in args else reviews
     if part[:2] == ["git", "commits"]:
         parents = git("rev-list", "--parents", "-n", "1", part[2]).split()[1:]
@@ -76,9 +89,18 @@ if args[0] == "api":
         reply = subprocess.check_output(["jq", "-r", query], input=reply, text=True)
     print(reply.strip())
 elif args[:2] == ["run", "list"]:
-    print(json.dumps([r for r in state.get("runs", []) if r["commit"] == option("--commit")]))
+    wanted = {{
+        "commit": option("--commit"),
+        "workflow": option("-w", "--workflow"),
+        "event": option("--event"),
+        "status": option("--status"),
+    }}
+    print(json.dumps([r for r in state.get("runs", []) if matches({{**RUN, **r}}, wanted)]))
 elif args[:2] == ["release", "view"]:
-    print(state["latest"])
+    bare = option("--json") == "tagName" and option("-q", "--jq") == ".tagName"
+    print(state["latest"] if bare else "title:\\t" + state["latest"])
+elif args[0] == "pr" and args[1] in ("create", "edit", "close"):
+    pass
 else:
     sys.exit("gh substitute: no answer for " + " ".join(args))
 """
@@ -92,7 +114,7 @@ def script(path, text):
 
 
 class Tools:
-    """A PATH that holds recording substitutes and nothing else that reaches a network."""
+    """A PATH that holds recording substitutes and the named local programs, and no other."""
 
     def __init__(self, root, remote=(), local=()):
         self.log = root / "calls.jsonl"
