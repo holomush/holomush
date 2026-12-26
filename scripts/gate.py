@@ -92,17 +92,26 @@ def prep(lane):
                 print("Another pr-prep is running.", file=sys.stderr)
                 return rc
             command = {"fast": "check", "full": "check:full", "docs": "check:docs"}[lane]
-            with subprocess.Popen(
+            child = None
+            received = []
+
+            # The handlers exist before the child does, so a signal that
+            # arrives while the child starts is kept and sent on below.
+            def forward(sig, _frame):
+                received.append(sig)
+                if child:
+                    os.killpg(child.pid, sig)
+
+            for sig in (signal.SIGINT, signal.SIGTERM):
+                signal.signal(sig, forward)
+            child = subprocess.Popen(
                 ["mise", "run", "--jobs", "2", command],
                 pass_fds=(lock.fileno(),),
                 start_new_session=True,
-            ) as child:
-
-                def forward(sig, _frame):
+            )
+            with child:
+                for sig in received:
                     os.killpg(child.pid, sig)
-
-                for sig in (signal.SIGINT, signal.SIGTERM):
-                    signal.signal(sig, forward)
                 rc = child.wait()
                 if rc < 0:
                     rc = 128 - rc
