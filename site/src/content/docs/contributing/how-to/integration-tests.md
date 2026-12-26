@@ -139,7 +139,7 @@ Binary plugins (`core-scenes`, `test-abac-widget`) must be compiled before
 running the whole-system suite:
 
 ```bash
-mise run plugin:build-all   # compile all binary plugins for linux/amd64
+mise run plugin:build:host   # compile all binary plugins for this platform
 ```
 
 `mise run test:int` runs `plugin:build:host` automatically, so CI always has fresh
