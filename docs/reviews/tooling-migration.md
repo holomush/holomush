@@ -76,9 +76,34 @@ One rehearsal is a record and not a test. An OpenSSH 10.6 client connected to a 
 
 The nightly quarantine job now sets `HOLOMUSH_RUN_QUARANTINED` on its E2E step, and `compose.e2e.yaml` passes it to the Playwright container. A local run of the job's command, `mise run --skip-deps test:e2e:cover -- --grep @quarantine`, with a temporary tagged spec gave `No tests found` without the variable. With the variable, the spec ran and passed. The changed job did not run on GitHub yet. Its E2E step is allowed to fail, so a run that selects no spec still passes. No spec carries the tag today.
 
-## Evidence still needed
+## Toolchain evidence
 
-- The effective tool versions on a clean machine and in CI, the repeated installation and an independent Vuln result have no record.
+The commit before the migration (`3fe08d0c`) asked for these versions in different places:
+
+| Tool | Sources before the migration | Now |
+| --- | --- | --- |
+| pnpm | 11.28.9 in `web/package.json`, 11.9.0 in `ci.yaml`, 11.0.3 in `release.yaml` | 11.28.9 in `mise.toml` and `web/package.json` |
+| Node | the floating major `24` in both workflows | 24.21.0 |
+| Buf | a pinned download in one CI job, `bufbuild/buf-setup-action@v1` with no version in another | 1.67.0 |
+| Go | 1.26.10 in `go.mod`. A host with Go 1.27.5 used 1.27.5, and a character name test failed | 1.26.12, with `GOTOOLCHAIN=local` |
+
+Renovate holds Go below 1.27 for the `go.mod` directive and for the mise pin, until the custom linter and the Unicode tests support the next release.
+
+A clean setup ran on macOS arm64 in a new clone of `1dcef736`, with an empty home directory, a minimal `PATH`, and a substitute `go` that reports 1.99.0 as the first entry of that `PATH`:
+
+- `mise install --locked` installed 34 tools in 17 seconds. The second run installed nothing. `git status` was empty after each run.
+- `mise exec -- go version` printed 1.26.12, so the pin won over the host program. `mise run tools:check` passed.
+- The 34 tool versions are the same as the 34 that the Lint job of CI run 51976312363 installed on Linux x64.
+- `mise exec -- hk install --mise` and `mise exec -- hk check` passed. No global Git setting changed.
+- `mise run test` passed with 11,709 cases and 3 skipped in 88 seconds. The migration sample above has 11,707 cases and 3 skipped.
+- `mise run lint:vuln` found no vulnerability, and the separate Vuln job of the same CI run passed.
+- A commit of one README line ran the hooks in 0.3 seconds. Only the conflict step and the subject step ran.
+
+`mise run pr-prep` failed in that clone, in 14 release tests. The system bash of macOS is 3.2, and before bash 4.1 a failed `[[ ]]` command does not stop a script under `set -e`. Five guards of `scripts/release-pr.sh` had that form, so under that shell the plan went on after a failed guard. The release workflow runs on Linux with bash 5, where the guards stopped the script. Each guard now ends in `|| exit 1`, and a test runs one refusal under `/bin/bash` where that shell is older than 4.1. With that fix the gate stopped at `scripts/build-plugins.sh`, which uses an associative array, a feature that bash 3.2 lacks. The project therefore needs bash 4.1 or later. `mise run tools:check` now fails with a message when the first `bash` on `PATH` is older, the fast gate runs that check, and the README states the requirement. With only the system bash the gate now stops in under a second with that message. With bash 5.3 first on `PATH`, `mise run pr-prep` passed in the clean clone in 179 seconds and left no generated difference.
+
+The CI logs showed a second defect. The shared setup action passed `install: false` to `jdx/mise-action` and ran the installation in a later step. The action saves its tool cache only after its own installation, so no cache existed and each job installed all 34 tools: 35 to 83 seconds in the four jobs read. The action now runs the locked installation itself. A restored tool is not checked against `mise.lock` again, so the cache is an input of the setup action and is off by default. Only the jobs of `ci.yaml`, which hold read permission only, turn it on. Release, deployment and `pull_request_target` jobs install every tool from the lock.
+
+## Evidence still needed
 
 - Compare cold and warm Linux runner installs and required results with the local macOS run. Exercise the PR and main events on GitHub.
 - The release rehearsals use substitute GitHub responses. They do not show that the installed App holds the permissions, that a tag rule lets it create the tag, or that a push of the release branch after a workflow file changed on main succeeds without the Workflows permission. A replacement App stops the release plan after a release of the old App ([#5220](https://github.com/holomush/holomush/issues/5220)).
