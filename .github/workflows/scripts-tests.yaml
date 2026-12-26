@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - "scripts/**"
+      - ".changie.yaml"
+      - ".changes/**"
+      - "CHANGELOG.md"
       - "mise*"
       - "mise-tasks/**"
       - ".claude/hooks/**"

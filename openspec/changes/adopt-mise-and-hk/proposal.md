@@ -20,4 +20,4 @@ A clean checkout can fail locally with a different Go or formatter version. CI a
 
 ## Impact
 
-Addresses [#5063](https://github.com/holomush/holomush/issues/5063), the pinning part of [#4677](https://github.com/holomush/holomush/issues/4677), [#4739](https://github.com/holomush/holomush/issues/4739) and the hook goal of [#5146](https://github.com/holomush/holomush/issues/5146). Use hk in place of that issue's proposed hook manager. In a trusted disposable clone, run `mise install && mise exec -- hk install --mise && mise exec -- hk check && mise exec -- task pr-prep` and exercise the commit cases in the design.
+Addresses [#5063](https://github.com/holomush/holomush/issues/5063), the pinning part of [#4677](https://github.com/holomush/holomush/issues/4677), [#4739](https://github.com/holomush/holomush/issues/4739) and the hook goal of [#5146](https://github.com/holomush/holomush/issues/5146). Use hk in place of that issue's proposed hook manager. In a trusted disposable clone, run `mise install && mise exec -- hk install --mise && mise exec -- hk check && mise run pr-prep` and exercise the commit cases in the design.

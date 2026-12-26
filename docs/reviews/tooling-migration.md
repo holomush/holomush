@@ -48,7 +48,19 @@ The local snapshot produced four archives and eight inventories. Both Linux imag
 
 The published v0.13.0 signature identifies main. The new deployment policy requires the exact tag, so that release cannot pass the new gate. Test a new signed release before relying on this path for rollback.
 
+## Tests added after the migration
+
+A later audit compared the open tasks of the three OpenSpec changes with the repository. It found behavior that the migration exercised by hand and left without a test. These tests now cover it:
+
+- `scripts/tests/test_release.py` builds a disposable repository with this repository's Changie configuration. The release check accepts the generated release and rejects the same release with one unrelated file. A release with no notes fails. A feature note raises a pending fix release to a minor version and keeps both notes. The release identity rejects another author, base branch, head branch or a deleted head repository, and a login that is not an App.
+- `scripts/tests/local-commands.bats` runs `mise-tasks/test/_default` and `mise-tasks/workspace/new` with recording substitutes. The test command passes scoped arguments to the runner and returns its status. The workspace command prints only the worktree path on standard output, reopens a worktree, checks out a branch that exists and refuses a name outside the worktree directory.
+
+The audit also found that the nightly quarantine job hid a failed E2E image build, because the build ran inside a step that is allowed to fail. The image now builds in a step of its own. Compose startup and the coverage check stay inside that step. The acceptance command of `adopt-mise-and-hk` named Go Task, which the migration removed. It now names `mise run pr-prep`.
+
 ## Evidence still needed
+
+- Concurrent release input, partial publication and retry, and the dry-run and wrong-host deployment cases have no test and no named record.
+- The effective tool versions on a clean machine and in CI, the repeated installation and an independent Vuln result have no record.
 
 - Compare cold and warm Linux runner installs and required results with the local macOS run. Exercise the PR and main events on GitHub.
 - Confirm App permissions, tag protection and approval rules before setting `RELEASE_APP_LOGIN`. Follow the [release guide](../../site/src/content/docs/contributing/how-to/releases.md).
