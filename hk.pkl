@@ -15,16 +15,17 @@ steps {
     ["markdown"] {
         glob = "**/*.md"
         exclude = "site/**"
-        check = "rumdl fmt --check {{files}}"
+        check = "rumdl fmt --check -- {{files}}"
     }
     ["site-markdown"] {
         glob = "site/**/*.{md,mdx}"
-        check = "rumdl fmt --check --config site/.rumdl.toml {{files}}"
+        check = "rumdl fmt --check --config site/.rumdl.toml -- {{files}}"
     }
     ["dprint"] {
         glob = "**/*.{json,toml}"
         exclude = ".mise/locks/**"
-        check = "dprint check {{files}}"
+        // dprint leaves out some of the files that the glob selects, and that is no failure.
+        check = "dprint check --allow-no-files -- {{files}}"
     }
     ["proto"] {
         glob = "**/*.proto"
@@ -32,7 +33,7 @@ steps {
     }
     ["python"] {
         glob = "scripts/**/*.py"
-        check = "uv run --locked --project scripts --group dev ruff check {{files}} && uv run --locked --project scripts --group dev ruff format --check {{files}}"
+        check = "uv run --locked --project scripts --group dev ruff check -- {{files}} && uv run --locked --project scripts --group dev ruff format --check -- {{files}}"
     }
     ["actions"] {
         glob = ".github/workflows/*.{yaml,yml}"
