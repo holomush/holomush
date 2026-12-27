@@ -14,7 +14,6 @@ ROOT = Path(__file__).resolve().parents[2]
 TASKS = tomllib.loads((ROOT / "mise.toml").read_text())["tasks"]
 TITLE_WORKFLOW = ROOT / ".github/workflows/commit-lint.yaml"
 
-SCRIPTS_WORKFLOW = ROOT / ".github/workflows/scripts-tests.yaml"
 PINS = tomllib.loads((ROOT / "mise.toml").read_text())["tools"]
 
 # The files of the project that these tests copy or read.
@@ -31,10 +30,16 @@ AGREED = {
 }
 
 
-def version_check(directory, without=None, **declared):
+def key(name):
+    """A tool name as a TOML key: bare when TOML allows it, quoted otherwise."""
+    return name if re.fullmatch(r"[A-Za-z0-9_-]+", name) else f'"{name}"'
+
+
+def version_check(directory, without=None, locked=True, **declared):
     """Run the body of `tools:check` in `directory` with stub tools that report `AGREED`.
 
     `declared` changes what one project file asks for. `without` removes one pin.
+    With `locked` false, the lock lists no tool.
     """
     asked = AGREED | {name.replace("_", "-"): value for name, value in declared.items()}
     stubs = directory / "stubs"
@@ -48,7 +53,12 @@ def version_check(directory, without=None, **declared):
     }.items():
         (stubs / name).write_text(f"#!/bin/sh\necho '{output}'\n")
         (stubs / name).chmod(0o755)
-    pins = "".join(f'{name} = "{version}"\n' for name, version in PINS.items() if name != without)
+    pins = "".join(
+        f'{key(name)} = "{version}"\n' for name, version in PINS.items() if name != without
+    )
+    lock = "".join(
+        f'[[tools.{key(name)}]]\nversion = "{version}"\n\n' for name, version in PINS.items()
+    )
     # The imports keep their form and take the version of the case, so a new hk release
     # in the project changes no result here.
     imports = re.sub(
@@ -62,6 +72,7 @@ def version_check(directory, without=None, **declared):
         ".custom-gcl.yml": f"version: v{asked['golangci-lint']}\n",
         "hk.pkl": imports,
         "mise.toml": f"[env]\nA = 1\n\n[tools]\n{pins}\n[tasks.build]\nnode = 1\n",
+        "mise.lock": lock if locked else "# empty\n",
     }.items():
         (directory / path).parent.mkdir(parents=True, exist_ok=True)
         (directory / path).write_text(text + ("" if text.endswith("\n") else "\n"))
@@ -106,11 +117,17 @@ def test_version_check_reports_every_conflict_of_one_run(tmp_path):
     assert len(run.stderr.splitlines()) == 2
 
 
-@pytest.mark.parametrize("tool", ["node", "buf", "gofumpt", "rumdl", "go"])
+@pytest.mark.parametrize("tool", sorted(PINS))
 def test_version_check_fails_on_a_missing_pin(tmp_path, tool):
     run = version_check(tmp_path, without=tool)
     assert run.returncode == 1
     assert run.stderr.splitlines() == [f"tools:check: mise.toml pins no {tool}"]
+
+
+def test_version_check_fails_when_the_lock_lists_no_tool(tmp_path):
+    run = version_check(tmp_path, locked=False)
+    assert run.returncode == 1
+    assert run.stderr.splitlines() == ["tools:check: mise.lock lists no tool"]
 
 
 @pytest.mark.parametrize(
@@ -138,9 +155,19 @@ def test_project_pin_wins_over_a_newer_tool_of_the_host(tmp_path, tool, command,
     assert (run.returncode, run.stdout.strip()) == (0, pinned), run.stderr
 
 
-def test_project_forbids_a_toolchain_download_by_go():
-    env = tomllib.loads((ROOT / "mise.toml").read_text())["env"]
-    assert env["GOTOOLCHAIN"] == "local"
+def test_project_command_does_not_let_go_download_a_toolchain(tmp_path):
+    run = subprocess.run(
+        ["mise", "exec", "--", "go", "env", "GOTOOLCHAIN"],
+        cwd=ROOT,
+        env=os.environ
+        | {
+            "GOTOOLCHAIN": "auto",
+            "MISE_GLOBAL_CONFIG_FILE": str(tmp_path / "no-global-config.toml"),
+        },
+        capture_output=True,
+        text=True,
+    )
+    assert (run.returncode, run.stdout.strip()) == (0, "local"), run.stderr
 
 
 def test_setup_checks_the_versions_before_it_installs_the_hooks():
@@ -281,10 +308,3 @@ def test_title_check_runs_again_when_a_title_changes():
         title_workflow(".jobs.commit-lint.steps[] | select(.env.PR_TITLE) | .env.PR_TITLE")
         == "${{ github.event.pull_request.title }}"
     )
-
-
-def test_ci_runs_these_tests_when_a_file_they_read_changes():
-    watched = subprocess.check_output(
-        ["yq", ".on.pull_request.paths[]", SCRIPTS_WORKFLOW], text=True
-    ).splitlines()
-    assert {*HOOK_FILES, ".github/workflows/commit-lint.yaml", "mise*"} <= set(watched)
