@@ -8,22 +8,27 @@ The docs-only path set decides which diffs skip full CI and run the docs stand-i
 
 ### Requirement: OpenSpec artifacts are docs-only
 
-The docs-only path set MUST include `openspec/**/*.yaml`. OpenSpec Markdown is docs-only through the existing `**/*.md` entry. Other file types under `openspec/` MUST NOT be docs-only, so that CI builds and tests them. A docs-only diff is a pull request or a push to `main` that changes only docs-only paths. For a docs-only diff, the full CI workflow MUST NOT run. The docs stand-in workflow MUST report the required checks.
+The docs-only path set MUST include `openspec/**/*.yaml` and `**/*.md`. Other OpenSpec file types MUST trigger full CI. On a pull request to main or a push to main, CI MUST choose the docs lane only for a complete, nonempty diff of docs-only paths. Every other diff MUST select full CI. Each required CI result MUST come from exactly one lane.
 
 #### Scenario: OpenSpec-only change skips full CI
 
-- **WHEN** a pull request changes only files under `openspec/`
-- **THEN** the full CI workflow does not run, and the docs stand-in workflow reports the required checks
+- **WHEN** a pull request changes only Markdown and YAML under `openspec/`
+- **THEN** the docs lane reports the required results without running the full build
 
 #### Scenario: Non-docs file under openspec runs full CI
 
 - **WHEN** a pull request changes only `openspec/x_test.go`
-- **THEN** the full CI workflow runs
+- **THEN** full CI runs
 
 #### Scenario: Mixed change runs full CI
 
-- **WHEN** a pull request changes a file under `openspec/` and a Go file
-- **THEN** the full CI workflow runs
+- **WHEN** a pull request changes an OpenSpec document and a Go file
+- **THEN** only full CI reports the required results and a failing test produces a failed result
+
+#### Scenario: Comparison is incomplete
+
+- **WHEN** the comparison base is missing or the changed file list is incomplete
+- **THEN** CI selects full validation or reports a failed routing decision without successful stand-ins
 
 ### Requirement: Archived planning paths stay docs-only
 
@@ -36,9 +41,9 @@ The docs-only path set MUST keep `.planning/**` while `.planning/` exists in the
 
 ### Requirement: Every copy of the docs-only path set is identical
 
-The docs-only path set has copies in `Taskfile.yaml`, `ci.yaml`, `ci-docs-skip.yaml`, the pull request template and `CONTRIBUTING.md`. Each workflow file has two copies, one for each trigger. If the copies in the three YAML files differ, `task lint:docs-paths-sync` MUST fail. The pull request template and `CONTRIBUTING.md` lists MUST name the same paths.
+Local validation, CI and the issue gate MUST read the same canonical docs path set for the revision they evaluate. `mise run lint:docs-paths-sync` MUST fail on an absent, empty or inconsistent machine-readable policy. The pull request template and contributor guide MUST refer to the canonical source.
 
 #### Scenario: Drift fails the sync lint
 
-- **WHEN** `openspec/**/*.yaml` is in `ci.yaml` but not in `ci-docs-skip.yaml`
-- **THEN** `task lint:docs-paths-sync` fails
+- **WHEN** a consumer uses an independent path list that omits `openspec/**/*.yaml`
+- **THEN** `mise run lint:docs-paths-sync` fails

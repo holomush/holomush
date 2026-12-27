@@ -46,12 +46,12 @@ The guard MUST NOT scan `.planning/`. Invariants born in `.planning/` stay regis
 
 ### Requirement: The guard runs on docs-only changes
 
-The docs-only lane (`task pr-prep:docs`, which the docs stand-in CI workflow runs) MUST run the orphan guard. A docs-only pull request that adds an orphan MUST fail.
+The docs-only lane (`mise run pr-prep:docs`, which CI runs for docs-only changes) MUST run the orphan guard. A docs-only pull request that adds an orphan MUST fail.
 
 #### Scenario: OpenSpec-only change with an orphan fails CI
 
 - **WHEN** a pull request changes only Markdown under `openspec/changes/` and adds an orphan
-- **THEN** the docs stand-in workflow fails
+- **THEN** the docs lane fails and identifies the unregistered id
 
 ### Requirement: Every spec root exists in the repository
 
