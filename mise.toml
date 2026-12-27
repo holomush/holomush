@@ -620,6 +620,13 @@ same Go "$(go env GOVERSION)" "go$(awk '$1=="go"{print $2}' go.mod)" go.mod
 same Go "$(go env GOVERSION)" "go$(awk '$1=="go"{print $2}' gorules/go.mod)" gorules/go.mod
 same pnpm "pnpm@$(pnpm --version)" "$(jq -r .packageManager web/package.json)" web/package.json
 same golangci-lint "v$(golangci-lint version --short)" "$(yq .version .custom-gcl.yml)" .custom-gcl.yml
+# A tool with no pin here comes from the host, in any version.
+for tool in go node pnpm bun python uv hk buf cocogitto gofumpt golangci-lint yamlfmt dprint rumdl; do
+  awk -v tool="$tool" '/^\[tools\]/{inside=1; next} /^\[/{inside=0} inside && $1==tool && $2=="="{found=1} END{exit !found}' mise.toml || {
+    echo "tools:check: mise.toml pins no $tool" >&2
+    status=1
+  }
+done
 # Each import of hk.pkl names the hk release twice: in the tag and in the package.
 imports=$(sed -n 's|.*/download/v\([0-9.]*\)/hk@\([0-9.]*\)#.*|\1 \2|p' hk.pkl)
 [ -n "$imports" ] || {
