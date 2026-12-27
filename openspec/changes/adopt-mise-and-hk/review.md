@@ -1,10 +1,10 @@
 ---
 verdict: changes-requested
 phase: implementation
-reviewed_at: 2026-12-27T15:15:03+00:00
-head: 5c4c18bc4c4ff14ac4d90d77bb26a0db6c4460d1
-round: 2
-next_id: 11
+reviewed_at: 2026-12-27T15:26:21+00:00
+head: 1f62b2559625db2e3caee9fc1e8d368ca321eb8f
+round: 3
+next_id: 13
 lenses:
   spec-lint: not-applicable
   plan-approach: not-applicable
@@ -16,16 +16,25 @@ lenses:
 
 # Review
 
+## Escalation
+
+Round 3 is retry 2 of 2, and these still fail:
+
+- R-4: the requirement 'Project versions take precedence' is PARTIAL: Both scenarios hold and have a test. The sentence 'A missing or conflicting pin MUST fail setup or validation before a build can use an arbitrary global version' breaks for a tool outside the list of tools:check. Input: remove the goreleaser line of mise.toml. tools:check passes, and `mise run release:snapshot` builds with the goreleaser of the host (ver-1).
+- R-7: The missing-pin check covers a hand-written list of 14 tools, and mise.toml pins 34. Without the goreleaser line, tools:check passes and release:snapshot builds the archives with the goreleaser of the host. gotestsum, actionlint, license-eye, protoc-gen-doc and openspec have the same gap.
+- R-11: test_project_forbids_a_toolchain_download_by_go asserts only that mise.toml holds the text `local` for GOTOOLCHAIN. It runs no command, so it does not show that a project command gets the setting on a host with another default.
+- R-12: test_ci_runs_these_tests_when_a_file_they_read_changes asserts only that the workflow file lists some path strings, which it compares with a constant of the test module. It runs no code of the project.
+
+For each one, decide whether the spec, the code or the test is wrong. Change the delta spec, which starts a new pass, or fix the code or the test and run a pass with --full --reason.
+
 ## Findings
 
 | id | lens | severity | scope | claim | evidence | action | mark | judge | consequence |
 |---|---|---|---|---|---|---|---|---|---|
-| R-4 | verify | blocker | in-change | the requirement 'Project versions take precedence' is PARTIAL: A conflict now fails with the name of the tool, and a test proves it. Two parts remain. (1) 'A missing or conflicting pin MUST fail setup or validation' breaks for a missing pin: with no node line in mise.toml, tools:check passes and the build uses the host Node (ver-1). (2) The scenario 'A contributor has newer defaults' has no test. A test can put newer stub go, buf and gofumpt programs first on PATH, resolve each through mise with the project's mise.toml, and assert the pinned version. | review > requirement — "Project versions take precedence" | change the code or the test so that the requirement is met, or change the delta spec | regression |  | unmet-requirement |
-| R-5 | verify | blocker | in-change | the requirement 'Hooks preserve the index and working tree' is PARTIAL: Both scenarios have a test that fails without the behavior, and both diffs survive. 'Pre-commit validation MUST check the staged change' still breaks for a staged .proto file that fails `buf format`: no format step matches it, so the commit passes, although lint:proto refuses the same file. A Python file under scripts/ that fails `ruff format` has the same result (ver-2). | review > requirement — "Hooks preserve the index and working tree" | change the code or the test so that the requirement is met, or change the delta spec | regression |  | unmet-requirement |
-| R-7 | verify | blocker | in-change | A missing pin does not fail setup or validation. tools:check compares only Bun, Go, pnpm, golangci-lint and hk. Without the node line of mise.toml, tools:check passes and the build uses the Node of the host. Buf and the formatters have the same gap. | specs/developer-toolchain/spec.md > Requirement: Project versions take precedence — "A missing or conflicting pin MUST fail setup or validation before a build can use an arbitrary global version." | In tools:check, fail with the name of each shared tool that mise does not provide (Node, Buf, gofumpt, yamlfmt, dprint, rumdl and the rest that build and lint call), for example with `mise which <tool>`. Add a test that removes one pin. |  |  | unmet-requirement |
-| R-8 | verify | blocker | in-change | The pre-commit hook still has no format step for two kinds of file that the project gates check. A staged .proto file that fails `buf format`, or a staged Python file under scripts/ that fails `ruff format`, matches no format step and is committed. | specs/developer-toolchain/spec.md > Scenario: Only part of a file is staged — "**THEN** the hook rejects the commit and preserves both versions" | Add a step for `**/*.proto` that runs `buf format --diff --exit-code`, and a step for `scripts/**/*.py` that runs the locked `ruff format --check`. Add a case for each to test_hook_checks_the_staged_content_and_keeps_both_diffs. |  | severity? should-fix 0.68 | unmet-requirement |
-| R-9 | verify | should-fix | in-change | The version check tests fail on a correct hk bump. The stub hk reports the literal 2.18.0, but the test copies the real hk.pkl. When Renovate moves mise.toml and hk.pkl together to a new release, the replace does nothing and the agreement test reports a conflict. | scripts/tests/test_toolchain.py:48 — ""hk.pkl": (ROOT / "hk.pkl").read_text().replace(AGREED["hk-import"], asked["hk-import"])," | Read the hk version of AGREED from hk.pkl or from the tools table of mise.toml, or write a synthetic hk.pkl as the test does for the other files. |  |  | false-test |
-| R-10 | verify | should-fix | in-change | CI does not run the new tests when the files they protect change. The path filter of Scripts Tests names neither commit-lint.yaml, hk.pkl nor cog.toml, and ci.yaml does not run test:scripts. A pull request that removes `edited` or a hook step stays green in CI. | scripts/tests/test_toolchain.py:14 — "TITLE_WORKFLOW = ROOT / ".github/workflows/commit-lint.yaml"" | Add .github/workflows/commit-lint.yaml, hk.pkl, cog.toml, dprint.json, .rumdl.toml and site/.rumdl.toml to the path filter of scripts-tests.yaml. |  |  | false-test |
+| R-4 | verify | blocker | in-change | the requirement 'Project versions take precedence' is PARTIAL: Both scenarios hold and have a test. The sentence 'A missing or conflicting pin MUST fail setup or validation before a build can use an arbitrary global version' breaks for a tool outside the list of tools:check. Input: remove the goreleaser line of mise.toml. tools:check passes, and `mise run release:snapshot` builds with the goreleaser of the host (ver-1). | review > requirement — "Project versions take precedence" | change the code or the test so that the requirement is met, or change the delta spec | regression |  | unmet-requirement |
+| R-7 | verify | blocker | in-change | The missing-pin check covers a hand-written list of 14 tools, and mise.toml pins 34. Without the goreleaser line, tools:check passes and release:snapshot builds the archives with the goreleaser of the host. gotestsum, actionlint, license-eye, protoc-gen-doc and openspec have the same gap. | mise.toml:624 — "for tool in go node pnpm bun python uv hk buf cocogitto gofumpt golangci-lint yamlfmt dprint rumdl; do" | Extend the list of tools:check to every tool that a build, generate, lint or test command of the project runs, with the quoted `go:` and `npm:` keys. Add goreleaser and one quoted key to the cases of test_version_check_fails_on_a_missing_pin. | regression |  | unmet-requirement |
+| R-11 | verify | blocker | in-change | test_project_forbids_a_toolchain_download_by_go asserts only that mise.toml holds the text `local` for GOTOOLCHAIN. It runs no command, so it does not show that a project command gets the setting on a host with another default. | scripts/tests/test_toolchain.py:143 — "assert env["GOTOOLCHAIN"] == "local"" | Run `mise exec -- go env GOTOOLCHAIN` in the checkout with GOTOOLCHAIN=auto in the environment of the host, and assert that the output is `local`. |  | severity? should-fix 0.67 | false-test |
+| R-12 | verify | blocker | in-change | test_ci_runs_these_tests_when_a_file_they_read_changes asserts only that the workflow file lists some path strings, which it compares with a constant of the test module. It runs no code of the project. | scripts/tests/test_toolchain.py:290 — "assert {*HOOK_FILES, ".github/workflows/commit-lint.yaml", "mise*"} <= set(watched)" | Keep the path filter, which fixes R-10, and remove the test. Replace it with a read check in tasks.md: Verify by a read of `.github/workflows/scripts-tests.yaml`: a change to the hook, formatter, Cog or title-check configuration starts the workflow. |  |  | false-test |
 
 ## Repeats
 
@@ -41,47 +50,52 @@ None.
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | implementation | pass | fccd5d9a7ae7d9d07d5c408c00b5010b688b1da5 | 98e125a7e821a5d12d1d21fecb77eaaacd574972333076d83bb7933a7f951a96 | 4ac687a3afe9 | changes-requested | 6 | 0 | 0 | 0 |  |
 | 2 | implementation | retry | 5c4c18bc4c4ff14ac4d90d77bb26a0db6c4460d1 | 98e125a7e821a5d12d1d21fecb77eaaacd574972333076d83bb7933a7f951a96 | 4ac687a3afe9 | changes-requested | 4 | 0 | 2 | 4 |  |
+| 3 | implementation | retry | 1f62b2559625db2e3caee9fc1e8d368ca321eb8f | 98e125a7e821a5d12d1d21fecb77eaaacd574972333076d83bb7933a7f951a96 | 4ac687a3afe9 | changes-requested | 2 | 0 | 2 | 4 | escalated: the operator picks spec, code or test |
 
 ## Judge
 
-judge: 8 questions, 0.000 USD
+judge: 6 questions, 0.000 USD
 
 ## Requirements
 
 | requirement | grade | evidence | reason | round |
 |---|---|---|---|---|
-| Project versions take precedence | PARTIAL | mise.toml:614 — "echo "tools:check: $1 is $2, but $4 asks for $3" >&2"; .github/actions/setup/action.yml:18 — "install_args: --locked"; scripts/tests/test_toolchain.py:82 — "assert line.startswith(f"tools:check: {tool} ")" | A conflict now fails with the name of the tool, and a test proves it. Two parts remain. (1) 'A missing or conflicting pin MUST fail setup or validation' breaks for a missing pin: with no node line in mise.toml, tools:check passes and the build uses the host Node (ver-1). (2) The scenario 'A contributor has newer defaults' has no test. A test can put newer stub go, buf and gofumpt programs first on PATH, resolve each through mise with the project's mise.toml, and assert the pinned version. | 2 |
-| Hooks preserve the index and working tree | PARTIAL | hk.pkl:34 — "glob = "openspec/**""; mise-tasks/workspace/new:29 — "mise install --locked && mise exec -- hk install --mise"; scripts/tests/test_toolchain.py:164 — "assert (hooked.git("diff", "--cached"), hooked.git("diff")) == before"; scripts/tests/test_toolchain.py:174 — "assert hooked.calls() == []" | Both scenarios have a test that fails without the behavior, and both diffs survive. 'Pre-commit validation MUST check the staged change' still breaks for a staged .proto file that fails `buf format`: no format step matches it, so the commit passes, although lint:proto refuses the same file. A Python file under scripts/ that fails `ruff format` has the same result (ver-2). | 2 |
+| Project versions take precedence | PARTIAL | mise.toml:624 — "for tool in go node pnpm bun python uv hk buf cocogitto gofumpt golangci-lint yamlfmt dprint rumdl; do"; mise.toml:614 — "echo "tools:check: $1 is $2, but $4 asks for $3" >&2"; .github/actions/setup/action.yml:18 — "install_args: --locked"; scripts/tests/test_toolchain.py:98 — "assert line.startswith(f"tools:check: {tool} ")"; scripts/tests/test_toolchain.py:138 — "assert (run.returncode, run.stdout.strip()) == (0, pinned), run.stderr" | Both scenarios hold and have a test. The sentence 'A missing or conflicting pin MUST fail setup or validation before a build can use an arbitrary global version' breaks for a tool outside the list of tools:check. Input: remove the goreleaser line of mise.toml. tools:check passes, and `mise run release:snapshot` builds with the goreleaser of the host (ver-1). | 3 |
+| Hooks preserve the index and working tree | MET | hk.pkl:31 — "check = "buf format --diff --exit-code""; hk.pkl:42 — "glob = "openspec/**""; mise.toml:658 — "run = "openspec validate --all --strict --no-interactive""; mise-tasks/workspace/new:29 — "(cd "$TARGET" && mise trust && mise install --locked && mise exec -- hk install --mise) >&2"; scripts/tests/test_toolchain.py:224 — "assert hook(hooked, "pre-commit").returncode != 0"; scripts/tests/test_toolchain.py:225 — "assert (hooked.git("diff", "--cached"), hooked.git("diff")) == before"; scripts/tests/test_toolchain.py:235 — "assert hooked.calls() == []"; scripts/tests/test_toolchain.py:243 — "assert hooked.calls() == ["run lint:specs"]" |  | 3 |
 | Commit and title policy agree | MET | hk.pkl:47 — "check = "cog verify \\"$(head -n 1 {{commit_msg_file}})\\"""; .github/workflows/commit-lint.yaml:6 — "types: [opened, edited, reopened, synchronize]"; .github/workflows/commit-lint.yaml:35 — "cog verify "$PR_TITLE""; scripts/tests/test_toolchain.py:195 — "assert (hook(hooked, "commit-msg", "message").returncode == 0) == valid"; scripts/tests/test_toolchain.py:212 — "assert (run.returncode == 0) == valid, run.stderr"; scripts/tests/test_toolchain.py:218 — "assert "edited" in title_workflow(".on.pull_request.types[]").splitlines()" |  | 2 |
 
 ## Coverage matrix
 
 | scenario | covered by | status | verified | added |
 |---|---|---|---|---|
-| A contributor has newer defaults |  | missing | not-run | 2 |
-| A required version changes independently | scripts/tests/test_toolchain.py: test_version_check_names_the_conflict | covered | pass | 2 |
-| Only part of a file is staged | scripts/tests/test_toolchain.py: test_hook_checks_the_staged_content_and_keeps_both_diffs | covered | pass | 2 |
-| An unrelated change is staged | scripts/tests/test_toolchain.py: test_hook_skips_openspec_validation_for_an_unrelated_change | covered | pass | 2 |
 | A title changes after a successful run | scripts/tests/test_toolchain.py: test_title_check_runs_again_when_a_title_changes, test_title_step_applies_the_same_policy | covered | pass | 2 |
+| A contributor has newer defaults | scripts/tests/test_toolchain.py: test_project_pin_wins_over_a_newer_tool_of_the_host | covered | pass | 3 |
+| A required version changes independently | scripts/tests/test_toolchain.py: test_version_check_names_the_conflict | covered | pass | 3 |
+| Only part of a file is staged | scripts/tests/test_toolchain.py: test_hook_checks_the_staged_content_and_keeps_both_diffs | covered | pass | 3 |
+| An unrelated change is staged | scripts/tests/test_toolchain.py: test_hook_skips_openspec_validation_for_an_unrelated_change | covered | pass | 3 |
 
 ### Not run
 
-- A contributor has newer defaults: No test puts newer Go, Buf or formatters on PATH and asserts the pinned versions. docs/reviews/tooling-migration.md records one manual run with a substitute go only.
+None.
 
 ## Verification runs
 
 - exit 0: `mise run test -- -run '^TestGoGeneratorPinsFollowTheirRuntimes$' ./test/meta/` (round 1)
-- exit 0: `mise run test -- -run \^TestGoGeneratorPinsFollowTheirRuntimes\$ ./test/meta/` (round 2)
-- exit 0: `mise run test:scripts -- -q -k test_version_check_passes_when_every_declaration_agrees` (round 2)
-- exit 0: `mise run test:scripts -- -q -k test_version_check_names_the_conflict` (round 2)
-- exit 0: `mise run test:scripts -- -q -k test_version_check_reports_every_conflict_of_one_run` (round 2)
-- exit 0: `mise run test:scripts -- -q -k test_setup_checks_the_versions_before_it_installs_the_hooks` (round 2)
-- exit 0: `mise run test:scripts -- -q -k test_hook_checks_the_staged_content_and_keeps_both_diffs` (round 2)
-- exit 0: `mise run test:scripts -- -q -k test_hook_skips_openspec_validation_for_an_unrelated_change` (round 2)
-- exit 0: `mise run test:scripts -- -q -k test_hook_validates_openspec_for_a_change_under_openspec` (round 2)
-- exit 0: `mise run test:scripts -- -q -k test_message_hook_applies_the_project_policy` (round 2)
-- exit 0: `mise run test:scripts -- -q -k test_title_step_applies_the_same_policy` (round 2)
-- exit 0: `mise run test:scripts -- -q -k test_title_check_runs_again_when_a_title_changes` (round 2)
+- exit 0: `mise run test -- -run \^TestGoGeneratorPinsFollowTheirRuntimes\$ ./test/meta/` (round 3)
+- exit 0: `mise run test:scripts -- -q -k test_version_check_passes_when_every_declaration_agrees` (round 3)
+- exit 0: `mise run test:scripts -- -q -k test_version_check_names_the_conflict` (round 3)
+- exit 0: `mise run test:scripts -- -q -k test_version_check_reports_every_conflict_of_one_run` (round 3)
+- exit 0: `mise run test:scripts -- -q -k test_setup_checks_the_versions_before_it_installs_the_hooks` (round 3)
+- exit 0: `mise run test:scripts -- -q -k test_hook_checks_the_staged_content_and_keeps_both_diffs` (round 3)
+- exit 0: `mise run test:scripts -- -q -k test_hook_skips_openspec_validation_for_an_unrelated_change` (round 3)
+- exit 0: `mise run test:scripts -- -q -k test_hook_validates_openspec_for_a_change_under_openspec` (round 3)
+- exit 0: `mise run test:scripts -- -q -k test_message_hook_applies_the_project_policy` (round 3)
+- exit 0: `mise run test:scripts -- -q -k test_title_step_applies_the_same_policy` (round 3)
+- exit 0: `mise run test:scripts -- -q -k test_title_check_runs_again_when_a_title_changes` (round 3)
+- exit 0: `mise run test:scripts -- -q -k test_version_check_fails_on_a_missing_pin` (round 3)
+- exit 0: `mise run test:scripts -- -q -k test_project_pin_wins_over_a_newer_tool_of_the_host` (round 3)
+- exit 0: `mise run test:scripts -- -q -k test_project_forbids_a_toolchain_download_by_go` (round 3)
+- exit 0: `mise run test:scripts -- -q -k test_ci_runs_these_tests_when_a_file_they_read_changes` (round 3)
 
 ## Dropped
 
@@ -89,10 +103,12 @@ None.
 
 ## Lens notes
 
-- verify: The defects of R-1, R-2, R-3 and R-6 are gone at head: tools:check names each conflict and compares the hk imports, the hook has Markdown, JSON and TOML steps, and the title policy has tests. R-4 and R-5 name requirements that are still PARTIAL, for the reasons in their new grades.
-- verify: test_setup_checks_the_versions_before_it_installs_the_hooks and the event type assertion read configuration and run no code. They are not reported: a task dependency and a workflow trigger are behavior of the project, and R-6 asked for the second one. No scenario depends on the first one alone.
-- verify: The hook tests call `hk run` directly. No test covers the installed hook in a linked worktree or a repeated installation, which the requirement states without a scenario. mise-tasks/workspace/new line 29 installs the hook in each worktree.
-- verify: unlisted-edge: a local merge commit has a subject that Git writes, such as `Merge branch ...`. The message hook calls `cog verify` without an option for merge commits, so it may refuse that commit. This was not run.
+- verify: R-5, R-8, R-9 and R-10 no longer hold at head. The tests run hk.pkl, the hook has proto and python steps, the hk version in the test follows the case, and the path filter names the hook files.
+- verify: The defects that R-4 names are gone: tools:check names the tool of a conflict, and tests cover it and a host with newer defaults. The requirement stays PARTIAL for the reason of ver-1.
+- verify: R-7 is fixed for Node, Buf and the formatters that it names. The same sentence of the requirement still breaks for the other pinned tools, so ver-1 raises it again.
+- verify: test_setup_checks_the_versions_before_it_installs_the_hooks and test_title_check_runs_again_when_a_title_changes also assert configuration text only. No open row names them, and the inputs do not show them as lines of the fixes, so they are not findings here.
+- verify: The hook test has no case for a staged Go file, so removal of the go step of hk.pkl leaves each test green. The scenario itself is covered by the other file kinds.
+- verify: The build task starts web:embed and tools:check in parallel, so the web build can start before a version conflict stops the run. The setup task and the Lint job of CI run tools:check first.
 
 ## Ledger
 
@@ -101,13 +117,15 @@ None.
 | R-1 | 1 | 2 | blocker | in-change | unmet-requirement | ["path","mise.toml",610] | resolved | resolved in round 2 from fixed 7ee5119ff7af9217c02f95783e4fab42958def26 | 1 |  | severity? should-fix 0.84 | tools:check fails on a Go, Bun, pnpm or golangci-lint conflict without naming it. Each comparison is a bare `test` under `set -eu`, which prints nothing, so the scenario's 'identifies the conflict' does not hold. Only the bash check prints a message. |
 | R-2 | 1 | 2 | blocker | in-change | unmet-requirement | ["path","hk.pkl",11] | resolved | resolved in round 2 from fixed 4337fabfd83bc9400927dba83656d42bd96d4327 | 1 |  |  | The pre-commit hook has format steps for Go and YAML only. A staged Markdown, JSON or TOML file that fails the project's formatters is committed, although the scenario says that the hook rejects staged content that fails formatting. |
 | R-3 | 1 | 2 | should-fix | in-change | drift | ["artifact",["design.md","Decisions"],"Require matching hk Pkl imports, matching runtime declarations and regenerated locks."] | resolved | resolved in round 2 from fixed 7ee5119ff7af9217c02f95783e4fab42958def26 | 1 |  |  | The design requires matching hk Pkl imports, but nothing compares the hk version of hk.pkl with the pin in mise.toml. Renovate only groups the two, so a manual edit or a partial bump of one passes tools:check and CI. |
-| R-4 | 1 | 2 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"Project versions take precedence"] | fixed | 10ffe3af467a831145098a0b343ae0d29b7e0941 | 2 |  |  | the requirement 'Project versions take precedence' is PARTIAL: The code pins the tools and uses one locked setup in CI. The scenario says 'setup or validation identifies the conflict and fails'. With site/.bun-version at 1.3.15 and Bun pinned at 1.3.14, tools:check exits 1 and names no tool (ver-1). No test runs tools:check, and no test covers a host with newer defaults. |
-| R-5 | 1 | 2 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"Hooks preserve the index and working tree"] | fixed | 10ffe3af467a831145098a0b343ae0d29b7e0941 | 2 |  |  | the requirement 'Hooks preserve the index and working tree' is PARTIAL: The steps are check-only, OpenSpec validation is scoped by glob, and no step runs a build. 'Pre-commit validation MUST check the staged change' breaks for a staged Markdown file that fails rumdl: no format step matches it, and the commit passes (ver-2). No test runs hk.pkl: a case in a disposable repository can stage a malformed file with an unstaged repair, and an unrelated file, and assert the exit status, both contents and the steps that ran. |
+| R-4 | 1 | 3 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"Project versions take precedence"] |  | regressed from fixed 10ffe3af467a831145098a0b343ae0d29b7e0941 | 2 |  |  | the requirement 'Project versions take precedence' is PARTIAL: The code pins the tools and uses one locked setup in CI. The scenario says 'setup or validation identifies the conflict and fails'. With site/.bun-version at 1.3.15 and Bun pinned at 1.3.14, tools:check exits 1 and names no tool (ver-1). No test runs tools:check, and no test covers a host with newer defaults. |
+| R-5 | 1 | 3 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"Hooks preserve the index and working tree"] | resolved | resolved in round 3 from fixed 10ffe3af467a831145098a0b343ae0d29b7e0941 | 2 |  |  | the requirement 'Hooks preserve the index and working tree' is PARTIAL: The steps are check-only, OpenSpec validation is scoped by glob, and no step runs a build. 'Pre-commit validation MUST check the staged change' breaks for a staged Markdown file that fails rumdl: no format step matches it, and the commit passes (ver-2). No test runs hk.pkl: a case in a disposable repository can stage a malformed file with an unstaged repair, and an unrelated file, and assert the exit status, both contents and the steps that ran. |
 | R-6 | 1 | 2 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"Commit and title policy agree"] | resolved | resolved in round 2 from fixed 0fa4bce3dabd458537179cd5217860d0f67b69de | 1 |  |  | the requirement 'Commit and title policy agree' is PARTIAL: The code holds: the hook and CI run the same Cog policy, and the workflow runs on `edited` with the current title. No test fails without that behavior. Removal of `edited` or of the `cog verify` line leaves every test green. A test can assert the event types and the job name, and run the title step with a valid, a `deps` and an invalid title. |
-| R-7 | 2 | 2 | blocker | in-change | unmet-requirement | ["artifact",["specs/developer-toolchain/spec.md","Requirement: Project versions take precedence"],"A missing or conflicting pin MUST fail setup or validation before a build can use an arbitrary global version."] | fixed | 4bf95edf8df28fe100b2db16b330c36533fb3ca5 | 2 |  |  | A missing pin does not fail setup or validation. tools:check compares only Bun, Go, pnpm, golangci-lint and hk. Without the node line of mise.toml, tools:check passes and the build uses the Node of the host. Buf and the formatters have the same gap. |
-| R-8 | 2 | 2 | blocker | in-change | unmet-requirement | ["artifact",["specs/developer-toolchain/spec.md","Scenario: Only part of a file is staged"],"**THEN** the hook rejects the commit and preserves both versions"] | fixed | a2157e7ac1d501905ee670323877ac38f6923e4e | 2 |  | severity? should-fix 0.68 | The pre-commit hook still has no format step for two kinds of file that the project gates check. A staged .proto file that fails `buf format`, or a staged Python file under scripts/ that fails `ruff format`, matches no format step and is committed. |
-| R-9 | 2 | 2 | should-fix | in-change | false-test | ["path","scripts/tests/test_toolchain.py",48] | fixed | 10ffe3af467a831145098a0b343ae0d29b7e0941 | 2 |  |  | The version check tests fail on a correct hk bump. The stub hk reports the literal 2.18.0, but the test copies the real hk.pkl. When Renovate moves mise.toml and hk.pkl together to a new release, the replace does nothing and the agreement test reports a conflict. |
-| R-10 | 2 | 2 | should-fix | in-change | false-test | ["path","scripts/tests/test_toolchain.py",14] | fixed | 10ffe3af467a831145098a0b343ae0d29b7e0941 | 2 |  |  | CI does not run the new tests when the files they protect change. The path filter of Scripts Tests names neither commit-lint.yaml, hk.pkl nor cog.toml, and ci.yaml does not run test:scripts. A pull request that removes `edited` or a hook step stays green in CI. |
+| R-7 | 2 | 3 | blocker | in-change | unmet-requirement | ["artifact",["specs/developer-toolchain/spec.md","Requirement: Project versions take precedence"],"A missing or conflicting pin MUST fail setup or validation before a build can use an arbitrary global version."] |  | regressed from fixed 4bf95edf8df28fe100b2db16b330c36533fb3ca5 | 2 |  |  | A missing pin does not fail setup or validation. tools:check compares only Bun, Go, pnpm, golangci-lint and hk. Without the node line of mise.toml, tools:check passes and the build uses the Node of the host. Buf and the formatters have the same gap. |
+| R-8 | 2 | 3 | blocker | in-change | unmet-requirement | ["artifact",["specs/developer-toolchain/spec.md","Scenario: Only part of a file is staged"],"**THEN** the hook rejects the commit and preserves both versions"] | resolved | resolved in round 3 from fixed a2157e7ac1d501905ee670323877ac38f6923e4e | 2 |  | severity? should-fix 0.68 | The pre-commit hook still has no format step for two kinds of file that the project gates check. A staged .proto file that fails `buf format`, or a staged Python file under scripts/ that fails `ruff format`, matches no format step and is committed. |
+| R-9 | 2 | 3 | should-fix | in-change | false-test | ["path","scripts/tests/test_toolchain.py",48] | resolved | resolved in round 3 from fixed 10ffe3af467a831145098a0b343ae0d29b7e0941 | 2 |  |  | The version check tests fail on a correct hk bump. The stub hk reports the literal 2.18.0, but the test copies the real hk.pkl. When Renovate moves mise.toml and hk.pkl together to a new release, the replace does nothing and the agreement test reports a conflict. |
+| R-10 | 2 | 3 | should-fix | in-change | false-test | ["path","scripts/tests/test_toolchain.py",14] | resolved | resolved in round 3 from fixed 10ffe3af467a831145098a0b343ae0d29b7e0941 | 2 |  |  | CI does not run the new tests when the files they protect change. The path filter of Scripts Tests names neither commit-lint.yaml, hk.pkl nor cog.toml, and ci.yaml does not run test:scripts. A pull request that removes `edited` or a hook step stays green in CI. |
+| R-11 | 3 | 3 | blocker | in-change | false-test | ["path","scripts/tests/test_toolchain.py",143] |  |  |  |  | severity? should-fix 0.67 | test_project_forbids_a_toolchain_download_by_go asserts only that mise.toml holds the text `local` for GOTOOLCHAIN. It runs no command, so it does not show that a project command gets the setting on a host with another default. |
+| R-12 | 3 | 3 | blocker | in-change | false-test | ["path","scripts/tests/test_toolchain.py",290] |  |  |  |  |  | test_ci_runs_these_tests_when_a_file_they_read_changes asserts only that the workflow file lists some path strings, which it compares with a constant of the test module. It runs no code of the project. |
 
 ## Reviewed files
 
@@ -213,7 +231,7 @@ None.
 | .github/workflows/nightly-soak.yml | baf88616115ce121328028256a94b7046422a674 | sha256:d04aad782ede08ccd186b377f004088a802e80d6163658309122d79601217c6e |
 | .github/workflows/release-pr.yaml | 90b9c122bb237ff1e000e9ffd6f969c373c644fd | sha256:bad4e50144e6c7bba90705ec65d3b54327e0d02f10e348a4f5d6501e7318e4b4 |
 | .github/workflows/release.yaml | 18aaf035715a91224211b2d48082766746ce4070 | sha256:507253730751e18b4816330d04105f2602c6630e75049c2878c679f4c56d98ab |
-| .github/workflows/scripts-tests.yaml | 1eeebbd47d39ca79c439aec88471313966edc834 | sha256:c2bd16bd2f112173cb8f28ffdf96342305a8f70233396c2add909954b5e692b2 |
+| .github/workflows/scripts-tests.yaml | ea95168bae76cff849e1c6db0d522f096e16cf49 | sha256:623b8fcf7356b07c47c11c97b8734b99ad5028d15db27d8d7356afb9c5e6a4f7 |
 | .github/workflows/site.yml | 19866dbe3515438381bc02e83a12ccc4aa895239 | sha256:c460b8ffc0863a80666ce370db33c59032b38b1136588d6f51aa1b3ee5d86107 |
 | .gitignore | 0de2cc0a7ff6c7334b4de58576bf70b997f516f0 | sha256:2dcaf21019de0ad3c5a28060b0dd083956f8fc524165389871a4ffaee8bed767 |
 | .golangci.yaml | d1f71b0cd08cdd1d107b5e54b63fda494cee6115 | sha256:7f344e1496262d04221bf68ad449d658bf313c636896c1d3304228575e5b31ee |
@@ -264,7 +282,7 @@ None.
 | go.tool.sum | absent | sha256:3d0989f1202e10427444d9bc0030ac62b7a8cde74d055fd4fe2e40d9b49dcbbc |
 | gorules/go.mod | e71c78154ca64d82ae2b99a327f7f8968bc1b265 | sha256:e86859f09e456d5cc95390cfcd7c3413b237d09f436259f2819d75935112a4b0 |
 | gorules/go.sum | 4b06eda60ec79e4ec6925e8c451e91090bca01e1 | sha256:5adc1ce245af28e3e553c43ddcc6029fc70b954702cb57c8b304aa907db59513 |
-| hk.pkl | 6ae06525e215c513b2db7362b3010b1b15803b1a | sha256:8d096bf03b1337dc4c5bd8cdf521247bc4556eb0f0317b2d20551b1f7fc6127f |
+| hk.pkl | 2ee6ab3fb47c70b8046de870c2cd2aa9519c4353 | sha256:73bef3b92c732e58fc607eb7390eb198929ab392629d475db1dc4bee963b5a0c |
 | internal/access/policy/attribute/character_test.go | 5538586f41f496a4c1239b15a47aae14baf87352 | sha256:a39b2d584a1b5c86786c08bef038a79ee65c332b756b382113a879f284834626 |
 | internal/access/spec_amendments_test.go | absent | sha256:76c41d0b1cb48797bb903a7e56977dda7305b83da43b8f71d37186dd0cb56456 |
 | internal/charname/doc.go | 2c5ff58e7a8b877387f56933887ac1689843bfc8 | sha256:e36d64d2e96a40dff3e4ef9e558c5a83430f43df3e4514637778a1e6ad324349 |
@@ -322,7 +340,7 @@ None.
 | mise-tasks/test/verbose | 77c83ad33a6b7c347594bbc23f4bf571ba9a406d | sha256:39654c75198b96c2d2e92a12510b773150c052ea1b56a48e0de3da66fd480339 |
 | mise-tasks/workspace/new | e6bc3af379f11c5502f77bb58c742e311d9e6c8e | sha256:5a2ae7251607212d755ace20fd1162b6513fba5720ef3c69a873ad957a1559ce |
 | mise.lock | d24d2f68c064d4ddb19ca37c4a3c3c753d4240af | sha256:d16384f6d29a17e6b37620eaca514f642a6ed7c3b62a44fef80923b4e5c82ffe |
-| mise.toml | 6893446800f55a026638877f05acc1fd523a532d | sha256:da273fc22ed343e0bee576f6e094ff6ef334a7c810bcbf2148ecd9c7e8788002 |
+| mise.toml | d93f8ceb343ca8b067a52ebb9cd3f29091438fd0 | sha256:1344b1c3a8a5c5a814f6c50595d0daf0f2535fee14708889a3aa0a22d41807ab |
 | openspec/changes/adopt-mise-and-hk/.openspec.yaml | 992c26162ed806d93bfced04185447083c7a4c96 |  |
 | openspec/changes/adopt-mise-and-hk/design.md | b0863995a007ac97a8c84717f7e3166652cc7730 |  |
 | openspec/changes/adopt-mise-and-hk/proposal.md | 54bd3c7685e60d731cb993b7a11e3f9130d34e5e |  |
@@ -411,7 +429,7 @@ None.
 | scripts/tests/test_release.py | 705142d02417500c2af40857ae9862ba6265d6df | sha256:c746232d07efbd2ab132b709d29e0068b4ef76cdc9758e9543d3d1fef5de7148 |
 | scripts/tests/test_release_pr.py | fc23aa9204601443d2efeb4a686c2ebcf8963677 | sha256:107ab51fe3c87a20f68b1c651f7f8f2397f4e198d87e823d80aa74db92ee6852 |
 | scripts/tests/test_tasks.py | 17cbdd5cfa28de7dfad44a188cbd6051e6563f5a | sha256:cce1b99c526c7dff224d6d6f24b780770bfde74bf86c04c8bfc50d09552bd6de |
-| scripts/tests/test_toolchain.py | 5a4cf19116166dfb4d1e5e28a9d930879a4ee9ac | sha256:76585c720e797e932244cbf71b59bc0b196e6406c6d5ebef096ddd9a0a6ca84e |
+| scripts/tests/test_toolchain.py | 87c5c4088b3a47b241cae15f89257e7708123596 | sha256:ccae08035aa9ed3fcb132d1f1f40aa33aeda697aae2e237674048c3f54c85846 |
 | scripts/tests/test_tracking_audit.py | 280d7848232e3911eaec63974b6599158756a9eb | sha256:17c5039630392cd227695aade43d092770e3f788d73daf371ed4488d817bbe5b |
 | site/.rumdl.toml | fb9ca46c410c0f5981ae3e63c9e79da02190a99e | sha256:f92bcc9021fef4fca328916d5f4ae5f517b5e887ccada7e22c87755a6aaf3386 |
 | site/CLAUDE.md | 52bb64332e54c008940528920d35364508d64e43 | sha256:c0514ceedf549a5a181780c739d3e6865b01fcbf047a135cd4eb7af28de38a5f |
