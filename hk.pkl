@@ -26,6 +26,14 @@ steps {
         exclude = ".mise/locks/**"
         check = "dprint check {{files}}"
     }
+    ["proto"] {
+        glob = "**/*.proto"
+        check = "buf format --diff --exit-code"
+    }
+    ["python"] {
+        glob = "scripts/**/*.py"
+        check = "uv run --locked --project scripts --group dev ruff check {{files}} && uv run --locked --project scripts --group dev ruff format --check {{files}}"
+    }
     ["actions"] {
         glob = ".github/workflows/*.{yaml,yml}"
         check = "actionlint -config-file .github/actionlint.yaml {{files}}"
@@ -44,7 +52,8 @@ hooks {
     ["commit-msg"] {
         steps {
             ["subject"] {
-                check = "cog verify \"$(head -n 1 {{commit_msg_file}})\""
+                // Git writes the subject of a merge commit, so the policy does not apply to it.
+                check = "cog verify --ignore-merge-commits \"$(head -n 1 {{commit_msg_file}})\""
             }
         }
     }
