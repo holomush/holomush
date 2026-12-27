@@ -2,6 +2,7 @@
 """The version check, the Git hooks and the title check of the shared toolchain."""
 
 import os
+import re
 import shutil
 import subprocess
 import tomllib
@@ -13,6 +14,12 @@ ROOT = Path(__file__).resolve().parents[2]
 TASKS = tomllib.loads((ROOT / "mise.toml").read_text())["tasks"]
 TITLE_WORKFLOW = ROOT / ".github/workflows/commit-lint.yaml"
 
+SCRIPTS_WORKFLOW = ROOT / ".github/workflows/scripts-tests.yaml"
+PINS = tomllib.loads((ROOT / "mise.toml").read_text())["tools"]
+
+# The files of the project that these tests copy or read.
+HOOK_FILES = ("hk.pkl", "dprint.json", ".rumdl.toml", "cog.toml", "site/.rumdl.toml")
+
 # What each tool reports and what each project file asks for, when they agree.
 AGREED = {
     "bun": "1.3.14",
@@ -20,13 +27,15 @@ AGREED = {
     "gorules": "1.26.12",
     "pnpm": "11.28.9",
     "golangci-lint": "2.11.4",
-    "hk": "2.18.0",
     "hk-import": "2.18.0",
 }
 
 
-def version_check(directory, **declared):
-    """Run the body of `tools:check` in `directory` with stub tools that report `AGREED`."""
+def version_check(directory, without=None, **declared):
+    """Run the body of `tools:check` in `directory` with stub tools that report `AGREED`.
+
+    `declared` changes what one project file asks for. `without` removes one pin.
+    """
     asked = AGREED | {name.replace("_", "-"): value for name, value in declared.items()}
     stubs = directory / "stubs"
     stubs.mkdir()
@@ -35,17 +44,24 @@ def version_check(directory, **declared):
         "go": f"go{AGREED['go']}",
         "pnpm": AGREED["pnpm"],
         "golangci-lint": AGREED["golangci-lint"],
-        "hk": f"hk {AGREED['hk']}",
+        "hk": f"hk {AGREED['hk-import']}",
     }.items():
         (stubs / name).write_text(f"#!/bin/sh\necho '{output}'\n")
         (stubs / name).chmod(0o755)
+    pins = "".join(f'{name} = "{version}"\n' for name, version in PINS.items() if name != without)
+    # The imports keep their form and take the version of the case, so a new hk release
+    # in the project changes no result here.
+    imports = re.sub(
+        r"(/v|hk@)\d+\.\d+\.\d+", rf"\g<1>{asked['hk-import']}", (ROOT / "hk.pkl").read_text()
+    )
     for path, text in {
         "site/.bun-version": asked["bun"],
         "go.mod": f"module example\n\ngo {asked['go']}\n",
         "gorules/go.mod": f"module rules\n\ngo {asked['gorules']}\n",
         "web/package.json": f'{{"packageManager": "pnpm@{asked["pnpm"]}"}}\n',
         ".custom-gcl.yml": f"version: v{asked['golangci-lint']}\n",
-        "hk.pkl": (ROOT / "hk.pkl").read_text().replace(AGREED["hk-import"], asked["hk-import"]),
+        "hk.pkl": imports,
+        "mise.toml": f"[env]\nA = 1\n\n[tools]\n{pins}\n[tasks.build]\nnode = 1\n",
     }.items():
         (directory / path).parent.mkdir(parents=True, exist_ok=True)
         (directory / path).write_text(text + ("" if text.endswith("\n") else "\n"))
@@ -90,6 +106,43 @@ def test_version_check_reports_every_conflict_of_one_run(tmp_path):
     assert len(run.stderr.splitlines()) == 2
 
 
+@pytest.mark.parametrize("tool", ["node", "buf", "gofumpt", "rumdl", "go"])
+def test_version_check_fails_on_a_missing_pin(tmp_path, tool):
+    run = version_check(tmp_path, without=tool)
+    assert run.returncode == 1
+    assert run.stderr.splitlines() == [f"tools:check: mise.toml pins no {tool}"]
+
+
+@pytest.mark.parametrize(
+    ("tool", "command", "pinned"),
+    [
+        ("go", ["go", "env", "GOVERSION"], f"go{PINS['go']}"),
+        ("node", ["node", "--version"], f"v{PINS['node']}"),
+    ],
+)
+def test_project_pin_wins_over_a_newer_tool_of_the_host(tmp_path, tool, command, pinned):
+    (tmp_path / tool).write_text("#!/bin/sh\necho 99.0.0-host\n")
+    (tmp_path / tool).chmod(0o755)
+    run = subprocess.run(
+        ["mise", "exec", "--", *command],
+        cwd=ROOT,
+        env=os.environ
+        | {
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            # A pin of the contributor's own configuration must not stand in for the project's.
+            "MISE_GLOBAL_CONFIG_FILE": str(tmp_path / "no-global-config.toml"),
+        },
+        capture_output=True,
+        text=True,
+    )
+    assert (run.returncode, run.stdout.strip()) == (0, pinned), run.stderr
+
+
+def test_project_forbids_a_toolchain_download_by_go():
+    env = tomllib.loads((ROOT / "mise.toml").read_text())["env"]
+    assert env["GOTOOLCHAIN"] == "local"
+
+
 def test_setup_checks_the_versions_before_it_installs_the_hooks():
     assert TASKS["setup"]["depends"] == ["tools:check"]
 
@@ -125,10 +178,10 @@ def hooked(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", f"{stubs}{os.pathsep}{os.environ['PATH']}")
     repo = tmp_path / "repo"
     repo.mkdir()
-    for name in ("hk.pkl", "dprint.json", ".rumdl.toml", "cog.toml"):
+    for name in (*HOOK_FILES, "scripts/pyproject.toml", "scripts/uv.lock"):
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / name, repo / name)
-    (repo / "site").mkdir()
-    shutil.copy(ROOT / "site/.rumdl.toml", repo / "site/.rumdl.toml")
+    (repo / ".gitignore").write_text(".venv/\n")
 
     repo = Repository(repo, tmp_path / "mise-calls")
     repo.git("init", "-q", "-b", "main")
@@ -151,9 +204,17 @@ def hook(repo, *args):
         ("data.json", '{"a":    1}\n', '{ "a": 1 }\n'),
         ("data.toml", "a   =   1\n", "a = 1\n"),
         ("config.yaml", "a:    1\n", "a: 1\n"),
+        (
+            "api/a.proto",
+            'syntax = "proto3";\nmessage   A {}\n',
+            'syntax = "proto3";\n\nmessage A {}\n',
+        ),
+        ("scripts/tool.py", "x = [1,2]\n", "x = [1, 2]\n"),
+        ("scripts/tool.py", "import os\n", "VALUE = 1\n"),
     ],
 )
 def test_hook_checks_the_staged_content_and_keeps_both_diffs(hooked, path, malformed, repaired):
+    (hooked.path / path).parent.mkdir(parents=True, exist_ok=True)
     (hooked.path / path).write_text(malformed)
     hooked.git("add", path)
     (hooked.path / path).write_text(repaired)
@@ -189,7 +250,7 @@ SUBJECTS = [
 ]
 
 
-@pytest.mark.parametrize(("subject", "valid"), SUBJECTS)
+@pytest.mark.parametrize(("subject", "valid"), [*SUBJECTS, ("Merge branch 'main' into work", True)])
 def test_message_hook_applies_the_project_policy(hooked, subject, valid):
     (hooked.path / "message").write_text(f"{subject}\n\nA body line.\n")
     assert (hook(hooked, "commit-msg", "message").returncode == 0) == valid
@@ -220,3 +281,10 @@ def test_title_check_runs_again_when_a_title_changes():
         title_workflow(".jobs.commit-lint.steps[] | select(.env.PR_TITLE) | .env.PR_TITLE")
         == "${{ github.event.pull_request.title }}"
     )
+
+
+def test_ci_runs_these_tests_when_a_file_they_read_changes():
+    watched = subprocess.check_output(
+        ["yq", ".on.pull_request.paths[]", SCRIPTS_WORKFLOW], text=True
+    ).splitlines()
+    assert {*HOOK_FILES, ".github/workflows/commit-lint.yaml", "mise*"} <= set(watched)
