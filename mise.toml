@@ -627,13 +627,15 @@ locked=$(sed -n 's/^\[\[tools\.\(.*\)\]\]$/\1/p' mise.lock 2>/dev/null || true)
   echo "tools:check: mise.lock lists no tool" >&2
   status=1
 }
-# A tool name holds no space, so the list splits at each line.
+# A tool name holds no space, so the list splits at each line. A name is not a file pattern.
+set -f
 for tool in $locked; do
   awk -v tool="$tool" '/^\[tools\]/{inside=1; next} /^\[/{inside=0} inside && $1==tool && $2=="="{found=1} END{exit !found}' mise.toml || {
     echo "tools:check: mise.toml pins no $(printf '%s' "$tool" | tr -d '"')" >&2
     status=1
   }
 done
+set +f
 # Each import of hk.pkl names the hk release twice: in the tag and in the package.
 imports=$(sed -n 's|.*/download/v\([0-9.]*\)/hk@\([0-9.]*\)#.*|\1 \2|p' hk.pkl)
 [ -n "$imports" ] || {
