@@ -345,6 +345,32 @@ func TestEveryRegistryInvariantHasBinding(t *testing.T) {
 	}
 }
 
+// TestFindSpecOrphansReportsUnregisteredID shows that the orphan scan can
+// fail. The repository holds no orphan, so the scan of the real tree would
+// also pass if the scan could report nothing.
+func TestFindSpecOrphansReportsUnregisteredID(t *testing.T) {
+	reg := registryDoc{
+		Scopes:     []scopeRecord{{Name: "INV-EXAMPLE", Status: "migrated"}, {Name: "INV-LATER", Status: "pending"}},
+		Invariants: []registryEntry{{ID: "INV-EXAMPLE-1"}},
+	}
+	root := t.TempDir()
+	dir := filepath.Join(root, "openspec", "changes", "example")
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	text := "INV-EXAMPLE-1 is registered. INV-EXAMPLE-2 is not, twice: INV-EXAMPLE-2. INV-LATER-7 waits.\n"
+	if err := os.WriteFile(filepath.Join(dir, "design.md"), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	orphans, err := findSpecOrphans(root, reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(orphans) != 1 || orphans["INV-EXAMPLE-2"] != 2 {
+		t.Fatalf("orphans = %v, want INV-EXAMPLE-2 counted twice and nothing else", orphans)
+	}
+}
+
 // specOrphanRoots are the spec trees the orphan check scans, relative to the
 // repository root. openspec/changes includes openspec/changes/archive. The
 // frozen GSD archive under .planning/ is deliberately absent: invariants born

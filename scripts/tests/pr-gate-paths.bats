@@ -33,6 +33,13 @@ gate_with_root() {
   [ "$status" -eq 0 ]
 }
 
+@test "OpenSpec artifacts are exempt and other files under openspec are not" {
+  run gate "openspec/changes/example/.openspec.yaml" "openspec/specs/a/spec.md"
+  [ "$status" -eq 0 ]
+  run gate "openspec/changes/example/.openspec.yaml" "openspec/x_test.go"
+  [ "$status" -eq 10 ]
+}
+
 @test "nested modules, runtime locks and Docker changes are exempt" {
   run gate "go.mod" "a/b/go.mod" "mise.lock" "Dockerfile" "web/package.json" "compose.prod.yaml"
   [ "$status" -eq 0 ]

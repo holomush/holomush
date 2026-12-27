@@ -84,10 +84,14 @@ primary() {
 @test "workspace:new reopens an existing worktree" {
   primary
   PATH="$STUBS:$PATH" bash mise-tasks/workspace/new feature-one 2>/dev/null
+  git -C "$TMP/.worktrees/feature-one" commit -q --allow-empty -m work
+  work="$(git rev-parse feature-one)"
   PATH="$STUBS:$PATH" run --separate-stderr bash mise-tasks/workspace/new feature-one
   [ "$status" -eq 0 ]
   [ "$output" = "$TMP/.worktrees/feature-one" ]
   [ "$(git worktree list | wc -l)" -eq 2 ]
+  [ "$(git rev-parse feature-one)" = "$work" ]
+  [ "$work" != "$(git rev-parse main)" ]
 }
 
 @test "workspace:new checks out a branch that exists" {

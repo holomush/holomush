@@ -91,7 +91,7 @@ Other test engines: `AllowAllEngine()`, `DenyAllEngine()`, `NewErrorEngine(err)`
 plugins via `setup.PluginSubsystem` → `Manager.LoadAll` (INV-5, INV-WS-1). The
 `test/integration/wholesystem/` census suite (`holomush-0f0f4`) asserts the full
 plugin set loads and the `help` command is registered. Requires binary artifacts
-(`mise run plugin:build-all`; automatic in `mise run test:int`). See
+(`mise run plugin:build:host`; automatic in `mise run test:int`). See
 `site/src/content/docs/contributing/how-to/integration-tests.md#whole-system-plugin-tier-withintreeplugins`
 for the full capability doc.
 

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Route Git changes and serialize local checks across worktrees."""
 
+import contextlib
 import fcntl
 import os
 import signal
@@ -92,17 +93,33 @@ def prep(lane):
                 print("Another pr-prep is running.", file=sys.stderr)
                 return rc
             command = {"fast": "check", "full": "check:full", "docs": "check:docs"}[lane]
-            with subprocess.Popen(
+            child = None
+            received = []
+
+            def send(sig):
+                # The child can be gone already, for example when a signal
+                # arrives after the checks end.
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.killpg(child.pid, sig)
+
+            # The handlers exist before the child does, so a signal that
+            # arrives while the child starts is kept and sent on below.
+            def forward(sig, _frame):
+                if child is None:
+                    received.append(sig)
+                else:
+                    send(sig)
+
+            for sig in (signal.SIGINT, signal.SIGTERM):
+                signal.signal(sig, forward)
+            child = subprocess.Popen(
                 ["mise", "run", "--jobs", "2", command],
                 pass_fds=(lock.fileno(),),
                 start_new_session=True,
-            ) as child:
-
-                def forward(sig, _frame):
-                    os.killpg(child.pid, sig)
-
-                for sig in (signal.SIGINT, signal.SIGTERM):
-                    signal.signal(sig, forward)
+            )
+            with child:
+                for sig in received:
+                    send(sig)
                 rc = child.wait()
                 if rc < 0:
                     rc = 128 - rc
