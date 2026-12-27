@@ -620,10 +620,17 @@ same Go "$(go env GOVERSION)" "go$(awk '$1=="go"{print $2}' go.mod)" go.mod
 same Go "$(go env GOVERSION)" "go$(awk '$1=="go"{print $2}' gorules/go.mod)" gorules/go.mod
 same pnpm "pnpm@$(pnpm --version)" "$(jq -r .packageManager web/package.json)" web/package.json
 same golangci-lint "v$(golangci-lint version --short)" "$(yq .version .custom-gcl.yml)" .custom-gcl.yml
-# A tool with no pin here comes from the host, in any version.
-for tool in go node pnpm bun python uv hk buf cocogitto gofumpt golangci-lint yamlfmt dprint rumdl; do
+# A tool with no pin here comes from the host, in any version. The lock lists
+# every tool that the project installed, so each of them must still have a pin.
+locked=$(sed -n 's/^\[\[tools\.\(.*\)\]\]$/\1/p' mise.lock 2>/dev/null || true)
+[ -n "$locked" ] || {
+  echo "tools:check: mise.lock lists no tool" >&2
+  status=1
+}
+# A tool name holds no space, so the list splits at each line.
+for tool in $locked; do
   awk -v tool="$tool" '/^\[tools\]/{inside=1; next} /^\[/{inside=0} inside && $1==tool && $2=="="{found=1} END{exit !found}' mise.toml || {
-    echo "tools:check: mise.toml pins no $tool" >&2
+    echo "tools:check: mise.toml pins no $(printf '%s' "$tool" | tr -d '"')" >&2
     status=1
   }
 done
