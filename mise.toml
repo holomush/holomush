@@ -607,17 +607,35 @@ run = "git diff --exit-code HEAD -- internal/plugin/luabridge/bindings_gen.go pk
 description = "Check runtime compatibility"
 run = '''
 set -eu
-test "$(bun --version)" = "$(cat site/.bun-version)"
-test "$(go env GOVERSION)" = "go$(awk '$1=="go"{print $2}' go.mod)"
-test "$(go env GOVERSION)" = "go$(awk '$1=="go"{print $2}' gorules/go.mod)"
-test "pnpm@$(pnpm --version)" = "$(jq -r .packageManager web/package.json)"
-test "v$(golangci-lint version --short)" = "$(yq .version .custom-gcl.yml)"
+status=0
+# same <tool> <found> <asked> <file that asks>
+same() {
+  if [ "$2" != "$3" ]; then
+    echo "tools:check: $1 is $2, but $4 asks for $3" >&2
+    status=1
+  fi
+}
+same Bun "$(bun --version)" "$(cat site/.bun-version)" site/.bun-version
+same Go "$(go env GOVERSION)" "go$(awk '$1=="go"{print $2}' go.mod)" go.mod
+same Go "$(go env GOVERSION)" "go$(awk '$1=="go"{print $2}' gorules/go.mod)" gorules/go.mod
+same pnpm "pnpm@$(pnpm --version)" "$(jq -r .packageManager web/package.json)" web/package.json
+same golangci-lint "v$(golangci-lint version --short)" "$(yq .version .custom-gcl.yml)" .custom-gcl.yml
+# Each import of hk.pkl names the hk release twice: in the tag and in the package.
+imports=$(sed -n 's|.*/download/v\([0-9.]*\)/hk@\([0-9.]*\)#.*|\1 \2|p' hk.pkl)
+[ -n "$imports" ] || {
+  echo "tools:check: hk.pkl imports no hk package" >&2
+  status=1
+}
+for version in $(printf '%s\n' $imports | sort -u); do
+  same hk "$(hk --version | awk '{print $2}')" "$version" hk.pkl
+done
 # The project scripts use associative arrays, and their `[[ ]]` guards stop a
 # script only from bash 4.1. The system bash of macOS is 3.2.
 bash -c '((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 401))' || {
   echo "tools:check: the first bash on PATH must be 4.1 or later, found $(bash -c 'echo "$BASH_VERSION"')" >&2
-  exit 1
+  status=1
 }
+exit "$status"
 '''
 
 [tasks."lint:docs-paths-sync"]
