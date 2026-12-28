@@ -132,7 +132,7 @@ services:
       - "16686:16686"
 
   prometheus:
-    image: prom/prometheus:latest@sha256:fa3302279710be2f21a8301ec17a8b4f2301fd829bd113839b3b6b02b6f191a2
+    image: prom/prometheus:latest@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     profiles: [observability]
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
