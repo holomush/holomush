@@ -196,9 +196,12 @@ outbound connection to Cloudflare — nothing connects inbound to 80 or 443.
 
 1. In the Cloudflare dashboard, go to **Zero Trust → Networks → Tunnels**
    and create a new tunnel named `holomush`.
+
 2. Copy the tunnel token (it starts with `eyJh...`).
+
 3. In the tunnel's **Public Hostnames** tab, add a route:
    `mush.example.com → http://gateway:8080`.
+
 4. Set your cloud-init user-data to include these env vars:
 
     ```bash

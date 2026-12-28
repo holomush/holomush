@@ -147,6 +147,7 @@ How the two halves get picked up:
 
 - **Server containers**: Docker Compose auto-reads `.env` from the repo
   root for `${VAR}` interpolation in `compose.yaml` — no extra step.
+
 - **Browser bundle**: Vite reads env vars from the shell environment at
   build time. `.env` values need to be exported to the shell before
   `mise run dev:obs` or `mise run web:dev:obs` runs. Pick whichever exposure
