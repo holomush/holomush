@@ -15,7 +15,8 @@ import * as Sentry from '@sentry/svelte';
 import { captureException, initSentry } from './sentry';
 
 // The SDK is real and only the network is stubbed, so these tests read the
-// envelopes that a browser would send to the relay.
+// envelopes that go to the relay. Under Node the SDK leaves the
+// `ingest_settings` of logs out, so only events show the IP setting here.
 describe('initSentry', () => {
   const sent: { url: string; body: string }[] = [];
 
@@ -31,15 +32,19 @@ describe('initSentry', () => {
         return new Response('{}');
       }),
     );
+    window.history.replaceState({}, '', '/scenes?watch=1&x-user=bob');
     await initSentry();
     captureException(new Error('boom-error'));
     console.warn('boom-warning');
+    // The page load ends by itself after an idle second. End it now.
+    Sentry.getActiveSpan()?.end();
     await Sentry.flush(2000);
   });
 
   afterAll(async () => {
     await Sentry.close();
     vi.unstubAllGlobals();
+    window.history.replaceState({}, '', '/');
   });
 
   const envelopeWith = (text: string) => sent.find((e) => e.body.includes(text));
@@ -54,6 +59,19 @@ describe('initSentry', () => {
 
   it.each(['boom-error', 'boom-warning', 'process.startup'])('reports %s', (text) => {
     expect(envelopeWith(text)).toBeDefined();
+  });
+
+  it('sends the page load as one transaction named by its path', () => {
+    const transaction = envelopeWith('"type":"transaction"');
+    expect(transaction?.body).toContain('process.startup');
+    expect(transaction?.body).toContain('"transaction":"/scenes"');
+    expect(envelopeWith('"type":"span"')).toBeUndefined();
+  });
+
+  it('filters an identifying query parameter and keeps the others', () => {
+    const bodies = sent.map((e) => e.body).join('\n');
+    expect(bodies).toContain('watch=1');
+    expect(bodies).not.toContain('bob');
   });
 
   it('never asks Sentry to record the IP address of a player', () => {

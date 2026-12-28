@@ -85,6 +85,10 @@ export async function initSentry(): Promise<void> {
       // configured project before forwarding, so it isn't an open proxy.
       tunnel: '/api/sentry-relay',
       dataCollection,
+      // One transaction for each page load or navigation, named by its path.
+      // The 11.x default, 'stream', drops the path from the name and reports
+      // each RPC outside a page load as its own span.
+      traceLifecycle: 'static',
       // Logs: on because consoleLoggingIntegration is in the list below. The
       // SDK has no separate flag for logs or metrics since 11.x.
       // Session Replay: intentionally NOT enabled. Adds ~50KB + DOM-PII
@@ -98,7 +102,7 @@ export async function initSentry(): Promise<void> {
         // Forward console.error + console.warn into Sentry's log channel.
         // Narrowed to error/warn to avoid drowning out the signal with
         // info/debug noise that already lives in browser devtools. The
-        // integration is marked @experimental in SDK 10.x — revisit when
+        // integration is marked @experimental in the SDK — revisit when
         // it stabilises.
         Sentry.consoleLoggingIntegration({ levels: ['error', 'warn'] }),
       ],
