@@ -6,7 +6,7 @@
 # from gorules/ (the holomushrules plugin).
 #
 # See docs/superpowers/specs/2026-05-01-go-analysis-migration-design.md §4.5.1.
-version: v2.11.4
+version: v2.16.0
 name: custom-gcl
 destination: ./bin/
 plugins:
