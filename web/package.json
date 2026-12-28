@@ -42,11 +42,11 @@
     "paneforge": "1.0.2",
     "pg": "8.23.1",
     "svelte": "5.63.0",
-    "svelte-check": "4.8.1",
+    "svelte-check": "4.8.2",
     "svelte-sonner": "1.2.3",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
-    "vite": "8.4.4",
+    "vite": "8.4.6",
     "vitest": "4.1.12"
   },
   "type": "module",
