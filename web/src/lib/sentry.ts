@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 HoloMUSH Contributors
 
+import type { ExhaustiveDataCollection } from '@sentry/svelte';
 import { browser } from '$app/env';
 import {
   PUBLIC_SENTRY_DSN,
@@ -8,6 +9,29 @@ import {
   PUBLIC_SENTRY_RELEASE,
   PUBLIC_SENTRY_TRACES_SAMPLE_RATE,
 } from '$app/env/public';
+
+// Header and query parameter names that can identify a player.
+const identifying = ['forwarded', '-ip', 'remote-', 'via', '-user'];
+
+/**
+ * What the SDK may collect. Since 11.x an omitted category is collected,
+ * including the IP address, cookies and request bodies, so every category is
+ * set here. `satisfies` fails the type check when an SDK update adds one.
+ */
+const dataCollection = {
+  userInfo: false,
+  cookies: false,
+  httpHeaders: { request: { deny: identifying }, response: { deny: identifying } },
+  httpBodies: [],
+  urlQueryParams: { deny: identifying },
+  graphQL: { document: false, variables: false },
+  genAI: { inputs: false, outputs: false },
+  mcp: { inputs: false, outputs: false },
+  databaseQueryData: false,
+  queues: false,
+  stackFrameVariables: true,
+  frameContextLines: 7,
+} satisfies ExhaustiveDataCollection;
 
 let initialized = false;
 let capture: ((error: unknown) => void) | null = null;
@@ -60,13 +84,15 @@ export async function initSentry(): Promise<void> {
       // server-side relay validates the inbound envelope's DSN against its
       // configured project before forwarding, so it isn't an open proxy.
       tunnel: '/api/sentry-relay',
-      // Logs: opt in (enableLogs defaults to false). Mirrors the Go-side
-      // `EnableLogs: true`.
-      // Metrics: enableMetrics defaults to true in @sentry/svelte 10.x — no
-      // explicit flag needed.
+      dataCollection,
+      // One transaction for each page load or navigation, named by its path.
+      // The 11.x default, 'stream', drops the path from the name and reports
+      // each RPC outside a page load as its own span.
+      traceLifecycle: 'static',
+      // Logs: on because consoleLoggingIntegration is in the list below. The
+      // SDK has no separate flag for logs or metrics since 11.x.
       // Session Replay: intentionally NOT enabled. Adds ~50KB + DOM-PII
       // implications; can be wired later as a follow-up.
-      enableLogs: true,
       // Sample browser-only — the Go binaries report server spans separately
       // via their own Sentry exporter. PropagateTraceparent ensures Sentry's
       // sentry-trace header rides alongside W3C traceparent so Sentry can
@@ -76,7 +102,7 @@ export async function initSentry(): Promise<void> {
         // Forward console.error + console.warn into Sentry's log channel.
         // Narrowed to error/warn to avoid drowning out the signal with
         // info/debug noise that already lives in browser devtools. The
-        // integration is marked @experimental in SDK 10.x — revisit when
+        // integration is marked @experimental in the SDK — revisit when
         // it stabilises.
         Sentry.consoleLoggingIntegration({ levels: ['error', 'warn'] }),
       ],

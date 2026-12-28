@@ -188,9 +188,10 @@ processes / rebuild the web bundle. No code changes required.
 | ----------------------- | --------------------------------------------- | ------------------------------- |
 | Distributed traces      | All spans (OTLP HTTP via Sentry exporter)     | Browser fetch spans + nav spans |
 | Unhandled errors        | Yes, via `sentry.CaptureException` (partial coverage today) | Yes, browser SDK auto-captures  |
-| Application logs        | OTel-native: `log/slog` → OTel `LoggerProvider` → Sentry OTLP-HTTP (`…/integration/otlp/v1/logs`); gated by `logging.sentry.enabled` + `SENTRY_DSN`. No `sentry.Logger` calls in app code. | Enabled (`enableLogs: true`); `console.error` + `console.warn` auto-forwarded via `consoleLoggingIntegration` |
-| Metrics                 | Not wired (no OTel metrics pipeline today)    | Default-enabled (`enableMetrics: true` is the SDK default in 10.x) |
+| Application logs        | OTel-native: `log/slog` → OTel `LoggerProvider` → Sentry OTLP-HTTP (`…/integration/otlp/v1/logs`); gated by `logging.sentry.enabled` + `SENTRY_DSN`. No `sentry.Logger` calls in app code. | Enabled; `console.error` + `console.warn` auto-forwarded via `consoleLoggingIntegration` |
+| Metrics                 | Not wired (no OTel metrics pipeline today)    | Available, but the app sends none (the SDK sends a metric only when code calls `Sentry.metrics.*`) |
 | Session replay / RUM    | n/a                                           | Not enabled in trial            |
+| Player IP address, cookies, request bodies | Not covered by this setting | Not collected (`dataCollection` in `web/src/lib/sentry.ts`) |
 
 ## Application logs (OTel-native)
 
