@@ -2,9 +2,9 @@
 // Copyright 2026 HoloMUSH Contributors
 
 import { error, isRedirect } from '@sveltejs/kit';
-import { listAdminSections } from '$lib/admin/client';
-import { classifyAdminFailure } from '$lib/connect/errors';
-import type { AdminSectionEntry } from '$lib/stores/adminNavStore';
+import { listAdminSections } from '#lib/admin/client.ts';
+import { classifyAdminFailure } from '#lib/connect/errors.ts';
+import type { AdminSectionEntry } from '#lib/stores/adminNavStore.ts';
 
 export const ssr = false;
 

@@ -3,7 +3,7 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { commandHistory } from '$lib/stores/commandHistoryStore';
+  import { commandHistory } from '#lib/stores/commandHistoryStore.ts';
 
   interface Props {
     onInject: (cmd: string) => void;

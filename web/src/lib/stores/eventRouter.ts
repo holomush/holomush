@@ -5,7 +5,7 @@ import { exits } from './sidebarStore';
 import type { RoomExit } from './sidebarStore';
 import { appendLine, replayActive } from './terminalStore';
 import { applyLocationState } from './sidebarStore';
-import type { GameEvent } from '$lib/connect/holomush/web/v1/web_pb';
+import type { GameEvent } from '#lib/connect/holomush/web/v1/web_pb.ts';
 
 // DisplayTarget values from the GameEvent proto (renamed from EventChannel).
 const DISPLAY_UNSPECIFIED = 0;

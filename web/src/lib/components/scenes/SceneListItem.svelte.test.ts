@@ -3,10 +3,10 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from 'svelte';
-import defaultLight from '$lib/theme/default-light.json';
-import defaultDark from '$lib/theme/default-dark.json';
-import warmDark from '$lib/theme/warm-dark.json';
-import type { WorkspaceScene } from '$lib/scenes/types';
+import defaultLight from '#lib/theme/default-light.json';
+import defaultDark from '#lib/theme/default-dark.json';
+import warmDark from '#lib/theme/warm-dark.json';
+import type { WorkspaceScene } from '#lib/scenes/types.ts';
 
 // SceneListItem derives `isActive` from workspaceStore.selectedSceneId. The real
 // store exposes selectedSceneId only via a getter (mutated by an async,
@@ -16,7 +16,7 @@ const store = vi.hoisted(() => ({
 	unreadBySceneId: {} as Record<string, number>,
 }));
 
-vi.mock('$lib/scenes/workspaceStore.svelte', () => ({
+vi.mock('#lib/scenes/workspaceStore.svelte.ts', () => ({
 	workspaceStore: {
 		get selectedSceneId() {
 			return store.selectedSceneId;

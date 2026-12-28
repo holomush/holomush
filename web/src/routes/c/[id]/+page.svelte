@@ -3,11 +3,11 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { page } from '$app/stores';
-  import PublicProfile from '$lib/components/characters/PublicProfile.svelte';
-  import { getCharacterProfile } from '$lib/characters/client';
-  import { isNotFoundError } from '$lib/connect/errors';
-  import type { PublicCharacter } from '$lib/connect/holomush/characteraccess/v1/characteraccess_pb';
+  import { page } from '$app/state';
+  import PublicProfile from '#lib/components/characters/PublicProfile.svelte';
+  import { getCharacterProfile } from '#lib/characters/client.ts';
+  import { isNotFoundError } from '#lib/connect/errors.ts';
+  import type { PublicCharacter } from '#lib/connect/holomush/characteraccess/v1/characteraccess_pb.ts';
 
   /*
     The first route the app serves outside `(authed)` — a sibling of `login` and
@@ -31,7 +31,7 @@
     sat on, which is what makes it an oracle for which profiles are populated.
   */
 
-  const id = $derived($page.params.id ?? '');
+  const id = $derived(page.params.id ?? '');
 
   let loading = $state(true);
   let character = $state<PublicCharacter | undefined>(undefined);

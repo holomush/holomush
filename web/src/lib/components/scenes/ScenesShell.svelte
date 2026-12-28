@@ -16,22 +16,21 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { goto } from '$app/navigation';
-  import { get } from 'svelte/store';
   import {
     Sheet,
     SheetContent,
     SheetHeader,
     SheetTitle,
     SheetDescription,
-  } from '$lib/components/ui/sheet/index.js';
-  import { workspaceStore } from '$lib/scenes/workspaceStore.svelte';
-  import { createSceneOpen, openCreateScene } from '$lib/scenes/createSceneBridge';
-  import SceneListItem from '$lib/components/scenes/SceneListItem.svelte';
-  import SceneContextRail from '$lib/components/scenes/SceneContextRail.svelte';
-  import CreateSceneSheet from '$lib/components/scenes/CreateSceneSheet.svelte';
-  import * as Resizable from '$lib/components/ui/resizable';
+  } from '#lib/components/ui/sheet/index.js';
+  import { workspaceStore } from '#lib/scenes/workspaceStore.svelte.ts';
+  import { createSceneOpen, openCreateScene } from '#lib/scenes/createSceneBridge.ts';
+  import SceneListItem from '#lib/components/scenes/SceneListItem.svelte';
+  import SceneContextRail from '#lib/components/scenes/SceneContextRail.svelte';
+  import CreateSceneSheet from '#lib/components/scenes/CreateSceneSheet.svelte';
+  import * as Resizable from '#lib/components/ui/resizable/index.ts';
   import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from '@lucide/svelte';
   import {
     uiPrefs,
@@ -39,9 +38,9 @@
     toggleScenesRail,
     setScenesListHidden,
     setScenesRailHidden,
-  } from '$lib/stores/uiPrefsStore';
-  import { isDesktop } from '$lib/hooks/mediaQuery.svelte';
-  import { cn } from '$lib/utils';
+  } from '#lib/stores/uiPrefsStore.ts';
+  import { isDesktop } from '#lib/hooks/mediaQuery.svelte.ts';
+  import { cn } from '#lib/utils.ts';
   import type { PaneAPI } from 'paneforge';
 
   type Character = { characterId: string; name?: string; characterName?: string };
@@ -173,7 +172,7 @@
     sceneListSheetOpen = false;
     // Selecting a live scene from a sub-route (browse / archive / a read view)
     // returns to the index so its log + composer render in the center column.
-    if (get(page).url.pathname !== '/scenes') {
+    if (page.url.pathname !== '/scenes') {
       goto('/scenes');
     }
   }
@@ -212,14 +211,14 @@
   $effect(() => {
     if (!refreshed) return;
     const targetId =
-      $page.url.searchParams.get('watch') ?? $page.url.searchParams.get('join');
+      page.url.searchParams.get('watch') ?? page.url.searchParams.get('join');
     if (!targetId) return;
     const target = [...workspaceStore.myScenes, ...workspaceStore.watching].find(
       (s) => s.sceneId === targetId,
     );
     const actingCharId = target?.asCharacterId ?? (data.characters ?? [])[0]?.characterId ?? '';
     workspaceStore.select(targetId, playerSessionId, actingCharId);
-    goto('/scenes', { replaceState: true });
+    goto('/scenes', { replace: true });
   });
 </script>
 

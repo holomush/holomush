@@ -4,12 +4,12 @@
 -->
 <script lang="ts">
   import { createClient } from '@connectrpc/connect';
-  import { WebService } from '$lib/connect/holomush/web/v1/web_pb';
-  import { transport } from '$lib/transport';
-  import { Button } from '$lib/components/ui/button';
-  import * as Card from '$lib/components/ui/card';
-  import { Input } from '$lib/components/ui/input';
-  import { Label } from '$lib/components/ui/label';
+  import { WebService } from '#lib/connect/holomush/web/v1/web_pb.ts';
+  import { transport } from '#lib/transport.ts';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import * as Card from '#lib/components/ui/card/index.ts';
+  import { Input } from '#lib/components/ui/input/index.ts';
+  import { Label } from '#lib/components/ui/label/index.ts';
 
   const client = createClient(WebService, transport);
 

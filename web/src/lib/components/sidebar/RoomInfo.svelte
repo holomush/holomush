@@ -3,7 +3,7 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { location } from '$lib/stores/sidebarStore';
+  import { location } from '#lib/stores/sidebarStore.ts';
 </script>
 
 {#if $location}

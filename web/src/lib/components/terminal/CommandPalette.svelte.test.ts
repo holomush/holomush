@@ -4,8 +4,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, unmount, tick } from 'svelte';
 import CommandPalette from './CommandPalette.svelte';
-import { authState } from '$lib/stores/authStore';
-import { openPalette, closePalette } from '$lib/stores/uiPrefsStore';
+import { authState } from '#lib/stores/authStore.ts';
+import { openPalette, closePalette } from '#lib/stores/uiPrefsStore.ts';
 
 // themeStore reads localStorage/matchMedia at module load — before test-setup's
 // beforeEach polyfill runs. Hoist a stub so the module evaluates. Same pattern

@@ -3,8 +3,8 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import * as AlertDialog from '$lib/components/ui/alert-dialog';
-  import * as Alert from '$lib/components/ui/alert';
+  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
+  import * as Alert from '#lib/components/ui/alert/index.ts';
 
   /**
    * The one confirmation both lifecycle transitions route through, from both

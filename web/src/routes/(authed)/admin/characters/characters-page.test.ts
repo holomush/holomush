@@ -7,8 +7,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConnectError, Code } from '@connectrpc/connect';
-import type { AdminSectionEntry } from '$lib/stores/adminNavStore';
-import type { CharacterPage } from '$lib/admin/client';
+import type { AdminSectionEntry } from '#lib/stores/adminNavStore.ts';
+import type { CharacterPage } from '#lib/admin/client.ts';
 
 /**
  * A plain mutable holder, not a vi.fn: vitest 4.1.10's mock-result tracking
@@ -18,8 +18,8 @@ const impl = vi.hoisted(() => ({
   list: null as unknown as () => Promise<CharacterPage>,
 }));
 
-vi.mock('$lib/admin/client', async (importActual) => {
-  const actual = await importActual<typeof import('$lib/admin/client')>();
+vi.mock('#lib/admin/client.ts', async (importActual) => {
+  const actual = await importActual<typeof import('#lib/admin/client.ts')>();
   return { ...actual, listAdminCharacters: () => impl.list() };
 });
 

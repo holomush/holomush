@@ -3,13 +3,13 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { byteCount } from '$lib/text/byteCount';
+  import { byteCount } from '#lib/text/byteCount.ts';
 
   /**
    * The per-field remaining-budget counter, measured in BYTES because the
    * server's cap is in bytes.
    *
-   * The arithmetic lives in $lib/text/byteCount and is imported rather than
+   * The arithmetic lives in #lib/text/byteCount and is imported rather than
    * restated: the admin edit Sheet is a SECOND editor for the same fields
    * against the same server caps, and two copies of a security-adjacent
    * counting expression are two things that can start disagreeing. That

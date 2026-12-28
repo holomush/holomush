@@ -2,7 +2,7 @@
 // Copyright 2026 HoloMUSH Contributors
 
 import { error } from '@sveltejs/kit';
-import type { AdminSectionEntry } from '$lib/stores/adminNavStore';
+import type { AdminSectionEntry } from '#lib/stores/adminNavStore.ts';
 
 export const ssr = false;
 

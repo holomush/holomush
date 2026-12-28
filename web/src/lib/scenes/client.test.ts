@@ -17,7 +17,7 @@ vi.mock('@connectrpc/connect', () => ({
 		webGetPublishedScene,
 	}),
 }));
-vi.mock('$lib/transport', () => ({ transport: {} }));
+vi.mock('#lib/transport.ts', () => ({ transport: {} }));
 
 import {
 	startScenePublish,

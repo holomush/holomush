@@ -4,18 +4,18 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import type { PageData } from './$types';
-  import PoseCard from '$lib/components/scenes/PoseCard.svelte';
-  import { getPublicSceneArchive, downloadPublicSceneArchive, getScene, exportScene } from '$lib/scenes/client';
-  import { jsonlToLogEntries } from '$lib/scenes/types';
-  import { downloadBlob } from '$lib/scenes/download';
-  import type { LogEntry } from '$lib/scenes/types';
+  import PoseCard from '#lib/components/scenes/PoseCard.svelte';
+  import { getPublicSceneArchive, downloadPublicSceneArchive, getScene, exportScene } from '#lib/scenes/client.ts';
+  import { jsonlToLogEntries } from '#lib/scenes/types.ts';
+  import { downloadBlob } from '#lib/scenes/download.ts';
+  import type { LogEntry } from '#lib/scenes/types.ts';
 
   let { data }: { data: PageData } = $props();
 
   // Route param — could be a scene ID or a published-scene ID (publication attempt ID).
-  let id = $derived($page.params.id);
+  let id = $derived(page.params.id);
   let sessionId = $derived(data.playerId ?? '');
   // Use first character's ID as "act as" selector for participant-gated RPCs.
   let characterId = $derived((data.characters?.[0] as { characterId?: string })?.characterId ?? '');

@@ -12,7 +12,7 @@ let state: Record<string, unknown>;
 // the plain `state` object is NOT reactive, so mutating a plain field would not
 // re-fire the component's effect.
 let activeAttemptId = $state('');
-vi.mock('$lib/scenes/publishStore.svelte', () => ({
+vi.mock('#lib/scenes/publishStore.svelte.ts', () => ({
 	publishStore: new Proxy(
 		{},
 		{ get: (_t, k) => (k === 'activeAttemptId' ? activeAttemptId : state[k as string]) },
@@ -24,7 +24,7 @@ const { castVoteAction, withdrawAction } = vi.hoisted(() => ({
 	castVoteAction: vi.fn(async () => {}),
 	withdrawAction: vi.fn(async () => {}),
 }));
-vi.mock('$lib/scenes/publishFlow', () => ({ castVoteAction, withdrawAction }));
+vi.mock('#lib/scenes/publishFlow.ts', () => ({ castVoteAction, withdrawAction }));
 
 function renderPanel(props: { characterId?: string; isOwner?: boolean } = {}) {
 	const target = document.createElement('div');

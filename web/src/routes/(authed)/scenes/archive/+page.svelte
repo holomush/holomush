@@ -5,9 +5,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { PageData } from './$types';
-  import { Badge } from '$lib/components/ui/badge';
-  import { listPublishedScenes } from '$lib/scenes/client';
-  import type { PublicSceneArchive } from '$lib/connect/holomush/scene/v1/scene_pb';
+  import { Badge } from '#lib/components/ui/badge/index.ts';
+  import { listPublishedScenes } from '#lib/scenes/client.ts';
+  import type { PublicSceneArchive } from '#lib/connect/holomush/scene/v1/scene_pb.ts';
 
   let { data }: { data: PageData } = $props();
   let sessionId = $derived(data.playerId ?? '');

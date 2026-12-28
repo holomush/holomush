@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import CharacterPortrait from './CharacterPortrait.svelte';
-  import type { ProfileImage } from '$lib/connect/holomush/characteraccess/v1/characteraccess_pb';
+  import type { ProfileImage } from '#lib/connect/holomush/characteraccess/v1/characteraccess_pb.ts';
 
   /**
    * Renders the media a profile carried — the single `profile.image.primary`

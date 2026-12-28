@@ -21,7 +21,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import ProfileMedia from './ProfileMedia.svelte';
 import CharacterPortrait from './CharacterPortrait.svelte';
-import type { ProfileImage } from '$lib/connect/holomush/characteraccess/v1/characteraccess_pb';
+import type { ProfileImage } from '#lib/connect/holomush/characteraccess/v1/characteraccess_pb.ts';
 
 function image(p: Partial<ProfileImage>): ProfileImage {
 	return {

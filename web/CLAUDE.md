@@ -6,7 +6,7 @@ Instructions for working with the HoloMUSH web client (SvelteKit).
 
 | Layer | Technology |
 | --- | --- |
-| Framework | SvelteKit 2, Svelte 5 |
+| Framework | SvelteKit 3, Svelte 5 |
 | Components | shadcn-svelte (nova style) on bits-ui headless primitives |
 | Styling | Tailwind CSS v4 (layout/spacing), CSS custom properties (theming) |
 | Build | Vite, pnpm |
@@ -116,7 +116,7 @@ pnpm dlx shadcn-svelte@latest add <component-name>
 Terminal renderers and game-state displays are custom. They MUST follow
 shadcn conventions:
 
-- Use `cn()` utility from `$lib/utils` for conditional classes
+- Use `cn()` utility from `#lib/utils.ts` for conditional classes
 - Pull colors from `var(--color-*)` or `var(--mush-*)` tokens
 - Expose a `class` prop for extension
 

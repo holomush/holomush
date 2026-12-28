@@ -3,11 +3,11 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { cn } from '$lib/utils.js';
-  import { Button } from '$lib/components/ui/button/index.js';
-  import { Input } from '$lib/components/ui/input/index.js';
-  import { Label } from '$lib/components/ui/label/index.js';
-  import { submitCreateScene } from '$lib/scenes/createFlow';
+  import { cn } from '#lib/utils.js';
+  import { Button } from '#lib/components/ui/button/index.js';
+  import { Input } from '#lib/components/ui/input/index.js';
+  import { Label } from '#lib/components/ui/label/index.js';
+  import { submitCreateScene } from '#lib/scenes/createFlow.ts';
 
   let {
     characters = [],

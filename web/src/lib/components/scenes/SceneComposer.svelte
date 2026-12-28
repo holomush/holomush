@@ -3,12 +3,12 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { cn } from '$lib/utils.js';
-  import { Button } from '$lib/components/ui/button/index.js';
-  import type { WorkspaceScene } from '$lib/scenes/types';
-  import { sendSceneCommand } from '$lib/scenes/client';
-  import { ensureSession, awaitConnectionId } from '$lib/scenes/altSessions.svelte';
-  import { workspaceStore } from '$lib/scenes/workspaceStore.svelte';
+  import { cn } from '#lib/utils.js';
+  import { Button } from '#lib/components/ui/button/index.js';
+  import type { WorkspaceScene } from '#lib/scenes/types.ts';
+  import { sendSceneCommand } from '#lib/scenes/client.ts';
+  import { ensureSession, awaitConnectionId } from '#lib/scenes/altSessions.svelte.ts';
+  import { workspaceStore } from '#lib/scenes/workspaceStore.svelte.ts';
 
   let {
     scene,

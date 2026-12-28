@@ -3,7 +3,7 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import type { LogEntry } from '$lib/scenes/types';
+  import type { LogEntry } from '#lib/scenes/types.ts';
 
   /**
    * OocLine renders a single OOC log entry as a dim italic line.

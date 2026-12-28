@@ -5,10 +5,10 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { goto } from '$app/navigation';
-  import { client, listMyCharacters, setDefaultCharacter } from '$lib/characters/client';
-  import { takeCreatedNotice, type CreatedNotice } from '$lib/characters/createdNotice';
-  import { setCharacterSession } from '$lib/stores/authStore';
-  import CharacterRoster from '$lib/components/characters/CharacterRoster.svelte';
+  import { client, listMyCharacters, setDefaultCharacter } from '#lib/characters/client.ts';
+  import { takeCreatedNotice, type CreatedNotice } from '#lib/characters/createdNotice.ts';
+  import { setCharacterSession } from '#lib/stores/authStore.ts';
+  import CharacterRoster from '#lib/components/characters/CharacterRoster.svelte';
 
   /**
    * The owner roster. It owns exactly four things — the two fetches, their

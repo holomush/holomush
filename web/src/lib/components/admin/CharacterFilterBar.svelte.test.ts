@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import CharacterFilterBar from './CharacterFilterBar.svelte';
-import { ADMIN_STATUS_FILTERS, type CharacterStatusFilter } from '$lib/admin/client';
+import { ADMIN_STATUS_FILTERS, type CharacterStatusFilter } from '#lib/admin/client.ts';
 
 type Props = {
   term?: string;

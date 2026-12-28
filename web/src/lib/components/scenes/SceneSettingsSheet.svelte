@@ -5,7 +5,7 @@
 <script lang="ts">
   import {
     Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
-  } from '$lib/components/ui/sheet/index.js';
+  } from '#lib/components/ui/sheet/index.js';
   import SceneSettingsForm from './SceneSettingsForm.svelte';
 
   let { open = $bindable(false), sceneId, characterId }: {

@@ -11,7 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import { ConnectError, Code } from '@connectrpc/connect';
-import type { CharacterPage, CharacterRow } from '$lib/admin/client';
+import type { CharacterPage, CharacterRow } from '#lib/admin/client.ts';
 
 /**
  * The two RPC wrappers are replaced with PLAIN MUTABLE HOLDERS rather than
@@ -39,8 +39,8 @@ const impl = vi.hoisted(() => ({
   undo: null as null | (() => void),
 }));
 
-vi.mock('$lib/admin/client', async (importActual) => {
-  const actual = await importActual<typeof import('$lib/admin/client')>();
+vi.mock('#lib/admin/client.ts', async (importActual) => {
+  const actual = await importActual<typeof import('#lib/admin/client.ts')>();
   return {
     ...actual,
     listAdminCharacters: (q: unknown) => {

@@ -2,12 +2,12 @@
 // Copyright 2026 HoloMUSH Contributors
 
 import { createClient } from '@connectrpc/connect';
-import { WebService } from '$lib/connect/holomush/web/v1/web_pb';
-import { transport } from '$lib/transport';
-import { clearAuth, setPlayerProfile } from '$lib/stores/authStore';
-import { listContent } from '$lib/stores/contentStore';
-import type { ContentItem } from '$lib/stores/contentStore';
-import { isStaleSession } from '$lib/util/stale';
+import { WebService } from '#lib/connect/holomush/web/v1/web_pb.ts';
+import { transport } from '#lib/transport.ts';
+import { clearAuth, setPlayerProfile } from '#lib/stores/authStore.ts';
+import { listContent } from '#lib/stores/contentStore.ts';
+import type { ContentItem } from '#lib/stores/contentStore.ts';
+import { isStaleSession } from '#lib/util/stale.ts';
 import type { PageLoad } from './$types';
 
 export const ssr = false;

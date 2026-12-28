@@ -43,7 +43,7 @@ vi.mock('@connectrpc/connect', () => ({
 	}),
 }));
 
-vi.mock('$lib/transport', () => ({ transport: {} }));
+vi.mock('#lib/transport.ts', () => ({ transport: {} }));
 
 import {
 	getCharacterProfile,

@@ -3,7 +3,7 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { linkUrls } from '$lib/util/urlLinker';
+  import { linkUrls } from '#lib/util/urlLinker.ts';
 
   interface Props {
     event: {

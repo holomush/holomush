@@ -2,12 +2,12 @@
 // Copyright 2026 HoloMUSH Contributors
 
 import { createClient } from '@connectrpc/connect';
-import { WebService } from '$lib/connect/holomush/web/v1/web_pb';
-import { transport } from '$lib/transport';
+import { WebService } from '#lib/connect/holomush/web/v1/web_pb.ts';
+import { transport } from '#lib/transport.ts';
 
 /**
  * Singleton Connect client for the web client's character layer — the single
- * entry point every character surface calls, mirroring $lib/scenes/client.ts.
+ * entry point every character surface calls, mirroring #lib/scenes/client.ts.
  *
  * NO WRAPPER BELOW PASSES A SESSION TOKEN. CookieMiddleware injects
  * X-Session-Token on every request and the gateway lifts the caller's identity

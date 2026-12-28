@@ -9,8 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import { ConnectError, Code } from '@connectrpc/connect';
 import EditCharacterSheet, { ADMIN_EDITABLE_FIELDS } from './EditCharacterSheet.svelte';
-import { DESKTOP_MEDIA_QUERY } from '$lib/hooks/mediaQuery.svelte';
-import type { CharacterDetail, CharacterRow } from '$lib/admin/client';
+import { DESKTOP_MEDIA_QUERY } from '#lib/hooks/mediaQuery.svelte.ts';
+import type { CharacterDetail, CharacterRow } from '#lib/admin/client.ts';
 
 const CREATED = 1_700_000_000_000_000_000n;
 

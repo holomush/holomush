@@ -3,7 +3,7 @@
 // Copyright 2026 HoloMUSH Contributors
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount, unmount } from 'svelte';
-import { clearFooter } from '$lib/stores/footerBridge';
+import { clearFooter } from '#lib/stores/footerBridge.ts';
 import ShellFooter from './ShellFooter.svelte';
 
 afterEach(() => {

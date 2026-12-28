@@ -14,7 +14,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { ControlSignal } from '$lib/connect/holomush/web/v1/web_pb';
+import { ControlSignal } from '#lib/connect/holomush/web/v1/web_pb.ts';
 
 // ── fake streamEvents infrastructure ─────────────────────────────────────────
 
@@ -79,7 +79,7 @@ async function loadWithManyQueues(queues: FakeFrame[][]) {
 	vi.doMock('./workspaceStore.svelte', () => ({
 		workspaceStore: { bumpUnread: vi.fn(), ingestEvent: vi.fn() },
 	}));
-	vi.doMock('$lib/util/stale', () => ({ isStaleSession: vi.fn().mockReturnValue(false) }));
+	vi.doMock('#lib/util/stale.ts', () => ({ isStaleSession: vi.fn().mockReturnValue(false) }));
 	const mod = await import('./altSessions.svelte');
 	return { mod, streamEvents };
 }
@@ -165,7 +165,7 @@ describe('altSessions stream loop and reconnect', () => {
 		vi.doMock('./workspaceStore.svelte', () => ({
 			workspaceStore: { bumpUnread: vi.fn(), ingestEvent: vi.fn() },
 		}));
-		vi.doMock('$lib/util/stale', () => ({ isStaleSession: vi.fn().mockReturnValue(false) }));
+		vi.doMock('#lib/util/stale.ts', () => ({ isStaleSession: vi.fn().mockReturnValue(false) }));
 		const mod = await import('./altSessions.svelte');
 
 		await mod.ensureSession('CHAR_TIMEOUT');

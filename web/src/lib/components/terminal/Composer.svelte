@@ -10,7 +10,7 @@
     closeComposer,
     setComposerPos,
     setComposerSize,
-  } from '$lib/stores/uiPrefsStore';
+  } from '#lib/stores/uiPrefsStore.ts';
 
   interface Props {
     draft: string;

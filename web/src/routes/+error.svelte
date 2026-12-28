@@ -15,8 +15,8 @@
 -->
 <script lang="ts">
   import CompassIcon from '@lucide/svelte/icons/compass';
-  import { authState } from '$lib/stores/authStore';
-  import { visibleSections } from '$lib/nav/sections';
+  import { authState } from '#lib/stores/authStore.ts';
+  import { visibleSections } from '#lib/nav/sections.ts';
 
   // The auth store starts unresolved and every resolution path — registered
   // player AND guest — goes through setPlayerProfile, which sets

@@ -5,7 +5,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import ByteCounter from './ByteCounter.svelte';
-  import { isAbortedError } from '$lib/connect/errors';
+  import { isAbortedError } from '#lib/connect/errors.ts';
 
   /**
    * One authoring section: its own fields, its own Save, its own status region
@@ -33,7 +33,7 @@
    * register/+page.svelte idiom (`e instanceof Error ? e.message : …`) is
    * exactly the shape that leaks them, which is why it is not used here.
    *
-   * CLASSIFICATION LIVES IN $lib/connect/errors. This file imports a predicate
+   * CLASSIFICATION LIVES IN #lib/connect/errors. This file imports a predicate
    * and never inspects a status code itself: a second place that knows how a
    * refusal is spelled is a second place that can start disagreeing about it.
    */

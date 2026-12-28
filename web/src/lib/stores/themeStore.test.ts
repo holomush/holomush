@@ -30,11 +30,11 @@ vi.hoisted(() => {
 });
 
 import { themeToCssVars } from './themeStore';
-import type { ThemeColors } from '$lib/theme/types';
-import defaultDark from '$lib/theme/default-dark.json';
-import defaultLight from '$lib/theme/default-light.json';
-import warmDark from '$lib/theme/warm-dark.json';
-import warmLight from '$lib/theme/warm-light.json';
+import type { ThemeColors } from '#lib/theme/types.ts';
+import defaultDark from '#lib/theme/default-dark.json';
+import defaultLight from '#lib/theme/default-light.json';
+import warmDark from '#lib/theme/warm-dark.json';
+import warmLight from '#lib/theme/warm-light.json';
 
 const builtInThemes = [
   ['default-dark', defaultDark],

@@ -3,8 +3,8 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import CreateCharacterForm from '$lib/components/characters/CreateCharacterForm.svelte';
-  import { submitCreateCharacter } from '$lib/characters/createFlow';
+  import CreateCharacterForm from '#lib/components/characters/CreateCharacterForm.svelte';
+  import { submitCreateCharacter } from '#lib/characters/createFlow.ts';
 
   /**
    * The creation route (D-87).

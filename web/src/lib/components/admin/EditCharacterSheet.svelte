@@ -3,7 +3,7 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts" module>
-  import { adminWireField } from '$lib/admin/client';
+  import { adminWireField } from '#lib/admin/client.ts';
 
   /**
    * One editable path: its mask path, the flat request field the wire carries
@@ -105,14 +105,14 @@
 
 <script lang="ts">
   import { untrack } from 'svelte';
-  import * as Sheet from '$lib/components/ui/sheet';
-  import * as Field from '$lib/components/ui/field';
-  import * as Alert from '$lib/components/ui/alert';
-  import { Skeleton } from '$lib/components/ui/skeleton';
-  import { byteCount } from '$lib/text/byteCount';
-  import { isAbortedError } from '$lib/connect/errors';
-  import { isDesktop } from '$lib/hooks/mediaQuery.svelte';
-  import { getAdminCharacter, type CharacterDetail, type CharacterRow } from '$lib/admin/client';
+  import * as Sheet from '#lib/components/ui/sheet/index.ts';
+  import * as Field from '#lib/components/ui/field/index.ts';
+  import * as Alert from '#lib/components/ui/alert/index.ts';
+  import { Skeleton } from '#lib/components/ui/skeleton/index.ts';
+  import { byteCount } from '#lib/text/byteCount.ts';
+  import { isAbortedError } from '#lib/connect/errors.ts';
+  import { isDesktop } from '#lib/hooks/mediaQuery.svelte.ts';
+  import { getAdminCharacter, type CharacterDetail, type CharacterRow } from '#lib/admin/client.ts';
 
   /**
    * The admin edit surface: two groups, a transition picker, a visible mask,

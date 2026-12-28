@@ -5,20 +5,20 @@
 <script lang="ts">
   import { createClient } from '@connectrpc/connect';
   import { onDestroy } from 'svelte';
-  import { WebService } from '$lib/connect/holomush/web/v1/web_pb';
-  import { transport } from '$lib/transport';
-  import { uiPrefs } from '$lib/stores/uiPrefsStore';
-  import { setFooter, clearFooter } from '$lib/stores/footerBridge';
+  import { WebService } from '#lib/connect/holomush/web/v1/web_pb.ts';
+  import { transport } from '#lib/transport.ts';
+  import { uiPrefs } from '#lib/stores/uiPrefsStore.ts';
+  import { setFooter, clearFooter } from '#lib/stores/footerBridge.ts';
   import {
     pushCommand,
     navigatePrev,
     navigateNext,
     resetNav,
     seedCommands,
-  } from '$lib/stores/commandHistoryStore';
+  } from '#lib/stores/commandHistoryStore.ts';
   import ModeChip from './ModeChip.svelte';
   import { resolveComposerChip } from './composerChip';
-  import { commandList, fetchCommandList } from '$lib/stores/commandListStore';
+  import { commandList, fetchCommandList } from '#lib/stores/commandListStore.ts';
 
   interface Props {
     sessionId: string;

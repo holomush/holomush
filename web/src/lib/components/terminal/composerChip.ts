@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 HoloMUSH Contributors
 
-import type { CommandListState } from '$lib/stores/commandListStore';
+import type { CommandListState } from '#lib/stores/commandListStore.ts';
 
 export type ChipKind = 'say' | 'pose' | 'ooc' | 'command';
 export interface ComposerChip {

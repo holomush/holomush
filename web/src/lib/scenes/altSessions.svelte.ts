@@ -30,10 +30,10 @@
  * next reconnect/ensureSession can await again.
  */
 
-import { ControlSignal } from '$lib/connect/holomush/web/v1/web_pb';
+import { ControlSignal } from '#lib/connect/holomush/web/v1/web_pb.ts';
 import { client } from './client';
 import { workspaceStore } from './workspaceStore.svelte';
-import { isStaleSession } from '$lib/util/stale';
+import { isStaleSession } from '#lib/util/stale.ts';
 
 export const AWAIT_CONNECTION_TIMEOUT_MS = 10_000;
 const RECONNECT_FLOOR_MS = 1_000;

@@ -38,7 +38,7 @@ const (
 	//
 	//   2. SvelteKit emits a <meta http-equiv="content-security-policy"> tag in the
 	//      prerendered HTML (configured via `csp: { mode: 'hash' }` in
-	//      web/svelte.config.js) carrying default-src/script-src/style-src/img-src/
+	//      web/vite.config.ts) carrying default-src/script-src/style-src/img-src/
 	//      connect-src, where script-src includes the per-build sha256 hashes of
 	//      SvelteKit's inline hydration bootstrap.
 	//

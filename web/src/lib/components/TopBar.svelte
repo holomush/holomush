@@ -4,29 +4,29 @@
 -->
 <script lang="ts">
   import { LogOut, ArrowLeftRight, Palette, PanelRightOpen, Command as CommandIcon, Menu } from '@lucide/svelte';
-  import { page } from '$app/stores';
-  import { authState, clearAuth } from '$lib/stores/authStore';
+  import { page } from '$app/state';
+  import { authState, clearAuth } from '#lib/stores/authStore.ts';
   import {
     activeTheme,
     themePreferences,
     setTheme,
     setTerminalBlackBackground,
     getAvailableThemes,
-  } from '$lib/stores/themeStore';
-  import { location } from '$lib/stores/sidebarStore';
-  import { connectionStatus } from '$lib/stores/connectionStore';
-  import { toggleSidebar } from '$lib/stores/uiPrefsStore';
-  import { toggleMobileNav } from '$lib/stores/mobileNavStore';
+  } from '#lib/stores/themeStore.ts';
+  import { location } from '#lib/stores/sidebarStore.ts';
+  import { connectionStatus } from '#lib/stores/connectionStore.ts';
+  import { toggleSidebar } from '#lib/stores/uiPrefsStore.ts';
+  import { toggleMobileNav } from '#lib/stores/mobileNavStore.ts';
   import { createClient } from '@connectrpc/connect';
-  import { WebService } from '$lib/connect/holomush/web/v1/web_pb';
-  import { transport } from '$lib/transport';
+  import { WebService } from '#lib/connect/holomush/web/v1/web_pb.ts';
+  import { transport } from '#lib/transport.ts';
   import { goto } from '$app/navigation';
-  import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
-  import defaultDark from '$lib/theme/default-dark.json';
-  import defaultLight from '$lib/theme/default-light.json';
-  import warmDark from '$lib/theme/warm-dark.json';
-  import warmLight from '$lib/theme/warm-light.json';
-  import type { Theme } from '$lib/theme/types';
+  import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.ts';
+  import defaultDark from '#lib/theme/default-dark.json';
+  import defaultLight from '#lib/theme/default-light.json';
+  import warmDark from '#lib/theme/warm-dark.json';
+  import warmLight from '#lib/theme/warm-light.json';
+  import type { Theme } from '#lib/theme/types.ts';
 
   const themeData: Record<string, Theme> = {
     'default-dark': defaultDark as Theme,
@@ -40,7 +40,7 @@
   let isAuthed = $derived($authState.isPlayerAuthenticated || !!$authState.sessionId);
 
   let themeId = $derived($themePreferences.themeId);
-  let onTerminal = $derived($page.route.id?.includes('/terminal') ?? false);
+  let onTerminal = $derived(page.route.id?.includes('/terminal') ?? false);
 
   async function handleLogout() {
     try { await client.webLogout({}); } catch { /* best effort */ }

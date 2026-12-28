@@ -5,7 +5,7 @@
 <script lang="ts">
   import { ConnectError } from '@connectrpc/connect';
   import ByteCounter from './ByteCounter.svelte';
-  import { isAlreadyExistsError, isInvalidArgumentError } from '$lib/connect/errors';
+  import { isAlreadyExistsError, isInvalidArgumentError } from '#lib/connect/errors.ts';
 
   /**
    * The six-field creation card: one section, one Save, submit-and-report.

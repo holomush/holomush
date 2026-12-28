@@ -22,8 +22,8 @@ import {
 	type WebCastPublishSceneVoteRequest,
 	type WebWithdrawScenePublishRequest,
 	type WebGetPublishedSceneRequest,
-} from '$lib/connect/holomush/web/v1/web_pb';
-import { transport } from '$lib/transport';
+} from '#lib/connect/holomush/web/v1/web_pb.ts';
+import { transport } from '#lib/transport.ts';
 
 /** Singleton Connect client for the web client scenes layer. */
 export const client = createClient(WebService, transport);

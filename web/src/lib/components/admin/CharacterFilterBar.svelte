@@ -4,8 +4,8 @@
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import * as Select from '$lib/components/ui/select';
-  import { ADMIN_STATUS_FILTERS, type CharacterStatusFilter } from '$lib/admin/client';
+  import * as Select from '#lib/components/ui/select/index.ts';
+  import { ADMIN_STATUS_FILTERS, type CharacterStatusFilter } from '#lib/admin/client.ts';
 
   /**
    * Two controls, and only two.

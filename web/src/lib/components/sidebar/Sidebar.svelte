@@ -3,7 +3,7 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { uiPrefs } from '$lib/stores/uiPrefsStore';
+  import { uiPrefs } from '#lib/stores/uiPrefsStore.ts';
   import RoomInfo from './RoomInfo.svelte';
   import ExitList from './ExitList.svelte';
   import PresenceList from './PresenceList.svelte';

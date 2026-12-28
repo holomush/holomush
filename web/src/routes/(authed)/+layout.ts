@@ -3,9 +3,9 @@
 
 import { isRedirect, redirect } from '@sveltejs/kit';
 import { createClient } from '@connectrpc/connect';
-import { WebService } from '$lib/connect/holomush/web/v1/web_pb';
-import { transport } from '$lib/transport';
-import { clearAuth, setPlayerProfile, restoreSession } from '$lib/stores/authStore';
+import { WebService } from '#lib/connect/holomush/web/v1/web_pb.ts';
+import { transport } from '#lib/transport.ts';
+import { clearAuth, setPlayerProfile, restoreSession } from '#lib/stores/authStore.ts';
 
 export const ssr = false;
 

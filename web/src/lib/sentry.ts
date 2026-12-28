@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 HoloMUSH Contributors
 
-import { browser } from '$app/environment';
-import { env } from '$env/dynamic/public';
+import { browser } from '$app/env';
+import {
+  PUBLIC_SENTRY_DSN,
+  PUBLIC_SENTRY_ENVIRONMENT,
+  PUBLIC_SENTRY_RELEASE,
+  PUBLIC_SENTRY_TRACES_SAMPLE_RATE,
+} from '$app/env/public';
 
 let initialized = false;
 
@@ -17,10 +22,10 @@ let initialized = false;
  */
 export async function initSentry(): Promise<void> {
   if (!browser || initialized) return;
-  const dsn = env.PUBLIC_SENTRY_DSN;
+  const dsn = PUBLIC_SENTRY_DSN;
   if (!dsn) return;
 
-  const rawRate = env.PUBLIC_SENTRY_TRACES_SAMPLE_RATE;
+  const rawRate = PUBLIC_SENTRY_TRACES_SAMPLE_RATE;
   // Guard against NaN — non-numeric input would propagate through
   // Math.min/Math.max and end up as Sentry's "sample nothing" signal,
   // silently disabling browser tracing. Treat any non-finite value as
@@ -29,8 +34,8 @@ export async function initSentry(): Promise<void> {
   const tracesSampleRate = Number.isFinite(parsedRate)
     ? Math.min(1, Math.max(0, parsedRate))
     : 1.0;
-  const environment = env.PUBLIC_SENTRY_ENVIRONMENT ?? undefined;
-  const release = env.PUBLIC_SENTRY_RELEASE ?? undefined;
+  const environment = PUBLIC_SENTRY_ENVIRONMENT ?? undefined;
+  const release = PUBLIC_SENTRY_RELEASE ?? undefined;
 
   try {
     // Dynamic import keeps @sentry/svelte out of the SSR bundle and avoids
