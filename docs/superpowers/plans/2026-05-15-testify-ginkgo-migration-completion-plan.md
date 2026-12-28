@@ -8,7 +8,7 @@
 > **STATUS: SUPERSEDED — 2026-05-16.** Work complete; epic
 > [`holomush-rccc`](https://github.com/holomush/holomush/issues/3884)
 > closed (8 PRs merged: #3950, #3951, #4011, #4012, #4013, #4014, #4015,
-> #4016). Retained for historical record.
+> and #4016). Retained for historical record.
 >
 > **CORRECTION (binding for any future migration work):**
 >

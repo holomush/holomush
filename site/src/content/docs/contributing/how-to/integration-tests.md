@@ -41,8 +41,10 @@ Do NOT use it when:
 ## Add a new test package
 
 1. Create the test directory under `test/integration/<name>/`.
+
 2. Add a `<name>_suite_test.go` with the standard Ginkgo bootstrap (mirror
    `test/integration/privacy/privacy_suite_test.go`).
+
 3. Import the harness:
 
     ```go
@@ -51,8 +53,10 @@ Do NOT use it when:
 
 4. Update the "Test packages currently using the harness" table in the
    [reference](/contributing/reference/integration-test-harness/#test-packages-currently-using-the-harness).
+
 5. If your test needs a non-default ABAC engine, pass `WithPolicyEngine(eng)`
    to `Start`.
+
 6. If your test needs a new escape hatch (e.g., to produce a state shape no
    existing helper can), add the helper to `harness.go` or `session.go` with
    a doc comment that explains:

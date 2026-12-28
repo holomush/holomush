@@ -175,11 +175,14 @@ Cutover procedure:
 
 1. Provision the cluster and account (Steps 1–2) and stage the `event_bus:`
    config (Step 3) without restarting yet.
+
 2. Stop the embedded-mode core process.
+
 3. Start the core process with `mode: external`. If the external NATS is
    unreachable at boot the server **refuses to start** with a clear error — the
    orchestrator (compose restart policy / k8s) owns retry. Once connected,
    nats.go's built-in reconnect handles transient drops.
+
 4. On first external boot with `provision: true`, the server declares the
    `EVENTS` stream. Confirm it exists:
 

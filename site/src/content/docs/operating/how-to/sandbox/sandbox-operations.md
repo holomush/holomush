@@ -92,9 +92,12 @@ In the Cloudflare dashboard:
 
 1. DigitalOcean → **Spaces → Create a Space** in `nyc3`, name
    `holomush-sandbox-backups`.
+
 2. Generate an access key pair: **API → Spaces Keys → Generate New Key**.
+
 3. Save both values into GitHub Secrets as `DO_SPACES_ACCESS_KEY` and
    `DO_SPACES_SECRET_KEY`.
+
 4. Generate a long Kopia repository password and save it as
    `KOPIA_SANDBOX_PASSWORD`:
 
@@ -105,6 +108,7 @@ In the Cloudflare dashboard:
    **Store this password somewhere recoverable** (1Password, a sealed
    secret, etc.). If it is lost, every snapshot in the repository becomes
    unrecoverable — Kopia encrypts client-side with no recovery.
+
 5. No Spaces lifecycle rule is needed. Kopia manages retention
    internally: pinned `pre-deploy:*` snapshots live forever, others are
    pruned by policy.
@@ -318,8 +322,11 @@ docker compose -f /opt/holomush/compose.yaml --profile tunnel --profile backups 
 in the repository becomes unreadable. There is no "re-encrypt" operation.
 
 1. Take a final backup under the old password and download it locally.
+
 2. Create a new bucket (or prefix) for the new repository.
+
 3. Update `KOPIA_SANDBOX_PASSWORD` in GitHub Secrets.
+
 4. SSH to the droplet, update `.env` with the new password (and bucket /
    prefix if changed), then **explicitly initialize the new repository**
    from the `backup` container — `backup.sh` only connects to an existing
@@ -377,4 +384,5 @@ If the droplet is compromised or misconfigured beyond repair:
 
 4. Re-apply the firewall to the new droplet (see **Manual bootstrap Step 6**
    for the `doctl compute firewall add-droplets` call).
+
 5. Verify the stack is up: `ssh holomush@<new-ip> docker compose -f /opt/holomush/compose.yaml ps`.
