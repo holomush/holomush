@@ -3,10 +3,10 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-	import { publishStore } from '$lib/scenes/publishStore.svelte';
-	import { castVoteAction, withdrawAction } from '$lib/scenes/publishFlow';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import { cn } from '$lib/utils';
+	import { publishStore } from '#lib/scenes/publishStore.svelte.ts';
+	import { castVoteAction, withdrawAction } from '#lib/scenes/publishFlow.ts';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { cn } from '#lib/utils.ts';
 
 	// Defaults are a safety net, not a real caller shape: the sole mount site
 	// (SceneContextRail) always supplies both props. `characterId` is only read

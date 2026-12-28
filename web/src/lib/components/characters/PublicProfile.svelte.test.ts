@@ -21,7 +21,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount, unmount } from 'svelte';
 import PublicProfile from './PublicProfile.svelte';
-import type { PublicCharacter } from '$lib/connect/holomush/characteraccess/v1/characteraccess_pb';
+import type { PublicCharacter } from '#lib/connect/holomush/characteraccess/v1/characteraccess_pb.ts';
 
 function character(p: Partial<PublicCharacter>): PublicCharacter {
 	return {

@@ -3,7 +3,7 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { exits } from '$lib/stores/sidebarStore';
+  import { exits } from '#lib/stores/sidebarStore.ts';
 
   interface Props { onExitClick: (direction: string) => void; }
   let { onExitClick }: Props = $props();

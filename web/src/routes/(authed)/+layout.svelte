@@ -3,15 +3,15 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { page } from '$app/stores';
-  import SectionRail from '$lib/components/shell/SectionRail.svelte';
-  import ShellFooter from '$lib/components/shell/ShellFooter.svelte';
-  import { Sheet, SheetContent, SheetTitle, SheetDescription } from '$lib/components/ui/sheet';
-  import { mobileNavOpen, openMobileNav, closeMobileNav } from '$lib/stores/mobileNavStore';
-  import { authState } from '$lib/stores/authStore';
+  import { page } from '$app/state';
+  import SectionRail from '#lib/components/shell/SectionRail.svelte';
+  import ShellFooter from '#lib/components/shell/ShellFooter.svelte';
+  import { Sheet, SheetContent, SheetTitle, SheetDescription } from '#lib/components/ui/sheet/index.ts';
+  import { mobileNavOpen, openMobileNav, closeMobileNav } from '#lib/stores/mobileNavStore.ts';
+  import { authState } from '#lib/stores/authStore.ts';
 
   let { children } = $props();
-  let pathname = $derived($page.url.pathname);
+  let pathname = $derived(page.url.pathname);
   // Guests don't see registered-player-only sections (e.g. Scenes); the Rail
   // and palette share the same registry gate (ADR holomush-stds8). The /scenes
   // route + scene-access facade (INV-SCENE-64) remain the server-side guard.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 HoloMUSH Contributors
 
-import type { GameEvent } from '$lib/connect/holomush/web/v1/web_pb';
+import type { GameEvent } from '#lib/connect/holomush/web/v1/web_pb.ts';
 
 /**
  * WorkspaceScene is the client-side projection of a scene the current

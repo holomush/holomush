@@ -22,8 +22,8 @@
  *   isFocusReady(id)    – true once select(id)'s setSceneFocus call resolved
  */
 
-import type { GameEvent } from '$lib/connect/holomush/web/v1/web_pb';
-import type { SceneInfo } from '$lib/connect/holomush/scene/v1/scene_pb';
+import type { GameEvent } from '#lib/connect/holomush/web/v1/web_pb.ts';
+import type { SceneInfo } from '#lib/connect/holomush/scene/v1/scene_pb.ts';
 import { eventFrameToLogEntry, type LogEntry, type WorkspaceScene } from './types';
 import { publishStore } from './publishStore.svelte';
 import {

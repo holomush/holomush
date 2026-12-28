@@ -2,8 +2,8 @@
 // Copyright 2026 HoloMUSH Contributors
 
 import { createClient } from '@connectrpc/connect';
-import { WebService } from '$lib/connect/holomush/web/v1/web_pb';
-import { transport } from '$lib/transport';
+import { WebService } from '#lib/connect/holomush/web/v1/web_pb.ts';
+import { transport } from '#lib/transport.ts';
 
 const client = createClient(WebService, transport);
 

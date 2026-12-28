@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount, unmount } from 'svelte';
 import PoseCard from './PoseCard.svelte';
-import type { LogEntry } from '$lib/scenes/types';
+import type { LogEntry } from '#lib/scenes/types.ts';
 
 function entry(p: Partial<LogEntry>): LogEntry {
   return { id: 'e1', kind: 'say', actorId: 'c1', actorName: 'Bazian', text: 'Hold the line.', timestampMs: 1_717_000_000_000, ...p };

@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, unmount, flushSync, tick } from 'svelte';
 import SceneSettingsForm from './SceneSettingsForm.svelte';
 
-vi.mock('$lib/scenes/settingsFlow', () => ({
+vi.mock('#lib/scenes/settingsFlow.ts', () => ({
 	loadSceneSettings: vi.fn(async () => ({
 		title: 'Tavern', description: 'A bar', visibility: 'open',
 		poseOrderMode: 'free', tags: ['social'], contentWarnings: [],

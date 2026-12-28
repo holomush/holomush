@@ -17,7 +17,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { eventFrameToLogEntry } from './types';
-import type { GameEvent } from '$lib/connect/holomush/web/v1/web_pb';
+import type { GameEvent } from '#lib/connect/holomush/web/v1/web_pb.ts';
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 

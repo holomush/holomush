@@ -549,7 +549,7 @@ func TestNoAuthoredViewportRuleCarriesAHandWrittenBreakpointLiteral(t *testing.T
 // the `@reference` directive that lets Tailwind resolve theme() inside a Svelte
 // scoped style block.
 //
-// The directive is not optional and not decorative: svelte.config.js configures
+// The directive is not optional and not decorative: vite.config.ts configures
 // no vitePreprocess, so a component style block reaches @tailwindcss/vite as a
 // standalone stylesheet with no theme loaded, and theme() there fails the build
 // with "Could not resolve value for theme function". That is a loud failure

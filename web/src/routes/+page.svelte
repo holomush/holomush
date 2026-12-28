@@ -4,14 +4,14 @@
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import MarkdownContent from '$lib/components/MarkdownContent.svelte';
-  import { Button } from '$lib/components/ui/button';
-  import * as Card from '$lib/components/ui/card';
+  import MarkdownContent from '#lib/components/MarkdownContent.svelte';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import * as Card from '#lib/components/ui/card/index.ts';
   import { createClient } from '@connectrpc/connect';
-  import { WebService } from '$lib/connect/holomush/web/v1/web_pb';
-  import { transport } from '$lib/transport';
-  import { clearAuth, setCharacterSession } from '$lib/stores/authStore';
-  import type { ContentItem } from '$lib/stores/contentStore';
+  import { WebService } from '#lib/connect/holomush/web/v1/web_pb.ts';
+  import { transport } from '#lib/transport.ts';
+  import { clearAuth, setCharacterSession } from '#lib/stores/authStore.ts';
+  import type { ContentItem } from '#lib/stores/contentStore.ts';
 
   let {
     data

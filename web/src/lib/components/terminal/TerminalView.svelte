@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { lines, newMessageCount, isAtBottom, scrolledToBottom, scrolledAway } from '$lib/stores/terminalStore';
+  import { lines, newMessageCount, isAtBottom, scrolledToBottom, scrolledAway } from '#lib/stores/terminalStore.ts';
   import EventRenderer from './EventRenderer.svelte';
 
   let scrollContainer: HTMLDivElement;

@@ -3,7 +3,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { commEventToLine, logEntryToLine, type CommEvent } from './commLine';
-import type { LogEntry } from '$lib/scenes/types';
+import type { LogEntry } from '#lib/scenes/types.ts';
 
 function ev(partial: Partial<CommEvent>): CommEvent {
   return {

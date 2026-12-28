@@ -3,14 +3,14 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { page } from '$app/stores';
-  import ProfileSection from '$lib/components/characters/ProfileSection.svelte';
+  import { page } from '$app/state';
+  import ProfileSection from '#lib/components/characters/ProfileSection.svelte';
   import {
     getMyCharacter,
     updateCharacterDescription,
     updateCharacterProfile,
-  } from '$lib/characters/client';
-  import type { OwnCharacter } from '$lib/connect/holomush/characteraccess/v1/characteraccess_pb';
+  } from '#lib/characters/client.ts';
+  import type { OwnCharacter } from '#lib/connect/holomush/characteraccess/v1/characteraccess_pb.ts';
 
   /*
     The owner's authoring surface: five sections, five Saves, five error regions.
@@ -39,7 +39,7 @@
     reason PublicProfile.svelte words its own header that way.)
   */
 
-  const id = $derived($page.params.id ?? '');
+  const id = $derived(page.params.id ?? '');
 
   let loading = $state(true);
   let failed = $state(false);

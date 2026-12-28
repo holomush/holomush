@@ -5,7 +5,7 @@
 <script lang="ts">
   import CharacterPortrait from './CharacterPortrait.svelte';
   import ProfileMedia from './ProfileMedia.svelte';
-  import type { PublicCharacter } from '$lib/connect/holomush/characteraccess/v1/characteraccess_pb';
+  import type { PublicCharacter } from '#lib/connect/holomush/characteraccess/v1/characteraccess_pb.ts';
 
   /**
    * The read-only public profile body. Props-only: it reads no store, makes no

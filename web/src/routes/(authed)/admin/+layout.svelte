@@ -3,20 +3,20 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { page } from '$app/stores';
-  import AdminNav from '$lib/components/admin/AdminNav.svelte';
-  import * as Avatar from '$lib/components/ui/avatar';
-  import * as Breadcrumb from '$lib/components/ui/breadcrumb';
-  import { Toaster } from '$lib/components/ui/sonner';
-  import { authState } from '$lib/stores/authStore';
-  import { setAdminSections, clearAdminSections } from '$lib/stores/adminNavStore';
+  import { page } from '$app/state';
+  import AdminNav from '#lib/components/admin/AdminNav.svelte';
+  import * as Avatar from '#lib/components/ui/avatar/index.ts';
+  import * as Breadcrumb from '#lib/components/ui/breadcrumb/index.ts';
+  import { Toaster } from '#lib/components/ui/sonner/index.ts';
+  import { authState } from '#lib/stores/authStore.ts';
+  import { setAdminSections, clearAdminSections } from '#lib/stores/adminNavStore.ts';
 
   let { data, children } = $props();
 
   // Read off the path rather than a route param: the active section is the
   // same fact for every child route, including ones with their own directory,
   // and the layout should not have to know which of them matched.
-  let activeId = $derived($page.url.pathname.split('/')[2] || undefined);
+  let activeId = $derived(page.url.pathname.split('/')[2] || undefined);
   let activeName = $derived(data.sections.find((s) => s.id === activeId)?.displayName);
   let initials = $derived(
     ($authState.playerName ?? '')

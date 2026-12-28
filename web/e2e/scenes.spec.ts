@@ -408,7 +408,7 @@ test.describe('Scenes workspace (E9.5)', () => {
   // Regression guard for the PR #4520 review finding: SceneBoardRow's "Join"
   // (and "Watch") do a client-side goto('/scenes?join=…') from the browse board.
   // Because ScenesShell lives in the scenes LAYOUT and persists across /scenes/*,
-  // it must consume those params REACTIVELY ($effect on $page) — reading them only
+  // it must consume those params REACTIVELY ($effect on page.url) — reading them only
   // in onMount skipped selection on this in-layout navigation, leaving the user on
   // the board with the scene unselected.
   test('Join from the browse board selects the scene via in-layout navigation', async ({

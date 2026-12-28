@@ -3,18 +3,18 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { cn } from '$lib/utils.js';
-  import { Badge } from '$lib/components/ui/badge/index.js';
-  import { Button } from '$lib/components/ui/button/index.js';
-  import { Separator } from '$lib/components/ui/separator/index.js';
-  import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
-  import type { WorkspaceScene } from '$lib/scenes/types';
-  import { sceneStateDotClass } from '$lib/scenes/stateStyle';
-  import { endSceneAction, pauseSceneAction, resumeSceneAction } from '$lib/scenes/lifecycleFlow';
-  import { inviteCharacters, kickAction, transferAction, leaveAction } from '$lib/scenes/membershipFlow';
-  import { toggleSceneMute } from '$lib/scenes/notifyFlow';
-  import { startPublishAction } from '$lib/scenes/publishFlow';
-  import { publishStore } from '$lib/scenes/publishStore.svelte';
+  import { cn } from '#lib/utils.js';
+  import { Badge } from '#lib/components/ui/badge/index.js';
+  import { Button } from '#lib/components/ui/button/index.js';
+  import { Separator } from '#lib/components/ui/separator/index.js';
+  import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+  import type { WorkspaceScene } from '#lib/scenes/types.ts';
+  import { sceneStateDotClass } from '#lib/scenes/stateStyle.ts';
+  import { endSceneAction, pauseSceneAction, resumeSceneAction } from '#lib/scenes/lifecycleFlow.ts';
+  import { inviteCharacters, kickAction, transferAction, leaveAction } from '#lib/scenes/membershipFlow.ts';
+  import { toggleSceneMute } from '#lib/scenes/notifyFlow.ts';
+  import { startPublishAction } from '#lib/scenes/publishFlow.ts';
+  import { publishStore } from '#lib/scenes/publishStore.svelte.ts';
   import CharacterMultiSelect from './CharacterMultiSelect.svelte';
   import SceneSettingsSheet from './SceneSettingsSheet.svelte';
   import ScenePublishPanel from './ScenePublishPanel.svelte';

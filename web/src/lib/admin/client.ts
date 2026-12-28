@@ -5,13 +5,13 @@ import { createClient } from '@connectrpc/connect';
 import type {
   AdminCharacter,
   AdminCharacterDetail,
-} from '$lib/connect/holomush/adminportal/v1/adminportal_pb';
+} from '#lib/connect/holomush/adminportal/v1/adminportal_pb.ts';
 import {
   AdminCharacterSortField,
   AdminCharacterStatusFilter,
-} from '$lib/connect/holomush/adminportal/v1/adminportal_pb';
-import { WebService } from '$lib/connect/holomush/web/v1/web_pb';
-import { transport } from '$lib/transport';
+} from '#lib/connect/holomush/adminportal/v1/adminportal_pb.ts';
+import { WebService } from '#lib/connect/holomush/web/v1/web_pb.ts';
+import { transport } from '#lib/transport.ts';
 
 /**
  * The eight fields the admin list projection carries, derived FROM the
@@ -113,7 +113,7 @@ const wireQuery = (q: CharacterQuery) => ({
 
 /**
  * Singleton Connect client for the web client's admin layer — the single entry
- * point every admin surface calls, mirroring $lib/characters/client.ts.
+ * point every admin surface calls, mirroring #lib/characters/client.ts.
  *
  * NO WRAPPER BELOW PASSES A SESSION TOKEN. CookieMiddleware injects
  * X-Session-Token on every request and the gateway lifts the caller's identity

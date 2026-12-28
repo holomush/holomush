@@ -5,10 +5,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { PageData } from './$types';
-  import SceneBoardRow from '$lib/components/scenes/SceneBoardRow.svelte';
-  import TagFilter from '$lib/components/scenes/TagFilter.svelte';
-  import { listScenes } from '$lib/scenes/client';
-  import type { SceneInfo } from '$lib/connect/holomush/scene/v1/scene_pb';
+  import SceneBoardRow from '#lib/components/scenes/SceneBoardRow.svelte';
+  import TagFilter from '#lib/components/scenes/TagFilter.svelte';
+  import { listScenes } from '#lib/scenes/client.ts';
+  import type { SceneInfo } from '#lib/connect/holomush/scene/v1/scene_pb.ts';
 
   let { data }: { data: PageData } = $props();
 

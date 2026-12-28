@@ -9,7 +9,7 @@
     SheetHeader,
     SheetTitle,
     SheetDescription,
-  } from '$lib/components/ui/sheet/index.js';
+  } from '#lib/components/ui/sheet/index.js';
   import CreateSceneForm from './CreateSceneForm.svelte';
 
   let {

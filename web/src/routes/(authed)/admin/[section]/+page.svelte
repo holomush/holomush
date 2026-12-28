@@ -4,8 +4,8 @@
 -->
 <script lang="ts">
   import { CircleDashed } from '@lucide/svelte';
-  import * as Empty from '$lib/components/ui/empty';
-  import type { AdminSectionEntry } from '$lib/stores/adminNavStore';
+  import * as Empty from '#lib/components/ui/empty/index.ts';
+  import type { AdminSectionEntry } from '#lib/stores/adminNavStore.ts';
 
   // Purely presentational, and typed to exactly what it consumes rather than
   // to the whole merged route payload: the load already made every decision.

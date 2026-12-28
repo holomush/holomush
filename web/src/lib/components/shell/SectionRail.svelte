@@ -5,12 +5,12 @@
 <script lang="ts">
   import { Home, Clapperboard, Settings, ShieldCheck } from '@lucide/svelte';
   import type { Component } from 'svelte';
-  import { visibleSections, type SectionId } from '$lib/nav/sections';
-  import { uiPrefs, toggleDensity } from '$lib/stores/uiPrefsStore';
-  import { themePreferences, setTerminalBlackBackground } from '$lib/stores/themeStore';
-  import { adminNavSections } from '$lib/stores/adminNavStore';
-  import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
-  import { cn } from '$lib/utils';
+  import { visibleSections, type SectionId } from '#lib/nav/sections.ts';
+  import { uiPrefs, toggleDensity } from '#lib/stores/uiPrefsStore.ts';
+  import { themePreferences, setTerminalBlackBackground } from '#lib/stores/themeStore.ts';
+  import { adminNavSections } from '#lib/stores/adminNavStore.ts';
+  import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.ts';
+  import { cn } from '#lib/utils.ts';
 
   interface Props {
     /** Current route path; drives active state. Passed from the layout. */

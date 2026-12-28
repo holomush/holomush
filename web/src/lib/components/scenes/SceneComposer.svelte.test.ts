@@ -4,15 +4,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import SceneComposer from './SceneComposer.svelte';
-import type { WorkspaceScene } from '$lib/scenes/types';
+import type { WorkspaceScene } from '#lib/scenes/types.ts';
 
 // vi.hoisted: the mock factory below references these eagerly, so they must be
 // initialized before vi.mock hoists (TDZ otherwise; see workspaceStore.test.ts).
 const { sendSceneCommand } = vi.hoisted(() => ({
 	sendSceneCommand: vi.fn(async () => {}),
 }));
-vi.mock('$lib/scenes/client', () => ({ sendSceneCommand }));
-vi.mock('$lib/scenes/altSessions.svelte', () => ({
+vi.mock('#lib/scenes/client.ts', () => ({ sendSceneCommand }));
+vi.mock('#lib/scenes/altSessions.svelte.ts', () => ({
 	ensureSession: vi.fn(async () => 'sess-1'),
 	awaitConnectionId: vi.fn(async () => 'conn-1'),
 }));
@@ -21,7 +21,7 @@ vi.mock('$lib/scenes/altSessions.svelte', () => ({
 // test can flip it after mount and observe the component's `$derived` react —
 // a plain variable read through the mock would not be tracked as a dependency.
 let focusReady = $state(false);
-vi.mock('$lib/scenes/workspaceStore.svelte', () => ({
+vi.mock('#lib/scenes/workspaceStore.svelte.ts', () => ({
 	workspaceStore: {
 		isFocusReady: (_sceneId: string) => focusReady,
 		refresh: vi.fn(async () => {}),

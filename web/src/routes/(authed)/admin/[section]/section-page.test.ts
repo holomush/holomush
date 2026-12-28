@@ -14,7 +14,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { isHttpError } from '@sveltejs/kit';
-import type { AdminSectionEntry } from '$lib/stores/adminNavStore';
+import type { AdminSectionEntry } from '#lib/stores/adminNavStore.ts';
 import { load } from './+page';
 
 const SECTIONS: AdminSectionEntry[] = [

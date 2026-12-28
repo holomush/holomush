@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 HoloMUSH Contributors
 
-import { browser } from '$app/environment';
-import { env } from '$env/dynamic/public';
+import { browser } from '$app/env';
+import { PUBLIC_OTEL_ENDPOINT } from '$app/env/public';
 
 import type { Span, Tracer } from '@opentelemetry/api';
 
@@ -30,7 +30,7 @@ export function endNavigationSpan(): void {
 
 export async function initTelemetry(): Promise<void> {
   if (!browser || initialized) return;
-  const endpoint = env.PUBLIC_OTEL_ENDPOINT;
+  const endpoint = PUBLIC_OTEL_ENDPOINT;
   if (!endpoint) return;
 
   try {

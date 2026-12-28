@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount, unmount } from 'svelte';
 import AdminNav from './AdminNav.svelte';
-import type { AdminSectionEntry } from '$lib/stores/adminNavStore';
+import type { AdminSectionEntry } from '#lib/stores/adminNavStore.ts';
 
 function render(props: { sections: AdminSectionEntry[]; activeId?: string }) {
   const target = document.createElement('div');

@@ -3,8 +3,8 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { hasAnsiCodes } from '$lib/util/ansi';
-  import { linkUrls } from '$lib/util/urlLinker';
+  import { hasAnsiCodes } from '#lib/util/ansi.ts';
+  import { linkUrls } from '#lib/util/urlLinker.ts';
   import AnsiRenderer from './AnsiRenderer.svelte';
 
   interface Props {

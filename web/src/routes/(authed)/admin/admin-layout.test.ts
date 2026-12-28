@@ -20,10 +20,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ConnectError, Code } from '@connectrpc/connect';
 import { isHttpError } from '@sveltejs/kit';
-import type { AdminSectionEntry } from '$lib/stores/adminNavStore';
+import type { AdminSectionEntry } from '#lib/stores/adminNavStore.ts';
 
 const stub: { impl: () => Promise<AdminSectionEntry[]> } = { impl: async () => [] };
-vi.mock('$lib/admin/client', () => ({ listAdminSections: () => stub.impl() }));
+vi.mock('#lib/admin/client.ts', () => ({ listAdminSections: () => stub.impl() }));
 
 const { load } = await import('./+layout');
 

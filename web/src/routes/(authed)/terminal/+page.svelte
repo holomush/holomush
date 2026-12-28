@@ -5,36 +5,36 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { createClient } from '@connectrpc/connect';
-  import { WebService } from '$lib/connect/holomush/web/v1/web_pb';
-  import { transport } from '$lib/transport';
-  import { ControlSignal } from '$lib/connect/holomush/web/v1/web_pb';
-  import { routeEvent } from '$lib/stores/eventRouter';
-  import { appendLine, clearLines, replayActive } from '$lib/stores/terminalStore';
-  import { presenceStore as presence, type PresenceState } from '$lib/presence/store';
-  import { mirrorMovementPresence as mirrorMovementPresenceFn } from '$lib/presence/mirror';
-  import { WebPresenceState, type WebPresenceEntry } from '$lib/connect/holomush/web/v1/web_pb';
-  import { themePreferences, terminalBlackOverrideVars } from '$lib/stores/themeStore';
-  import { setConnectionStatus } from '$lib/stores/connectionStore';
-  import { uiPrefs, setSidebarWidthPx } from '$lib/stores/uiPrefsStore';
+  import { WebService } from '#lib/connect/holomush/web/v1/web_pb.ts';
+  import { transport } from '#lib/transport.ts';
+  import { ControlSignal } from '#lib/connect/holomush/web/v1/web_pb.ts';
+  import { routeEvent } from '#lib/stores/eventRouter.ts';
+  import { appendLine, clearLines, replayActive } from '#lib/stores/terminalStore.ts';
+  import { presenceStore as presence, type PresenceState } from '#lib/presence/store.ts';
+  import { mirrorMovementPresence as mirrorMovementPresenceFn } from '#lib/presence/mirror.ts';
+  import { WebPresenceState, type WebPresenceEntry } from '#lib/connect/holomush/web/v1/web_pb.ts';
+  import { themePreferences, terminalBlackOverrideVars } from '#lib/stores/themeStore.ts';
+  import { setConnectionStatus } from '#lib/stores/connectionStore.ts';
+  import { uiPrefs, setSidebarWidthPx } from '#lib/stores/uiPrefsStore.ts';
   import {
     composerDraft,
     setComposerDraft,
     registerComposerSubmit,
-  } from '$lib/stores/composerBridge';
-  import { pushCommand } from '$lib/stores/commandHistoryStore';
-  import * as Resizable from '$lib/components/ui/resizable';
-  import { authState, clearAuth, clearCharacterSession } from '$lib/stores/authStore';
+  } from '#lib/stores/composerBridge.ts';
+  import { pushCommand } from '#lib/stores/commandHistoryStore.ts';
+  import * as Resizable from '#lib/components/ui/resizable/index.ts';
+  import { authState, clearAuth, clearCharacterSession } from '#lib/stores/authStore.ts';
   import { get } from 'svelte/store';
-  import TerminalView from '$lib/components/terminal/TerminalView.svelte';
-  import CommandInput from '$lib/components/terminal/CommandInput.svelte';
-  import Sidebar from '$lib/components/sidebar/Sidebar.svelte';
+  import TerminalView from '#lib/components/terminal/TerminalView.svelte';
+  import CommandInput from '#lib/components/terminal/CommandInput.svelte';
+  import Sidebar from '#lib/components/sidebar/Sidebar.svelte';
   import { goto } from '$app/navigation';
   import { trace, type Span } from '@opentelemetry/api';
-  import { commandRoundtripAttributes } from '$lib/commandSpan';
-  import { backfillStreams } from '$lib/backfill/streamBackfill';
-  import { isUnimplementedError } from '$lib/connect/errors';
-  import { isStaleSession } from '$lib/util/stale';
-  import type { GameEvent } from '$lib/connect/holomush/web/v1/web_pb';
+  import { commandRoundtripAttributes } from '#lib/commandSpan.ts';
+  import { backfillStreams } from '#lib/backfill/streamBackfill.ts';
+  import { isUnimplementedError } from '#lib/connect/errors.ts';
+  import { isStaleSession } from '#lib/util/stale.ts';
+  import type { GameEvent } from '#lib/connect/holomush/web/v1/web_pb.ts';
 
   const client = createClient(WebService, transport);
 

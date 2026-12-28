@@ -3,8 +3,8 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import type { AdminSectionEntry } from '$lib/stores/adminNavStore';
-  import { cn } from '$lib/utils';
+  import type { AdminSectionEntry } from '#lib/stores/adminNavStore.ts';
+  import { cn } from '#lib/utils.ts';
 
   interface Props {
     /**

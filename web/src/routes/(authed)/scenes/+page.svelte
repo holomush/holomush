@@ -11,14 +11,14 @@
 -->
 <script lang="ts">
   import type { PageData } from './$types';
-  import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
-  import { workspaceStore } from '$lib/scenes/workspaceStore.svelte';
-  import { sceneStateDotClass } from '$lib/scenes/stateStyle';
-  import { openCreateScene } from '$lib/scenes/createSceneBridge';
-  import PoseCard from '$lib/components/scenes/PoseCard.svelte';
-  import PoseOrderStrip from '$lib/components/scenes/PoseOrderStrip.svelte';
-  import SceneComposer from '$lib/components/scenes/SceneComposer.svelte';
-  import { cn } from '$lib/utils';
+  import { ScrollArea } from '#lib/components/ui/scroll-area/index.js';
+  import { workspaceStore } from '#lib/scenes/workspaceStore.svelte.ts';
+  import { sceneStateDotClass } from '#lib/scenes/stateStyle.ts';
+  import { openCreateScene } from '#lib/scenes/createSceneBridge.ts';
+  import PoseCard from '#lib/components/scenes/PoseCard.svelte';
+  import PoseOrderStrip from '#lib/components/scenes/PoseOrderStrip.svelte';
+  import SceneComposer from '#lib/components/scenes/SceneComposer.svelte';
+  import { cn } from '#lib/utils.ts';
 
   let { data }: { data: PageData } = $props();
 

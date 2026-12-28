@@ -3,9 +3,9 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { footerContent } from '$lib/stores/footerBridge';
-  import { connectionStatus } from '$lib/stores/connectionStore';
-  import { activeSectionLabel } from '$lib/nav/sections';
+  import { footerContent } from '#lib/stores/footerBridge.ts';
+  import { connectionStatus } from '#lib/stores/connectionStore.ts';
+  import { activeSectionLabel } from '#lib/nav/sections.ts';
 
   interface Props {
     /** Current route path; selects the baseline section label. */

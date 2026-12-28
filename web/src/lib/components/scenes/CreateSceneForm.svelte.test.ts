@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, unmount } from 'svelte';
 import CreateSceneForm from './CreateSceneForm.svelte';
 
-vi.mock('$lib/scenes/createFlow', () => ({ submitCreateScene: vi.fn(async () => 'scene-new') }));
+vi.mock('#lib/scenes/createFlow.ts', () => ({ submitCreateScene: vi.fn(async () => 'scene-new') }));
 
 afterEach(() => document.body.replaceChildren());
 

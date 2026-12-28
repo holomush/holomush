@@ -11,7 +11,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount, unmount } from 'svelte';
 import ErrorBoundary from './+error.svelte';
-import { authState } from '$lib/stores/authStore';
+import { authState } from '#lib/stores/authStore.ts';
 
 // The three cases below are distinguished by their INPUT — the auth store's
 // resolution bit and guest bit — not by their output. Cases (a) and (b) are

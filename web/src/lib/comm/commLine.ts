@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 HoloMUSH Contributors
 
-import type { LogEntry } from '$lib/scenes/types';
+import type { LogEntry } from '#lib/scenes/types.ts';
 
 // CommKind is the logical communication kind, vocabulary-independent.
 // `emit` covers system/GM narration (pemit-styled).

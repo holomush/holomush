@@ -2,7 +2,7 @@
 // Copyright 2026 HoloMUSH Contributors
 
 import { writable } from 'svelte/store';
-import { presenceStore } from '$lib/presence/store';
+import { presenceStore } from '#lib/presence/store.ts';
 
 export interface RoomLocation {
   id: string;

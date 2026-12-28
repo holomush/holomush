@@ -3,9 +3,9 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import type { LogEntry } from '$lib/scenes/types';
-  import CommunicationLine from '$lib/comm/CommunicationLine.svelte';
-  import { logEntryToLine } from '$lib/comm/commLine';
+  import type { LogEntry } from '#lib/scenes/types.ts';
+  import CommunicationLine from '#lib/comm/CommunicationLine.svelte';
+  import { logEntryToLine } from '#lib/comm/commLine.ts';
 
   let { entry }: { entry: LogEntry } = $props();
 

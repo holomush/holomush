@@ -3,8 +3,8 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import CommunicationLine from '$lib/comm/CommunicationLine.svelte';
-  import { commEventToLine, type CommEvent } from '$lib/comm/commLine';
+  import CommunicationLine from '#lib/comm/CommunicationLine.svelte';
+  import { commEventToLine, type CommEvent } from '#lib/comm/commLine.ts';
 
   let { event }: { event: CommEvent } = $props();
 </script>

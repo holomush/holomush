@@ -165,7 +165,7 @@ preference** — the phone band uses `15px` (or go to `16px`); do not inherit th
 
 ## Target stack
 
-SvelteKit 2.69 · Svelte 5.56 (runes) · Tailwind 4.3 · shadcn-svelte style **`nova`**
+SvelteKit 3 · Svelte 5.56 (runes) · Tailwind 4.3 · shadcn-svelte style **`nova`**
 (baseColor `slate`) · `bits-ui` 2.18 · icons `@lucide/svelte`.
 
 Per `web/components.json`. Sketches are plain HTML — production is Svelte 5 runes.
@@ -185,7 +185,7 @@ These are the grounding sources; prefer them over anything borrowed from outside
 | Amber-cursor-only constraint | `.claude/rules/branding.md` INV-1 |
 | Platform-brand-is-not-the-game constraint | `.claude/rules/branding.md` INV-6 |
 | The game's display name (server-side only) | `internal/plugin/manifest.go:211` |
-| Static adapter ⇒ every route is HTTP 200 + `index.html` | `web/svelte.config.js` |
+| Static adapter ⇒ every route is HTTP 200 + `index.html` | `web/vite.config.ts` |
 | Normative admin registry, descriptor, gating contract | `.planning/milestones/v0.13-phases/01-portal-spec/01-SPEC.md` §10 |
 
 **`nav/sections.ts` already implements the registry pattern the SPEC says to mirror — do not

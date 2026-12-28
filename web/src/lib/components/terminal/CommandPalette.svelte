@@ -14,19 +14,19 @@
     toggleScenesRail,
     toggleComposer,
     toggleDensity,
-  } from '$lib/stores/uiPrefsStore';
-  import { clearLines } from '$lib/stores/terminalStore';
+  } from '#lib/stores/uiPrefsStore.ts';
+  import { clearLines } from '#lib/stores/terminalStore.ts';
   import {
     themePreferences,
     setTheme,
     setTerminalBlackBackground,
-  } from '$lib/stores/themeStore';
-  import { clearAuth, authState } from '$lib/stores/authStore';
+  } from '#lib/stores/themeStore.ts';
+  import { clearAuth, authState } from '#lib/stores/authStore.ts';
   import { createClient } from '@connectrpc/connect';
-  import { WebService } from '$lib/connect/holomush/web/v1/web_pb';
-  import { transport } from '$lib/transport';
+  import { WebService } from '#lib/connect/holomush/web/v1/web_pb.ts';
+  import { transport } from '#lib/transport.ts';
   import { goto } from '$app/navigation';
-  import { sectionNavEntries } from '$lib/nav/sections';
+  import { sectionNavEntries } from '#lib/nav/sections.ts';
 
   const client = createClient(WebService, transport);
 

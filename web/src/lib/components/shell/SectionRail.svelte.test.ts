@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, unmount } from 'svelte';
 import SectionRail from './SectionRail.svelte';
-import { setAdminSections, clearAdminSections } from '$lib/stores/adminNavStore';
+import { setAdminSections, clearAdminSections } from '#lib/stores/adminNavStore.ts';
 
 // themeStore calls localStorage.getItem and matchMedia at module load — before
 // the test-setup.ts beforeEach polyfill runs. Hoist a stub so the module

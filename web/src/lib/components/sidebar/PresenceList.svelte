@@ -3,7 +3,7 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { presenceStore } from '$lib/presence/store';
+  import { presenceStore } from '#lib/presence/store.ts';
 
   // idle/lastMode fields are not carried by PresenceEntry — future enhancement
   // tracked in holomush-uhiz.

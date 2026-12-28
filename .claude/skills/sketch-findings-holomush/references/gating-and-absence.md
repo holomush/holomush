@@ -53,7 +53,7 @@ A not-found makes the two **indistinguishable**. This is `INV-PRIVACY-9`'s patte
 (*"identical to the response for a character id that does not exist"*) applied at the route
 layer.
 
-**"404" here means a client-rendered page, not an HTTP status.** `web/svelte.config.js`
+**"404" here means a client-rendered page, not an HTTP status.** `web/vite.config.ts`
 uses `adapter-static` with `fallback: 'index.html'`, so **every** unknown path already
 returns **HTTP 200 + `index.html`** and the client router decides what to render. A real
 404 status is not available for any route in this app.
@@ -302,7 +302,7 @@ render.
 
 ### A real 404 status is not available — and that is a strength
 
-`web/svelte.config.js` uses `adapter-static` with `fallback: 'index.html'`, so **every**
+`web/vite.config.ts` uses `adapter-static` with `fallback: 'index.html'`, so **every**
 route returns HTTP 200 + `index.html` and the client router decides. So
 `/admin/moderation` and `/blahblah` are identical **at the HTTP layer by construction**,
 with no per-route work to keep them that way. The indistinguishability only has to be

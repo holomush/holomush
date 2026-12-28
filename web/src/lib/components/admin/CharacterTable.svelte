@@ -3,10 +3,10 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import * as Table from '$lib/components/ui/table';
-  import { Skeleton } from '$lib/components/ui/skeleton';
-  import { formatLastActive } from '$lib/admin/lastActive';
-  import type { CharacterRow, CharacterSortField } from '$lib/admin/client';
+  import * as Table from '#lib/components/ui/table/index.ts';
+  import { Skeleton } from '#lib/components/ui/skeleton/index.ts';
+  import { formatLastActive } from '#lib/admin/lastActive.ts';
+  import type { CharacterRow, CharacterSortField } from '#lib/admin/client.ts';
 
   /**
    * The dense operator table. It owns PRESENTATION ONLY — the page owns every

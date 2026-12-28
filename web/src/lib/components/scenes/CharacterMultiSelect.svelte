@@ -4,10 +4,10 @@
 -->
 <script lang="ts">
 	import ChevronsUpDownIcon from '@lucide/svelte/icons/chevrons-up-down';
-	import * as Command from '$lib/components/ui/command/index.js';
-	import * as Popover from '$lib/components/ui/popover/index.js';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import { listAllCharacters, type DirectoryCharacter } from '$lib/scenes/directoryClient';
+	import * as Command from '#lib/components/ui/command/index.js';
+	import * as Popover from '#lib/components/ui/popover/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { listAllCharacters, type DirectoryCharacter } from '#lib/scenes/directoryClient.ts';
 
 	// No acting-character prop: the directory read is viewer-scoped. The rung
 	// follows from the session cookie the gateway forwards, so naming an alt here

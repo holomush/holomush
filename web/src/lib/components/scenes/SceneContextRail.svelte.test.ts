@@ -3,15 +3,15 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, flushSync } from 'svelte';
-import type { WorkspaceScene } from '$lib/scenes/types';
+import type { WorkspaceScene } from '#lib/scenes/types.ts';
 
-vi.mock('$lib/scenes/lifecycleFlow', () => ({
+vi.mock('#lib/scenes/lifecycleFlow.ts', () => ({
 	endSceneAction: vi.fn(),
 	pauseSceneAction: vi.fn(),
 	resumeSceneAction: vi.fn(),
 }));
 
-vi.mock('$lib/scenes/membershipFlow', () => ({
+vi.mock('#lib/scenes/membershipFlow.ts', () => ({
 	inviteCharacters: vi.fn(),
 	kickAction: vi.fn(),
 	transferAction: vi.fn(),
@@ -20,29 +20,29 @@ vi.mock('$lib/scenes/membershipFlow', () => ({
 
 // CharacterMultiSelect's $effect calls listAllCharacters on mount — neutralize the network call
 // (render the real picker so its trigger appears, but no fetch).
-vi.mock('$lib/scenes/directoryClient', () => ({ listAllCharacters: vi.fn(async () => []) }));
+vi.mock('#lib/scenes/directoryClient.ts', () => ({ listAllCharacters: vi.fn(async () => []) }));
 
 // The SceneSettingsSheet (mounted by the rail) imports the form, which imports
 // settingsFlow. The form only fetches once the sheet's open=true; stub anyway so
 // no import-time network reference leaks into the rail render.
-vi.mock('$lib/scenes/settingsFlow', () => ({
+vi.mock('#lib/scenes/settingsFlow.ts', () => ({
 	loadSceneSettings: vi.fn(async () => ({})),
 	settingsMask: vi.fn(() => []),
 	saveSceneSettings: vi.fn(),
 }));
 
-vi.mock('$lib/scenes/notifyFlow', () => ({ toggleSceneMute: vi.fn(), setGlobalNotify: vi.fn() }));
+vi.mock('#lib/scenes/notifyFlow.ts', () => ({ toggleSceneMute: vi.fn(), setGlobalNotify: vi.fn() }));
 
-vi.mock('$lib/scenes/publishFlow', () => ({ startPublishAction: vi.fn(), castVoteAction: vi.fn(), withdrawAction: vi.fn() }));
+vi.mock('#lib/scenes/publishFlow.ts', () => ({ startPublishAction: vi.fn(), castVoteAction: vi.fn(), withdrawAction: vi.fn() }));
 let publishState: Record<string, unknown> = { voteInProgress: false, loading: false, isParticipant: false, tally: null, phase: '' };
-vi.mock('$lib/scenes/publishStore.svelte', () => ({
+vi.mock('#lib/scenes/publishStore.svelte.ts', () => ({
 	publishStore: new Proxy({}, { get: (_t, k) => publishState[k as string] }),
 }));
 
-import { inviteCharacters, kickAction, transferAction, leaveAction } from '$lib/scenes/membershipFlow';
-import { listAllCharacters } from '$lib/scenes/directoryClient';
-import { startPublishAction } from '$lib/scenes/publishFlow';
-import { toggleSceneMute } from '$lib/scenes/notifyFlow';
+import { inviteCharacters, kickAction, transferAction, leaveAction } from '#lib/scenes/membershipFlow.ts';
+import { listAllCharacters } from '#lib/scenes/directoryClient.ts';
+import { startPublishAction } from '#lib/scenes/publishFlow.ts';
+import { toggleSceneMute } from '#lib/scenes/notifyFlow.ts';
 import SceneContextRail from './SceneContextRail.svelte';
 
 const OWNER_ID = 'char-owner';

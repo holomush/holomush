@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { mount, unmount } from 'svelte';
 import CommunicationLine from './CommunicationLine.svelte';
 import { commEventToLine, logEntryToLine, type CommEvent } from './commLine';
-import type { LogEntry } from '$lib/scenes/types';
+import type { LogEntry } from '#lib/scenes/types.ts';
 
 function renderText(line: ReturnType<typeof logEntryToLine>): string {
   const target = document.createElement('div');

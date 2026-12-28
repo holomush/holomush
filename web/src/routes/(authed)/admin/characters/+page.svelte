@@ -5,12 +5,12 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import * as Empty from '$lib/components/ui/empty';
-  import * as Pagination from '$lib/components/ui/pagination';
-  import CharacterFilterBar from '$lib/components/admin/CharacterFilterBar.svelte';
-  import CharacterTable from '$lib/components/admin/CharacterTable.svelte';
-  import EditCharacterSheet from '$lib/components/admin/EditCharacterSheet.svelte';
-  import LifecycleConfirmDialog from '$lib/components/admin/LifecycleConfirmDialog.svelte';
+  import * as Empty from '#lib/components/ui/empty/index.ts';
+  import * as Pagination from '#lib/components/ui/pagination/index.ts';
+  import CharacterFilterBar from '#lib/components/admin/CharacterFilterBar.svelte';
+  import CharacterTable from '#lib/components/admin/CharacterTable.svelte';
+  import EditCharacterSheet from '#lib/components/admin/EditCharacterSheet.svelte';
+  import LifecycleConfirmDialog from '#lib/components/admin/LifecycleConfirmDialog.svelte';
   import {
     ADMIN_PAGE_SIZE,
     listAdminCharacters,
@@ -21,7 +21,7 @@
     type CharacterRow,
     type CharacterSortField,
     type CharacterStatusFilter,
-  } from '$lib/admin/client';
+  } from '#lib/admin/client.ts';
 
   /**
    * The character-administration surface: filter bar, table, pagination, and

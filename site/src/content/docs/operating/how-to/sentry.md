@@ -61,7 +61,8 @@ path; set both for dual export, or only `SENTRY_DSN` for Sentry-only.
 ## Browser-side (SvelteKit)
 
 Add the following to the web client's environment (SvelteKit reads
-`PUBLIC_*` variables at build time and exposes them to the browser):
+`PUBLIC_*` variables at build time and exposes them to the browser).
+`web/src/env.ts` declares each variable that the client reads:
 
 | Variable                              | Required | Default | Notes                                            |
 | ------------------------------------- | -------- | ------- | ------------------------------------------------ |
@@ -100,7 +101,7 @@ the Sentry browser SDK.
 Because the web client ships as an `adapter-static` bundle embedded into the
 Go binary via `go:embed`, **every `PUBLIC_*` value is frozen at
 `mise run web:build` (`pnpm build`) time** — there is no runtime server to inject
-`$env/dynamic/public`. Setting `PUBLIC_OTEL_ENDPOINT` (or `PUBLIC_SENTRY_DSN`)
+`$app/env/public`. Setting `PUBLIC_OTEL_ENDPOINT` (or `PUBLIC_SENTRY_DSN`)
 in the *deployed* container's runtime environment has **no effect**; the
 release pipeline (`.github/workflows/release.yaml`) injects these at build
 time before `goreleaser` packages the image.

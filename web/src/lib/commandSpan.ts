@@ -6,7 +6,7 @@ import type { Attributes } from '@opentelemetry/api';
 /**
  * Build the OpenTelemetry attribute bag for a `command.roundtrip` span.
  *
- * Kept pure (no `$env`/SDK imports) so the per-command telemetry can be
+ * Kept pure (no `$app/env`/SDK imports) so the per-command telemetry can be
  * asserted in unit tests. `connection_id` is exactly the field that goes
  * empty in the holomush-dble7 scene-focus bug class; recording it — plus a
  * boolean `connection_id.present` witness — makes that failure visible on the

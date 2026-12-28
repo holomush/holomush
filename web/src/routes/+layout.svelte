@@ -4,11 +4,11 @@
 -->
 <script lang="ts">
   import '../app.css';
-  import TopBar from '$lib/components/TopBar.svelte';
-  import { initTelemetry, startNavigationSpan, endNavigationSpan } from '$lib/telemetry';
-  import { initSentry } from '$lib/sentry';
-  import { restoreSession } from '$lib/stores/authStore';
-  import { activeTheme, themeToCssVars } from '$lib/stores/themeStore';
+  import TopBar from '#lib/components/TopBar.svelte';
+  import { initTelemetry, startNavigationSpan, endNavigationSpan } from '#lib/telemetry.ts';
+  import { initSentry } from '#lib/sentry.ts';
+  import { restoreSession } from '#lib/stores/authStore.ts';
+  import { activeTheme, themeToCssVars } from '#lib/stores/themeStore.ts';
   import {
     uiPrefs,
     hydrateUiPrefs,
@@ -18,16 +18,17 @@
     toggleScenesRail,
     toggleComposer,
     togglePalette,
-  } from '$lib/stores/uiPrefsStore';
-  import { clearLines } from '$lib/stores/terminalStore';
-  import Composer from '$lib/components/terminal/Composer.svelte';
-  import CommandPalette from '$lib/components/terminal/CommandPalette.svelte';
+  } from '#lib/stores/uiPrefsStore.ts';
+  import { clearLines } from '#lib/stores/terminalStore.ts';
+  import Composer from '#lib/components/terminal/Composer.svelte';
+  import CommandPalette from '#lib/components/terminal/CommandPalette.svelte';
   import {
     composerDraft,
     setComposerDraft,
     invokeComposerSubmit,
-  } from '$lib/stores/composerBridge';
+  } from '#lib/stores/composerBridge.ts';
   import { beforeNavigate, afterNavigate } from '$app/navigation';
+  import { page } from '$app/state';
   import { onMount } from 'svelte';
 
   let { children } = $props();
@@ -104,7 +105,15 @@
     return () => window.removeEventListener('keydown', handleGlobalKey, { capture: true });
   });
 
-  beforeNavigate(({ to }) => {
+  beforeNavigate(({ from, to, type, cancel }) => {
+    // SvelteKit re-runs every load when a link points to the current URL. The
+    // (authed) layout signs the player out when its session check fails, so a
+    // click on the active rail link must not repeat that check. An error page
+    // keeps the refresh, because there the click is a retry.
+    if (type === 'link' && !page.error && to?.url.href === from?.url.href) {
+      cancel();
+      return;
+    }
     startNavigationSpan(to?.url.pathname ?? 'unknown');
   });
 

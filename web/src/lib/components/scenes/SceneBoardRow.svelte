@@ -3,11 +3,11 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { Badge } from '$lib/components/ui/badge';
-  import { Button } from '$lib/components/ui/button/index.js';
+  import { Badge } from '#lib/components/ui/badge/index.ts';
+  import { Button } from '#lib/components/ui/button/index.js';
   import { goto } from '$app/navigation';
-  import { watchScene } from '$lib/scenes/client';
-  import type { SceneInfo } from '$lib/connect/holomush/scene/v1/scene_pb';
+  import { watchScene } from '#lib/scenes/client.ts';
+  import type { SceneInfo } from '#lib/connect/holomush/scene/v1/scene_pb.ts';
 
   let { scene, sessionId, characterId, lastActivityMs = 0n }: {
     scene: SceneInfo;

@@ -3,8 +3,8 @@
 
 import type { Client } from '@connectrpc/connect';
 import { ConnectError, Code } from '@connectrpc/connect';
-import type { WebService, GameEvent } from '$lib/connect/holomush/web/v1/web_pb';
-import { isStaleSession } from '$lib/util/stale';
+import type { WebService, GameEvent } from '#lib/connect/holomush/web/v1/web_pb.ts';
+import { isStaleSession } from '#lib/util/stale.ts';
 
 // ---------------------------------------------------------------------------
 // Error types for cursor lifecycle

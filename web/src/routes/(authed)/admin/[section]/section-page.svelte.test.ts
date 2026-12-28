@@ -9,7 +9,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount, unmount } from 'svelte';
 import SectionPage from './+page.svelte';
-import type { AdminSectionEntry } from '$lib/stores/adminNavStore';
+import type { AdminSectionEntry } from '#lib/stores/adminNavStore.ts';
 
 const COPY = 'Registered and gated. No handler yet.';
 

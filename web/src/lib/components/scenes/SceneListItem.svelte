@@ -3,10 +3,10 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import { Badge } from '$lib/components/ui/badge/index.js';
-  import { cn } from '$lib/utils.js';
-  import type { WorkspaceScene } from '$lib/scenes/types';
-  import { workspaceStore } from '$lib/scenes/workspaceStore.svelte';
+  import { Badge } from '#lib/components/ui/badge/index.js';
+  import { cn } from '#lib/utils.js';
+  import type { WorkspaceScene } from '#lib/scenes/types.ts';
+  import { workspaceStore } from '#lib/scenes/workspaceStore.svelte.ts';
 
   let {
     scene,

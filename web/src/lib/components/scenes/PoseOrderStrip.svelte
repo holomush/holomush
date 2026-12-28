@@ -3,7 +3,7 @@
   Copyright 2026 HoloMUSH Contributors
 -->
 <script lang="ts">
-  import type { WorkspaceScene } from '$lib/scenes/types';
+  import type { WorkspaceScene } from '#lib/scenes/types.ts';
 
   /**
    * PoseOrderStrip renders the horizontal participant strip beneath the log.

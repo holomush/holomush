@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, unmount } from 'svelte';
 import CharacterTable from './CharacterTable.svelte';
-import type { CharacterRow, CharacterSortField } from '$lib/admin/client';
+import type { CharacterRow, CharacterSortField } from '#lib/admin/client.ts';
 
 type Props = {
   rows: CharacterRow[];
