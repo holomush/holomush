@@ -28,6 +28,14 @@
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "jdx/hk",
       "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.custom-gcl\\.yml$/"],
+      "matchStrings": ["version: v(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "golangci/golangci-lint",
+      "extractVersionTemplate": "^v(?<version>.*)$"
     }
   ],
   "packageRules": [
@@ -192,6 +200,12 @@
       "matchManagers": ["mise", "custom.regex"],
       "matchDepNames": ["hk", "jdx/hk"],
       "groupName": "hk and Pkl imports"
+    },
+    {
+      "description": "golangci-lint in mise.toml and the plugin build in .custom-gcl.yml must have the same version. `mise run tools:check` fails when only one of them moves (#5254).",
+      "matchManagers": ["mise", "custom.regex"],
+      "matchDepNames": ["golangci-lint", "golangci/golangci-lint"],
+      "groupName": "golangci-lint"
     },
     {
       "matchManagers": ["mise"],
