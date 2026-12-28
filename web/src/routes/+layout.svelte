@@ -28,6 +28,7 @@
     invokeComposerSubmit,
   } from '#lib/stores/composerBridge.ts';
   import { beforeNavigate, afterNavigate } from '$app/navigation';
+  import { page } from '$app/state';
   import { onMount } from 'svelte';
 
   let { children } = $props();
@@ -104,7 +105,15 @@
     return () => window.removeEventListener('keydown', handleGlobalKey, { capture: true });
   });
 
-  beforeNavigate(({ to }) => {
+  beforeNavigate(({ from, to, type, cancel }) => {
+    // SvelteKit re-runs every load when a link points to the current URL. The
+    // (authed) layout signs the player out when its session check fails, so a
+    // click on the active rail link must not repeat that check. An error page
+    // keeps the refresh, because there the click is a retry.
+    if (type === 'link' && !page.error && to?.url.href === from?.url.href) {
+      cancel();
+      return;
+    }
     startNavigationSpan(to?.url.pathname ?? 'unknown');
   });
 

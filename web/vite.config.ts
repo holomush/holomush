@@ -12,8 +12,9 @@ export default defineConfig({
 				assets: 'build',
 				fallback: 'index.html'
 			}),
-			// SvelteKit 3 polls for a new deployment once per hour by default. The
-			// client does not read `updated`, so keep the polling off.
+			// SvelteKit 3 polls for a new deployment once per hour by default. No app
+			// code reads `updated`, so the timer is off. SvelteKit still checks on tab
+			// focus and after a failed navigation.
 			version: { pollInterval: 0 },
 			// Content-Security-Policy for the prerendered SPA.
 			//

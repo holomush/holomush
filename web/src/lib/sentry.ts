@@ -10,6 +10,12 @@ import {
 } from '$app/env/public';
 
 let initialized = false;
+let capture: ((error: unknown) => void) | null = null;
+
+/** Report an error as a Sentry exception. A no-op until initSentry succeeds. */
+export function captureException(error: unknown): void {
+  capture?.(error);
+}
 
 /**
  * Initialize the Sentry browser SDK alongside the existing OpenTelemetry
@@ -96,6 +102,7 @@ export async function initSentry(): Promise<void> {
       },
       () => undefined,
     );
+    capture = (error) => void Sentry.captureException(error);
     initialized = true;
   } catch (error) {
     console.error('Failed to initialize Sentry:', error);

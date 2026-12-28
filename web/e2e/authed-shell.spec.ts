@@ -22,6 +22,26 @@ test.describe('unified authed shell', () => {
       .toHaveAttribute('aria-current', 'page');
   });
 
+  test('clicking the active rail link does not re-run the session check', async ({ page }) => {
+    await registerAndEnterTerminal(page, 'rla');
+    const rail = page.getByTestId('rail').first();
+
+    // SvelteKit 3 refreshes every load on a same-URL link click, and a failed
+    // session check signs the player out.
+    let sessionChecks = 0;
+    await page.route('**/holomush.web.v1.WebService/WebCheckSession', async (route) => {
+      sessionChecks += 1;
+      await route.continue();
+    });
+    await rail.getByRole('link', { name: 'Room' }).click();
+
+    // The next navigation completes after any refresh that the click started.
+    // The /scenes layout makes one session check of its own.
+    await rail.getByRole('link', { name: 'Scenes' }).click();
+    await expect(page.getByTestId('scenes-workspace')).toBeVisible();
+    expect(sessionChecks).toBe(1);
+  });
+
   test('command palette navigates between sections', async ({ page }) => {
     await registerAndEnterTerminal(page, 'pal');
     await page.keyboard.press('ControlOrMeta+k');

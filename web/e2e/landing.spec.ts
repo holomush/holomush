@@ -6,6 +6,16 @@ import { test, expect, db } from './helpers/fixtures';
 // Content bootstrap on first boot may take a few extra seconds.
 const CONTENT_TIMEOUT = 15000;
 
+test('the page carries the script policy that the response header omits', async ({ page }) => {
+  await page.goto('/');
+  const policy = await page
+    .locator('meta[http-equiv="content-security-policy"]')
+    .getAttribute('content');
+  expect(policy).toContain("default-src 'self'");
+  expect(policy).toMatch(/script-src 'self' 'sha256-[^']+'(;|$)/);
+  expect(policy).toContain("connect-src 'self' ws: wss:");
+});
+
 test.describe('Landing Page — Content from DB', () => {
   test('hero and pitch content matches content_items in database', async ({ page }) => {
     await page.goto('/');
