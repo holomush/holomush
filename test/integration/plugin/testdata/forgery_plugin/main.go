@@ -187,8 +187,10 @@ func buildOutgoingCtx(ctx context.Context, mode Mode) context.Context {
 }
 
 // writeResult writes a string representation of err (or "ok") to path.
-// Best-effort; failures are silent (the test will time out reading and
-// surface the missing-file condition itself).
+// The content goes to a temporary file beside path that is then renamed,
+// so a reader never sees path partly written. Best-effort; failures are
+// silent (the test will time out reading and surface the missing-file
+// condition itself).
 func writeResult(path string, err error) {
 	if path == "" {
 		return
@@ -197,7 +199,11 @@ func writeResult(path string, err error) {
 	if err != nil {
 		contents = err.Error()
 	}
-	_ = os.WriteFile(path, []byte(contents), 0o600) //nolint:gosec // test artifact path supplied by the test process
+	tmp := path + ".tmp"
+	if os.WriteFile(tmp, []byte(contents), 0o600) != nil { //nolint:gosec // test artifact path supplied by the test process
+		return
+	}
+	_ = os.Rename(tmp, path) //nolint:gosec // test artifact path supplied by the test process
 }
 
 // SetEventSink captures the SDK-injected EventSink (EventSinkAware
