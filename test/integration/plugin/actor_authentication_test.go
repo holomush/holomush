@@ -205,16 +205,19 @@ type eventHeaders struct {
 	ActorID   string
 }
 
-// pollResultFile polls path until it exists or deadline elapses, returns
-// the file contents.
+// pollResultFile polls path until it has content or the deadline elapses,
+// returns the file contents. An empty file counts as not yet written.
 func pollResultFile(path string, timeout time.Duration) (string, error) {
 	deadline := time.Now().Add(timeout)
 	for {
 		b, err := os.ReadFile(path) //nolint:gosec // path is a test temp file
-		if err == nil {
+		if err == nil && len(b) > 0 {
 			return string(b), nil
 		}
 		if !time.Now().Before(deadline) {
+			if err == nil {
+				return "", fmt.Errorf("result file %s was still empty at timeout", path)
+			}
 			return "", fmt.Errorf("result file %s did not appear before timeout: %w", path, err)
 		}
 		time.Sleep(20 * time.Millisecond)
