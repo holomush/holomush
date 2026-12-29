@@ -7,6 +7,7 @@
   import { createClient } from '@connectrpc/connect';
   import { WebService } from '#lib/connect/holomush/web/v1/web_pb.ts';
   import { transport } from '#lib/transport.ts';
+  import { loadResumeKey, saveResumeKey } from '#lib/resumeKey.ts';
   import { ControlSignal } from '#lib/connect/holomush/web/v1/web_pb.ts';
   import { routeEvent } from '#lib/stores/eventRouter.ts';
   import { appendLine, clearLines, replayActive } from '#lib/stores/terminalStore.ts';
@@ -328,7 +329,7 @@
         // (reserved in proto per focus substrate clean break). Subscribe
         // is now server-driven replay-from-cursor + live.
         for await (const response of client.streamEvents(
-          { sessionId },
+          { sessionId, resumeKey: loadResumeKey(sessionId, 'terminal') },
           { signal: localController.signal },
         )) {
           if (response.frame.case === 'control') {
@@ -344,6 +345,13 @@
                 continue;
               }
               connectionId = ctrl.connectionId;
+            } else if (ctrl.signal === ControlSignal.RESUME_KEY) {
+              // Keep the key in effect, so a reload of this tab resumes the
+              // same event consumer.
+              if (generation !== streamGeneration || localController.signal.aborted) {
+                continue;
+              }
+              saveResumeKey(sessionId, 'terminal', ctrl.resumeKey);
             } else if (ctrl.signal === ControlSignal.REPLAY_COMPLETE) {
               // 87qu: time-from-hydrate-start to this event is the
               // server-side Subscribe-phase wall time as observed by

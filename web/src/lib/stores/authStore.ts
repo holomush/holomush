@@ -3,6 +3,7 @@
 
 import { writable, derived } from 'svelte/store';
 import { trace } from '@opentelemetry/api';
+import { clearResumeKeys } from '#lib/resumeKey.ts';
 
 const tracer = trace.getTracer('holomush-web');
 
@@ -75,11 +76,13 @@ export function setCharacterSession(sessionId: string, characterName: string) {
 export function clearAuth() {
   authState.set(initial);
   sessionStorage.removeItem('holomush-session');
+  clearResumeKeys();
 }
 
 export function clearCharacterSession() {
   authState.update((s) => ({ ...s, sessionId: null, characterName: null }));
   sessionStorage.removeItem('holomush-session');
+  clearResumeKeys();
 }
 
 export function restoreSession(): void {

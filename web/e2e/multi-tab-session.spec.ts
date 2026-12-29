@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 HoloMUSH Contributors
 
-import { test, expect } from './helpers/fixtures';
+import { test, expect, getClientSessionId, registerAndEnterTerminal } from './helpers/fixtures';
+import type { Page } from '@playwright/test';
 
 // Repro from spec §1.1: with a single browser context (shared cookie jar
 // across tabs, just like a real browser), tab 1 enters the terminal as a
@@ -46,4 +47,51 @@ test('multi-tab guest creation no longer breaks tab 1', async ({ browser }) => {
     // failure mid-test would leak the context to subsequent specs.
     await ctx.close();
   }
+});
+
+// Reads the resume keys that this tab stores, by their sessionStorage name.
+async function storedResumeKeys(page: Page): Promise<Record<string, string>> {
+  return page.evaluate(() => {
+    const out: Record<string, string> = {};
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const name = sessionStorage.key(i);
+      if (name?.startsWith('holomush-resume:')) out[name] = sessionStorage.getItem(name) ?? '';
+    }
+    return out;
+  });
+}
+
+// The resume key names the event consumer of a stream in core. A reload makes
+// a new stream, and it must present the stored key so that core reopens the
+// same consumer. The workspace stream of the tab must have a key of its own,
+// because two streams that share a consumer each receive only some events.
+test('terminal presents its resume key again after a reload', async ({ page }) => {
+  await registerAndEnterTerminal(page, 'rkey');
+  const sessionId = await getClientSessionId(page);
+  expect(sessionId).toBeTruthy();
+  const terminalName = `holomush-resume:${sessionId}:terminal`;
+
+  // The terminal saves the key of the resume-key frame.
+  await expect.poll(async () => (await storedResumeKeys(page))[terminalName]).toMatch(/^[0-9A-Z]{26}$/);
+  const terminalKey = (await storedResumeKeys(page))[terminalName];
+
+  // The Connect transport posts JSON, so the request body shows the key.
+  const streamRequest = page.waitForRequest(
+    (r) => r.url().includes('/StreamEvents') && (r.postData() ?? '').includes(sessionId!),
+  );
+  await page.reload();
+  expect((await streamRequest).postData()).toContain(`"resumeKey":"${terminalKey}"`);
+
+  // The workspace opens its own stream, and stores another key.
+  await page.goto('/scenes');
+  await expect
+    .poll(async () =>
+      Object.entries(await storedResumeKeys(page)).filter(([name]) => name.endsWith(':workspace')),
+    )
+    .toHaveLength(1);
+  const workspaceKey = Object.entries(await storedResumeKeys(page)).find(([name]) =>
+    name.endsWith(':workspace'),
+  )![1];
+  expect(workspaceKey).toMatch(/^[0-9A-Z]{26}$/);
+  expect(workspaceKey).not.toBe(terminalKey);
 });
