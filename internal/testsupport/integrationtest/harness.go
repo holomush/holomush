@@ -610,6 +610,9 @@ func Start(t *testing.T, opts ...StartOption) *Server {
 	} else {
 		bus = eventbustest.New(t)
 	}
+	// A deleted session row deletes the event consumers that no registered
+	// connection reads, as in production.
+	sessionStoreInst.SetDeleteHook(store.SessionDeleteHook(eventbus.SessionDeleteHook(bus.Bus)))
 
 	pe := cfg.accessEngine
 
@@ -847,6 +850,7 @@ func Start(t *testing.T, opts ...StartOption) *Server {
 		// Wire embedded bus subscriber so Subscribe calls succeed for
 		// WaitForEvent / DrainEvents paths.
 		holoGRPC.WithSubscriber(subscriber),
+		holoGRPC.WithConsumerRemover(bus.Bus),
 		// Wire embedded bus publisher so emitCommandResponse (command_error /
 		// command_response events) reaches JetStream and is therefore
 		// deliverable to WaitForEvent. Without this, emitCommandResponse hits

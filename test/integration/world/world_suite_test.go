@@ -149,7 +149,7 @@ var _ eventbus.Publisher = (*noopWorldPublisher)(nil)
 // unusedWorldSubscriber satisfies the Subscribe wiring; no spec here streams.
 type unusedWorldSubscriber struct{}
 
-func (u *unusedWorldSubscriber) OpenSession(_ context.Context, _ string, _ eventbus.SessionIdentity, _ []eventbus.Subject, _ time.Time) (eventbus.SessionStream, error) {
+func (u *unusedWorldSubscriber) OpenSession(_ context.Context, _ string, _ eventbus.SessionIdentity, _ []eventbus.Subject, _ time.Time, _ ...eventbus.SessionOpenOption) (eventbus.SessionStream, error) {
 	return nil, fmt.Errorf("subscribe not implemented in the world suite")
 }
 

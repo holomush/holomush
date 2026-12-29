@@ -16,6 +16,7 @@ import (
 	. "github.com/onsi/gomega"    //nolint:revive // gomega convention
 
 	"github.com/holomush/holomush/internal/eventbus"
+	"github.com/holomush/holomush/internal/ulidgen"
 )
 
 // INV-SCENE-23: SessionStreamRegistry.SendToConnection delivers an update to
@@ -36,7 +37,8 @@ import (
 // This spec authenticates the downstream JetStream result of that chain
 // on the wire using a real embedded JetStream bus:
 //
-//   - Two SessionStream objects share the same logical character session.
+//   - Two SessionStream objects share one session ID, and each has its own
+//     resume key, so each reads its own durable consumer.
 //     "telnet" starts with a location (grid) filter only.
 //     "web" starts with the same grid filter, then has SetFilters called
 //     to swap to the scene IC subject — exactly what the Subscribe loop
@@ -85,26 +87,30 @@ var _ = Describe("INV-SCENE-23: multi-connection visibility", func() {
 
 		// ----------------------------------------------------------------
 		// Open two SessionStreams, one per Connection, both starting on grid
-		// focus (location subject). Distinct sessionIDs mirror the two
-		// Subscribe calls the multi-tab design uses — each connection owns
-		// its own durable consumer.
+		// focus (location subject). Both use ONE session ID, as two
+		// connections of one session do in production. Each connection
+		// presents its own resume key, so each one owns its own durable
+		// consumer.
 		// ----------------------------------------------------------------
+		sessionID := freshSessionID()
 		telnetStream, err := sub.OpenSession(
 			ctx,
-			freshSessionID()+"-telnet",
+			sessionID,
 			aliceID,
 			[]eventbus.Subject{locSubject},
 			time.Time{},
+			eventbus.WithResumeKey(ulidgen.New().String()),
 		)
 		Expect(err).NotTo(HaveOccurred())
 		DeferCleanup(func() { _ = telnetStream.Close() })
 
 		webStream, err := sub.OpenSession(
 			ctx,
-			freshSessionID()+"-web",
+			sessionID,
 			aliceID,
 			[]eventbus.Subject{locSubject},
 			time.Time{},
+			eventbus.WithResumeKey(ulidgen.New().String()),
 		)
 		Expect(err).NotTo(HaveOccurred())
 		DeferCleanup(func() { _ = webStream.Close() })

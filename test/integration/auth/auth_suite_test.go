@@ -464,7 +464,7 @@ var _ eventbus.Publisher = (*noopPublisher)(nil)
 // the spec asserts on.
 type unusedSubscriber struct{}
 
-func (unusedSubscriber) OpenSession(_ context.Context, _ string, _ eventbus.SessionIdentity, _ []eventbus.Subject, _ time.Time) (eventbus.SessionStream, error) {
+func (unusedSubscriber) OpenSession(_ context.Context, _ string, _ eventbus.SessionIdentity, _ []eventbus.Subject, _ time.Time, _ ...eventbus.SessionOpenOption) (eventbus.SessionStream, error) {
 	return nil, oops.Code("TEST_SUITE_BUG").Errorf("unusedSubscriber.OpenSession invoked: a spec reached the subscriber call without expecting to")
 }
 

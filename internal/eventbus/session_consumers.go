@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 HoloMUSH Contributors
+
+package eventbus
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/nats-io/nats.go/jetstream"
+	"github.com/samber/oops"
+
+	"github.com/holomush/holomush/pkg/errutil"
+)
+
+// A continuation record is two metadata entries on a consumer that started
+// after the acknowledged position of another consumer of its session. It
+// names the resume key of that other consumer and the position it had.
+const (
+	continuesMetadataKey   = ownMetadataPrefix + "continues"
+	continuedAtMetadataKey = ownMetadataPrefix + "continued_at"
+)
+
+// sessionConsumerInfos returns the info of each consumer of the stream whose
+// name equals session_<sessionID> or starts with session_<sessionID>_.
+func (s *JetStreamSubscriber) sessionConsumerInfos(
+	ctx context.Context, sessionID string,
+) ([]*jetstream.ConsumerInfo, error) {
+	stream, err := s.js.Stream(ctx, StreamName)
+	if err != nil {
+		return nil, oops.Code("EVENTBUS_CONSUMER_LOOKUP_FAILED").With("session_id", sessionID).Wrap(err)
+	}
+	base := sessionConsumerName(sessionID, "")
+	var names []string
+	lister := stream.ConsumerNames(ctx)
+	for name := range lister.Name() {
+		if name == base || strings.HasPrefix(name, base+"_") {
+			names = append(names, name)
+		}
+	}
+	if err := lister.Err(); err != nil {
+		return nil, oops.Code("EVENTBUS_CONSUMER_LOOKUP_FAILED").With("session_id", sessionID).Wrap(err)
+	}
+	infos := make([]*jetstream.ConsumerInfo, 0, len(names))
+	for _, name := range names {
+		cons, err := stream.Consumer(ctx, name)
+		if errors.Is(err, jetstream.ErrConsumerNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, oops.Code("EVENTBUS_CONSUMER_LOOKUP_FAILED").
+				With("session_id", sessionID).With("consumer", name).Wrap(err)
+		}
+		infos = append(infos, cons.CachedInfo())
+	}
+	return infos, nil
+}
+
+// resolveStart decides where the consumer of a resume key starts. It returns
+// the start sequence and the metadata for a consumer to create. A zero
+// sequence means that the consumer exists and is resumed, or that the session
+// has no consumer and the time rule applies.
+//
+// A consumer of the key that a continuation record names at its current
+// acknowledged position is stale: another consumer continued it, and it did
+// not move since. resolveStart deletes it, and the new one starts after the
+// furthest acknowledged position of the session.
+func (s *JetStreamSubscriber) resolveStart(
+	ctx context.Context, sessionID string, o SessionOpenOptions,
+) (startSeq uint64, metadata map[string]string, err error) {
+	if o.ResumeKey == "" {
+		return 0, nil, nil
+	}
+	infos, err := s.sessionConsumerInfos(ctx, sessionID)
+	if err != nil {
+		return 0, nil, err
+	}
+	ownName := sessionConsumerName(sessionID, o.ResumeKey)
+	fromName := sessionConsumerName(sessionID, o.ContinueFrom)
+	var own, from *jetstream.ConsumerInfo
+	var furthest uint64
+	for _, info := range infos {
+		furthest = max(furthest, info.AckFloor.Stream)
+		switch info.Name {
+		case ownName:
+			own = info
+		case fromName:
+			if o.ContinueFrom != "" {
+				from = info
+			}
+		}
+	}
+
+	switch {
+	case own != nil && !continuationNames(infos, o.ResumeKey, own):
+		return 0, nil, nil
+	case own != nil:
+		delErr := s.js.DeleteConsumer(ctx, StreamName, ownName)
+		if delErr != nil && !errors.Is(delErr, jetstream.ErrConsumerNotFound) {
+			return 0, nil, oops.Code("EVENTBUS_SESSION_CONSUMER_FAILED").
+				With("session_id", sessionID).With("consumer", ownName).Wrap(delErr)
+		}
+		return furthest + 1, nil, nil
+	case from != nil:
+		return from.AckFloor.Stream + 1, map[string]string{
+			continuesMetadataKey:   o.ContinueFrom,
+			continuedAtMetadataKey: strconv.FormatUint(from.AckFloor.Stream, 10),
+		}, nil
+	case len(infos) > 0:
+		return furthest + 1, nil, nil
+	default:
+		return 0, nil, nil
+	}
+}
+
+// continuationNames reports whether a consumer other than own holds a
+// continuation record for resumeKey at the acknowledged position of own.
+func continuationNames(infos []*jetstream.ConsumerInfo, resumeKey string, own *jetstream.ConsumerInfo) bool {
+	position := strconv.FormatUint(own.AckFloor.Stream, 10)
+	for _, info := range infos {
+		if info.Name == own.Name {
+			continue
+		}
+		if info.Config.Metadata[continuesMetadataKey] == resumeKey &&
+			info.Config.Metadata[continuedAtMetadataKey] == position {
+			return true
+		}
+	}
+	return false
+}
+
+// SessionConsumerRemover deletes the durable consumers of a session.
+type SessionConsumerRemover interface {
+	// DeleteSessionConsumer deletes the consumer of one resume key. A consumer
+	// that is gone already is not an error.
+	DeleteSessionConsumer(ctx context.Context, sessionID, resumeKey string) error
+	// DeleteSessionConsumers deletes each consumer of the session except the
+	// ones of keepResumeKeys. It tries each one and returns the joined errors.
+	DeleteSessionConsumers(ctx context.Context, sessionID string, keepResumeKeys []string) error
+}
+
+// sessionDeleteHookTimeout bounds the consumer deletion of one ended session.
+const sessionDeleteHookTimeout = 5 * time.Second
+
+// DeleteSessionConsumer implements SessionConsumerRemover.
+func (s *Subsystem) DeleteSessionConsumer(ctx context.Context, sessionID, resumeKey string) error {
+	if s.js == nil {
+		return oops.Code("EVENTBUS_SUBSCRIBER_NOT_READY").Errorf("JetStream context is nil")
+	}
+	return deleteConsumers(ctx, []string{sessionConsumerName(sessionID, resumeKey)}, s.deleteConsumer)
+}
+
+// DeleteSessionConsumers implements SessionConsumerRemover.
+func (s *Subsystem) DeleteSessionConsumers(ctx context.Context, sessionID string, keepResumeKeys []string) error {
+	if s.js == nil {
+		return oops.Code("EVENTBUS_SUBSCRIBER_NOT_READY").Errorf("JetStream context is nil")
+	}
+	infos, err := NewJetStreamSubscriber(s.js).sessionConsumerInfos(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	keep := make([]string, 0, len(keepResumeKeys))
+	for _, key := range keepResumeKeys {
+		keep = append(keep, sessionConsumerName(sessionID, key))
+	}
+	names := make([]string, 0, len(infos))
+	for _, info := range infos {
+		if !slices.Contains(keep, info.Name) {
+			names = append(names, info.Name)
+		}
+	}
+	return deleteConsumers(ctx, names, s.deleteConsumer)
+}
+
+func (s *Subsystem) deleteConsumer(ctx context.Context, name string) error {
+	return s.js.DeleteConsumer(ctx, StreamName, name) //nolint:wrapcheck // deleteConsumers wraps with the consumer name
+}
+
+// deleteConsumers deletes each named consumer with del. It tries each one and
+// returns the joined errors. A consumer that is gone already is not an error.
+func deleteConsumers(ctx context.Context, names []string, del func(context.Context, string) error) error {
+	var errs []error
+	for _, name := range names {
+		err := del(ctx, name)
+		if err == nil || errors.Is(err, jetstream.ErrConsumerNotFound) {
+			continue
+		}
+		errs = append(errs, oops.Code("EVENTBUS_SESSION_CONSUMER_DELETE_FAILED").With("consumer", name).Wrap(err))
+	}
+	return errors.Join(errs...)
+}
+
+// SessionDeleteHook returns the function that the session store calls after
+// it deleted a session row. It deletes the consumers of the session that no
+// registered connection reads. The deletion runs on its own bounded context,
+// so a cancelled request does not stop it. A failure is logged and never
+// returned, because the session row is gone already.
+func SessionDeleteHook(remover SessionConsumerRemover) func(context.Context, string, []string) {
+	return func(ctx context.Context, sessionID string, liveResumeKeys []string) {
+		deleteCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sessionDeleteHookTimeout)
+		defer cancel()
+		if err := remover.DeleteSessionConsumers(deleteCtx, sessionID, liveResumeKeys); err != nil {
+			errutil.LogErrorContext(ctx, "session consumers not deleted", err, "session_id", sessionID)
+		}
+	}
+}
+
+var _ SessionConsumerRemover = (*Subsystem)(nil)

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/oklog/ulid/v2"
+	"github.com/samber/oops"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -318,4 +319,134 @@ func TestPostgresRemoveConnectionAndCountConcurrentLastRemoveExactlyOneObservesZ
 		assert.Equal(t, []int{0, 1}, totals,
 			"holomush-cizj: concurrent last-removes MUST serialize so exactly one observes Total==0")
 	}
+}
+
+func TestAddConnectionReturnsResumeKeyInUseForADuplicateKeyInOneSession(t *testing.T) {
+	t.Parallel()
+	pool := freshMigratedPool(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	s := store.NewPostgresSessionStore(pool)
+	sessionID := "sess-resume-dup"
+	require.NoError(t, s.Set(ctx, sessionID, &session.Info{ID: sessionID, Status: session.StatusActive}))
+	resumeKey := ulid.Make().String()
+	first := ulid.Make()
+	require.NoError(t, s.AddConnection(ctx, &session.Connection{
+		ID: first, SessionID: sessionID, ClientType: "terminal", Streams: []string{}, ResumeKey: resumeKey,
+	}))
+
+	err := s.AddConnection(ctx, &session.Connection{
+		ID: ulid.Make(), SessionID: sessionID, ClientType: "terminal", Streams: []string{}, ResumeKey: resumeKey,
+	})
+
+	require.Error(t, err)
+	assert.Equal(t, "RESUME_KEY_IN_USE", topLevelCode(err))
+
+	// A duplicate connection ID is another failure: it must not read as a key in use.
+	err = s.AddConnection(ctx, &session.Connection{
+		ID: first, SessionID: sessionID, ClientType: "terminal", Streams: []string{}, ResumeKey: ulid.Make().String(),
+	})
+	require.Error(t, err)
+	assert.NotEqual(t, "RESUME_KEY_IN_USE", topLevelCode(err))
+}
+
+func TestAddConnectionAcceptsTheSameResumeKeyInAnotherSession(t *testing.T) {
+	t.Parallel()
+	pool := freshMigratedPool(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	s := store.NewPostgresSessionStore(pool)
+	resumeKey := ulid.Make().String()
+
+	for _, sessionID := range []string{"sess-resume-a", "sess-resume-b"} {
+		// One character has at most one active session, so each session
+		// gets its own character.
+		require.NoError(t, s.Set(ctx, sessionID, &session.Info{
+			ID: sessionID, CharacterID: ulid.Make(), Status: session.StatusActive,
+		}))
+		assert.NoError(t, s.AddConnection(ctx, &session.Connection{
+			ID: ulid.Make(), SessionID: sessionID, ClientType: "terminal", Streams: []string{}, ResumeKey: resumeKey,
+		}))
+	}
+}
+
+// deleteHookCall is one call of the delete hook of the session store.
+type deleteHookCall struct {
+	sessionID string
+	liveKeys  []string
+}
+
+func recordDeleteHook(s *store.PostgresSessionStore) *[]deleteHookCall {
+	var calls []deleteHookCall
+	s.SetDeleteHook(func(_ context.Context, sessionID string, liveResumeKeys []string) {
+		calls = append(calls, deleteHookCall{sessionID: sessionID, liveKeys: liveResumeKeys})
+	})
+	return &calls
+}
+
+func TestDeleteRunsTheDeleteHookWithTheResumeKeysOfItsConnections(t *testing.T) {
+	t.Parallel()
+	pool := freshMigratedPool(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	s := store.NewPostgresSessionStore(pool)
+	calls := recordDeleteHook(s)
+	sessionID := "sess-delete-hook"
+	require.NoError(t, s.Set(ctx, sessionID, &session.Info{ID: sessionID, Status: session.StatusActive}))
+	resumeKey := ulid.Make().String()
+	require.NoError(t, s.AddConnection(ctx, &session.Connection{
+		ID: ulid.Make(), SessionID: sessionID, ClientType: "terminal", Streams: []string{}, ResumeKey: resumeKey,
+	}))
+	// A connection from before the upgrade holds no resume key.
+	require.NoError(t, s.AddConnection(ctx, &session.Connection{
+		ID: ulid.Make(), SessionID: sessionID, ClientType: "telnet", Streams: []string{},
+	}))
+
+	require.NoError(t, s.Delete(ctx, sessionID))
+
+	assert.Equal(t, []deleteHookCall{{sessionID: sessionID, liveKeys: []string{resumeKey}}}, *calls)
+	_, err := s.Get(ctx, sessionID)
+	require.Error(t, err, "the session row must be gone")
+
+	// A delete that removes no row runs no hook.
+	require.NoError(t, s.Delete(ctx, sessionID))
+	assert.Len(t, *calls, 1)
+}
+
+func TestDeleteByCharacterRunsTheDeleteHookOnlyForADeletedRow(t *testing.T) {
+	t.Parallel()
+	pool := freshMigratedPool(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	s := store.NewPostgresSessionStore(pool)
+	calls := recordDeleteHook(s)
+	characterID := ulid.Make()
+
+	info, err := s.DeleteByCharacter(ctx, characterID)
+	require.NoError(t, err)
+	assert.Nil(t, info)
+	assert.Empty(t, *calls, "a character with no session runs no hook")
+
+	sessionID := "sess-delete-by-char"
+	require.NoError(t, s.Set(ctx, sessionID, &session.Info{
+		ID: sessionID, CharacterID: characterID, Status: session.StatusActive,
+	}))
+	resumeKey := ulid.Make().String()
+	require.NoError(t, s.AddConnection(ctx, &session.Connection{
+		ID: ulid.Make(), SessionID: sessionID, ClientType: "terminal", Streams: []string{}, ResumeKey: resumeKey,
+	}))
+
+	info, err = s.DeleteByCharacter(ctx, characterID)
+
+	require.NoError(t, err)
+	require.NotNil(t, info)
+	assert.Equal(t, sessionID, info.ID)
+	assert.Equal(t, []deleteHookCall{{sessionID: sessionID, liveKeys: []string{resumeKey}}}, *calls)
+}
+
+// topLevelCode returns the oops code of err itself, with no walk of the chain.
+func topLevelCode(err error) string {
+	oopsErr, _ := oops.AsOops(err)
+	code, _ := oopsErr.Code().(string)
+	return code
 }

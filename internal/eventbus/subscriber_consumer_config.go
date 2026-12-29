@@ -6,6 +6,7 @@ package eventbus
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
@@ -54,16 +55,20 @@ func (a jsConsumerLookupAdapter) LookupConsumer(ctx context.Context, stream, nam
 //     consumer's cached config. Only FilterSubjects is set fresh. OptStartTime
 //     is *time.Time — nil vs. non-nil is preserved exactly.
 //
-//  2. ErrConsumerNotFound: builds a fresh config. If minFloor.IsZero(),
-//     uses DeliverAllPolicy. Otherwise DeliverByStartTimePolicy with
-//     OptStartTime = &minFloor.
+//     The holomush.* entries of its Metadata are copied too, so a filter
+//     change keeps the continuation record of the consumer.
+//
+//  2. ErrConsumerNotFound: builds a fresh config with the given metadata.
+//     A startSeq above zero gives DeliverByStartSequencePolicy at that stream
+//     sequence. Otherwise, if minFloor.IsZero(), uses DeliverAllPolicy, and
+//     else DeliverByStartTimePolicy with OptStartTime = &minFloor.
 //
 //  3. Any other error: fails closed with EVENTBUS_CONSUMER_LOOKUP_FAILED.
 //     Callers MUST NOT call CreateOrUpdateConsumer when this error is returned.
 func buildConsumerConfig(
 	ctx context.Context, js consumerLookup,
 	streamName, consumerName string,
-	filterSubjects []string, minFloor time.Time,
+	filterSubjects []string, minFloor time.Time, startSeq uint64, metadata map[string]string,
 ) (jetstream.ConsumerConfig, error) {
 	existing, lookupErr := js.LookupConsumer(ctx, streamName, consumerName)
 	switch {
@@ -81,6 +86,7 @@ func buildConsumerConfig(
 			FilterSubjects: filterSubjects,
 			DeliverPolicy:  cur.DeliverPolicy,
 			OptStartSeq:    cur.OptStartSeq,
+			Metadata:       ownMetadata(cur.Metadata),
 		}
 		// OptStartTime is *time.Time — preserve nil vs. non-nil verbatim.
 		if cur.OptStartTime != nil {
@@ -94,11 +100,16 @@ func buildConsumerConfig(
 			Durable:        consumerName,
 			Name:           consumerName,
 			FilterSubjects: filterSubjects,
+			Metadata:       metadata,
 		}
-		if !minFloor.IsZero() {
+		switch {
+		case startSeq > 0:
+			cfg.DeliverPolicy = jetstream.DeliverByStartSequencePolicy
+			cfg.OptStartSeq = startSeq
+		case !minFloor.IsZero():
 			cfg.DeliverPolicy = jetstream.DeliverByStartTimePolicy
 			cfg.OptStartTime = &minFloor
-		} else {
+		default:
 			cfg.DeliverPolicy = jetstream.DeliverAllPolicy
 		}
 		return cfg, nil
@@ -108,4 +119,23 @@ func buildConsumerConfig(
 			With("stream", streamName).With("consumer", consumerName).
 			Wrap(lookupErr)
 	}
+}
+
+// ownMetadataPrefix marks the consumer metadata entries that HoloMUSH writes.
+// The NATS server adds entries of its own, which it manages.
+const ownMetadataPrefix = "holomush."
+
+// ownMetadata returns the entries of metadata that HoloMUSH wrote, or nil.
+func ownMetadata(metadata map[string]string) map[string]string {
+	var own map[string]string
+	for k, v := range metadata {
+		if !strings.HasPrefix(k, ownMetadataPrefix) {
+			continue
+		}
+		if own == nil {
+			own = make(map[string]string)
+		}
+		own[k] = v
+	}
+	return own
 }

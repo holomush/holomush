@@ -20,10 +20,8 @@ import (
 	eventbusv1 "github.com/holomush/holomush/pkg/proto/holomush/eventbus/v1"
 )
 
-// Session consumer defaults. Per spec §5 (Subscribe path) and §2 (stale-cursor
-// edge case): InactiveThreshold=24h keeps sessions resumable across typical
-// client outages; AckWait=30s balances redelivery latency against tolerating
-// a slow Send. MaxAckPending caps in-flight unacked messages per session —
+// Session consumer defaults. AckWait=30s balances redelivery latency against
+// tolerating a slow Send. MaxAckPending caps in-flight unacked messages per session —
 // slow clients stall rather than leaking memory.
 const (
 	// DefaultSessionAckWait is how long the server waits for an ack before
@@ -32,16 +30,24 @@ const (
 	// DefaultSessionMaxAckPending caps in-flight unacked deliveries per
 	// session. Per spec §5 backpressure note.
 	DefaultSessionMaxAckPending = 256
-	// DefaultSessionInactiveThreshold deletes idle session consumers (and
-	// their cursor state) automatically. Per spec §2 MUST stay less than
-	// stream MaxAge.
-	DefaultSessionInactiveThreshold = 24 * time.Hour
+	// DefaultSessionInactiveThreshold is the time after which JetStream
+	// removes a session consumer that no stream reads, with its position. Each
+	// connection has its own consumer, so the value bounds how long a closed
+	// connection can resume. It MUST stay less than the stream MaxAge.
+	// Config.SessionConsumerIdleExpiry overrides it.
+	DefaultSessionInactiveThreshold = time.Hour
 )
 
-// sessionConsumerName returns the deterministic durable consumer name for the
-// given session. Matches the spec's "session_<sessionID>" convention.
-func sessionConsumerName(sessionID string) string {
-	return "session_" + sessionID
+// sessionConsumerName returns the durable consumer name of one connection of
+// a session: session_<sessionID>_<resumeKey>. An empty resumeKey gives
+// session_<sessionID>, the consumer of a stream that presents no key. A
+// session ID and a resume key are ULIDs, so the prefix session_<sessionID>_
+// matches the consumers of exactly one session.
+func sessionConsumerName(sessionID, resumeKey string) string {
+	if resumeKey == "" {
+		return "session_" + sessionID
+	}
+	return "session_" + sessionID + "_" + resumeKey
 }
 
 // SubscribeOption tunes NewJetStreamSubscriber construction.
@@ -102,8 +108,9 @@ func WithSessionInactiveThreshold(d time.Duration) SubscribeOption {
 	}
 }
 
-// JetStreamSubscriber is the production Subscriber implementation. Sessions
-// open long-lived durable consumers named session_<sessionID>; filter changes
+// JetStreamSubscriber is the production Subscriber implementation. Each
+// connection of a session opens its own long-lived durable consumer, named
+// by sessionConsumerName; filter changes
 // route through CreateOrUpdateConsumer so the server-side cursor is preserved
 // across focus transitions (spec §5 SetFilters).
 type JetStreamSubscriber struct {
@@ -141,11 +148,14 @@ func NewJetStreamSubscriber(js jetstream.JetStream, opts ...SubscribeOption) *Je
 	return s
 }
 
-// OpenSession implements Subscriber. Creates-or-updates the session's durable
-// consumer with the supplied filters. Repeated calls with the same sessionID
-// and different filters atomically re-filter while preserving the cursor —
-// the durable consumer's acked-seq is kept by JetStream across
-// CreateOrUpdateConsumer.
+// OpenSession implements Subscriber. Creates-or-updates the durable consumer
+// that the session ID and the resume key of opts name, with the supplied
+// filters. Repeated calls with the same session ID and resume key and
+// different filters atomically re-filter while preserving the cursor — the
+// durable consumer's acked-seq is kept by JetStream across
+// CreateOrUpdateConsumer. A new consumer starts where resolveStart says. Two
+// live streams MUST NOT open one consumer: JetStream then gives each event
+// to only one of them (INV-EVENTBUS-31).
 //
 // identity carries the authenticated principal. Required at the API surface —
 // with Crypto.Enabled=false (no authGuard set) the value is stored but unused
@@ -156,14 +166,18 @@ func NewJetStreamSubscriber(js jetstream.JetStream, opts ...SubscribeOption) *Je
 // consumer — sessions resume across reconnect via the durable's retained
 // cursor. Consumer teardown is handled by InactiveThreshold (passive) or by
 // the session-lifecycle listener in F5 (active, on session_ended).
-func (s *JetStreamSubscriber) OpenSession(ctx context.Context, sessionID string, identity SessionIdentity, filters []Subject, minFloor time.Time) (SessionStream, error) {
+func (s *JetStreamSubscriber) OpenSession(
+	ctx context.Context, sessionID string, identity SessionIdentity,
+	filters []Subject, minFloor time.Time, opts ...SessionOpenOption,
+) (SessionStream, error) {
 	if s.js == nil {
 		return nil, oops.Code("EVENTBUS_SUBSCRIBER_NOT_READY").Errorf("JetStream context is nil")
 	}
 	if sessionID == "" {
 		return nil, oops.Code("EVENTBUS_INVALID_SESSION_ID").Errorf("sessionID required")
 	}
-	name := sessionConsumerName(sessionID)
+	open := ApplySessionOpenOptions(opts...)
+	name := sessionConsumerName(sessionID, open.ResumeKey)
 	subjects := subjectsToStrings(filters)
 	// An empty FilterSubjects set turns the durable into an unfiltered
 	// subscriber on the whole EVENTS stream. Reject here so a bad focus
@@ -174,7 +188,12 @@ func (s *JetStreamSubscriber) OpenSession(ctx context.Context, sessionID string,
 			With("session_id", sessionID).
 			Errorf("at least one subject filter required")
 	}
-	cfg, err := buildConsumerConfig(ctx, jsConsumerLookupAdapter{js: s.js}, StreamName, name, subjects, minFloor)
+	startSeq, metadata, err := s.resolveStart(ctx, sessionID, open)
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := buildConsumerConfig(
+		ctx, jsConsumerLookupAdapter{js: s.js}, StreamName, name, subjects, minFloor, startSeq, metadata)
 	if err != nil {
 		return nil, err
 	}
@@ -254,10 +273,13 @@ func (s *Subsystem) Subscriber(opts ...SubscribeOption) Subscriber {
 	if s.js == nil {
 		return nil
 	}
+	if s.cfg.SessionConsumerIdleExpiry > 0 {
+		opts = append([]SubscribeOption{WithSessionInactiveThreshold(s.cfg.SessionConsumerIdleExpiry)}, opts...)
+	}
 	return NewJetStreamSubscriber(s.js, opts...)
 }
 
-// jetStreamSessionStream binds a session's durable consumer to a live pull
+// jetStreamSessionStream binds the durable consumer of one connection to a live pull
 // iterator. SetFilters re-issues CreateOrUpdateConsumer with new FilterSubjects;
 // JetStream preserves the cursor across the update. Close tears down the local
 // iterator only — the consumer stays durable for reconnect (spec §5).
@@ -353,7 +375,8 @@ func (j *jetStreamSessionStream) SetFilters(ctx context.Context, filters []Subje
 	// existing-consumer branch preserves DeliverPolicy/OptStartTime/OptStartSeq
 	// from the live consumer, so the cursor is not reset on filter rotation.
 	// minFloor is unused here (the consumer already exists); pass zero.
-	cfg, err := buildConsumerConfig(ctx, jsConsumerLookupAdapter{js: j.js}, StreamName, j.consumerName, subjects, time.Time{})
+	cfg, err := buildConsumerConfig(
+		ctx, jsConsumerLookupAdapter{js: j.js}, StreamName, j.consumerName, subjects, time.Time{}, 0, nil)
 	if err != nil {
 		return oops.Code("EVENTBUS_SESSION_SETFILTERS_FAILED").
 			With("session_id", j.sessionID).

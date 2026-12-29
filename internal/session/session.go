@@ -269,6 +269,10 @@ type Connection struct {
 	// SessionConnectionMutator (I-6 server-authoritative; INV-SCENE-20).
 	FocusKey    *FocusKey
 	ConnectedAt time.Time
+	// ResumeKey names the durable event consumer of the connection. Two
+	// registered connections of one session never hold the same key. Empty
+	// means that the connection holds none.
+	ResumeKey string
 }
 
 // LapsedConnection is the projection the lease sweep needs: enough to remove

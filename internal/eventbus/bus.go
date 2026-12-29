@@ -55,7 +55,46 @@ func IsNilPublisher(pub Publisher) bool {
 // cycle: eventbus → authguard → plugin → eventbus. Callers with an
 // authguard.Identity use authguard.ToSessionIdentity to convert.
 type Subscriber interface {
-	OpenSession(ctx context.Context, sessionID string, identity SessionIdentity, filters []Subject, minFloor time.Time) (SessionStream, error)
+	OpenSession(
+		ctx context.Context, sessionID string, identity SessionIdentity,
+		filters []Subject, minFloor time.Time, opts ...SessionOpenOption,
+	) (SessionStream, error)
+}
+
+// SessionOpenOptions selects the durable consumer of one connection of a
+// session. The zero value opens the consumer session_<sessionID>.
+type SessionOpenOptions struct {
+	// ResumeKey names the consumer of one connection. A stream that opens
+	// again with the same key continues after its last acknowledged event.
+	ResumeKey string
+	// ContinueFrom is the resume key of another consumer of the session. A
+	// consumer that does not exist yet starts after the acknowledged position
+	// of that one.
+	ContinueFrom string
+}
+
+// SessionOpenOption sets one field of SessionOpenOptions.
+type SessionOpenOption func(*SessionOpenOptions)
+
+// WithResumeKey opens the consumer of the connection that holds key.
+func WithResumeKey(key string) SessionOpenOption {
+	return func(o *SessionOpenOptions) { o.ResumeKey = key }
+}
+
+// ContinuingFrom starts a new consumer after the acknowledged position of the
+// consumer of key.
+func ContinuingFrom(key string) SessionOpenOption {
+	return func(o *SessionOpenOptions) { o.ContinueFrom = key }
+}
+
+// ApplySessionOpenOptions returns the options that opts set. An implementation
+// of Subscriber calls it to read its variadic tail.
+func ApplySessionOpenOptions(opts ...SessionOpenOption) SessionOpenOptions {
+	var o SessionOpenOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
+	return o
 }
 
 // HistoryReader serves paginated history reads. Used by gRPC QueryHistory
@@ -94,7 +133,8 @@ type Delivery interface {
 	InProgress() error
 }
 
-// SessionStream is a consumer-side handle bound to a JS durable consumer.
+// SessionStream is a consumer-side handle bound to the JS durable consumer of
+// one connection of a session.
 type SessionStream interface {
 	// Next blocks until the next delivery or ctx done.
 	Next(ctx context.Context) (Delivery, error)

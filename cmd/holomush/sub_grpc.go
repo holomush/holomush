@@ -619,8 +619,8 @@ func (s *grpcSubsystem) Prepare(ctx context.Context) error {
 	}
 
 	// F3 / Phase 3d flag flip (holomush-5rh.8.29): wire the JetStream event bus
-	// subscriber into the Subscribe RPC. The bus owns per-session durable
-	// consumers; the gRPC handler pumps deliveries through Send → Ack. The
+	// subscriber into the Subscribe RPC. The bus owns one durable consumer
+	// for each connection of a session; the gRPC handler pumps deliveries through Send → Ack. The
 	// subscriber is built AFTER the AuthGuard/DEK/audit triad is resolved so
 	// decode-on-fan-out can decrypt sensitive events for DEK participants. When
 	// KEK is absent (historyAuthGuard==nil) the bare subscriber preserves the
@@ -633,6 +633,9 @@ func (s *grpcSubsystem) Prepare(ctx context.Context) error {
 		return oops.Code("GRPC_EVENTBUS_SUBSCRIBER_NIL").
 			Errorf("EventBus subscriber is nil; subsystem not started")
 	}
+	// A deleted session row deletes the event consumers that no registered
+	// connection reads.
+	sessionStore.SetDeleteHook(store.SessionDeleteHook(eventbus.SessionDeleteHook(s.cfg.EventBus)))
 
 	// Phase 7 INV-CRYPTO-42 + INV-CRYPTO-50: assemble the PluginDowngradeFence
 	// inputs from already-loaded deps. pluginManager is the same
@@ -690,6 +693,7 @@ func (s *grpcSubsystem) Prepare(ctx context.Context) error {
 		holoGRPC.WithPlayerRoleLookup(store.NewPostgresRoleStore(pool).PlayerRoles),
 		holoGRPC.WithCommandQuerier(s.cfg.Plugins.CommandQuerier()),
 		holoGRPC.WithSubscriber(subscriber),
+		holoGRPC.WithConsumerRemover(s.cfg.EventBus),
 		holoGRPC.WithHistoryReader(historyReader),
 		// gameID is also set by WithEventPublisher above (same source,
 		// s.cfg.EventBus.GameID); kept explicit here too since WithGameID

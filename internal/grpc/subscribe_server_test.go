@@ -6,6 +6,7 @@ package grpc
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"github.com/holomush/holomush/internal/core"
 	"github.com/holomush/holomush/internal/eventbus"
 	"github.com/holomush/holomush/internal/session"
+	"github.com/holomush/holomush/internal/ulidgen"
 	corev1 "github.com/holomush/holomush/pkg/proto/holomush/core/v1"
 )
 
@@ -68,10 +70,13 @@ type fakeSubscriber struct {
 	stream  eventbus.SessionStream
 	openErr error
 	opens   int
+	// openOpts holds the open options of the latest OpenSession call.
+	openOpts eventbus.SessionOpenOptions
 }
 
-func (f *fakeSubscriber) OpenSession(_ context.Context, _ string, _ eventbus.SessionIdentity, _ []eventbus.Subject, _ time.Time) (eventbus.SessionStream, error) {
+func (f *fakeSubscriber) OpenSession(_ context.Context, _ string, _ eventbus.SessionIdentity, _ []eventbus.Subject, _ time.Time, opts ...eventbus.SessionOpenOption) (eventbus.SessionStream, error) {
 	f.opens++
+	f.openOpts = eventbus.ApplySessionOpenOptions(opts...)
 	if f.openErr != nil {
 		return nil, f.openErr
 	}
@@ -318,7 +323,7 @@ type concurrentFakeSubscriber struct {
 	openErr error
 }
 
-func (c *concurrentFakeSubscriber) OpenSession(_ context.Context, _ string, _ eventbus.SessionIdentity, _ []eventbus.Subject, _ time.Time) (eventbus.SessionStream, error) {
+func (c *concurrentFakeSubscriber) OpenSession(_ context.Context, _ string, _ eventbus.SessionIdentity, _ []eventbus.Subject, _ time.Time, _ ...eventbus.SessionOpenOption) (eventbus.SessionStream, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.opens++
@@ -481,7 +486,7 @@ type identityCapturingSubscriber struct {
 	capturedIdentity eventbus.SessionIdentity
 }
 
-func (c *identityCapturingSubscriber) OpenSession(_ context.Context, _ string, identity eventbus.SessionIdentity, _ []eventbus.Subject, _ time.Time) (eventbus.SessionStream, error) {
+func (c *identityCapturingSubscriber) OpenSession(_ context.Context, _ string, identity eventbus.SessionIdentity, _ []eventbus.Subject, _ time.Time, _ ...eventbus.SessionOpenOption) (eventbus.SessionStream, error) {
 	c.opens++
 	c.capturedIdentity = identity
 	return c.stream, nil
@@ -597,4 +602,287 @@ func TestSubscribe_RegistersByConnectionID(t *testing.T) {
 		"Subscribe MUST register connA via RegisterConnection")
 	assert.True(t, registry.HasConnection(sessionID, connB),
 		"Subscribe MUST register connB via RegisterConnection")
+}
+
+// resumeKeyDeadline bounds a wait for the Subscribe handler. It is a failure
+// deadline only: a passing test never waits for it.
+const resumeKeyDeadline = 10 * time.Second
+
+// frameStream is a Subscribe stream that hands each sent frame to the test.
+type frameStream struct {
+	fakeSubscribeStream
+	frames chan *corev1.SubscribeResponse
+}
+
+func (f *frameStream) Send(r *corev1.SubscribeResponse) error {
+	f.frames <- r
+	return nil
+}
+
+// resumeKeyFixture runs Subscribe calls against one session "s1".
+type resumeKeyFixture struct {
+	t       *testing.T
+	server  *CoreServer
+	store   session.Store
+	sub     *fakeSubscriber
+	remover *recordingRemover
+}
+
+// recordingRemover is a SessionConsumerRemover that records its calls.
+type recordingRemover struct {
+	mu      sync.Mutex
+	deleted [][2]string
+}
+
+func (r *recordingRemover) DeleteSessionConsumer(_ context.Context, sessionID, resumeKey string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.deleted = append(r.deleted, [2]string{sessionID, resumeKey})
+	return nil
+}
+
+func (r *recordingRemover) DeleteSessionConsumers(context.Context, string, []string) error {
+	return nil
+}
+
+func (r *recordingRemover) calls() [][2]string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([][2]string(nil), r.deleted...)
+}
+
+func newResumeKeyFixture(t *testing.T) *resumeKeyFixture {
+	t.Helper()
+	future := time.Now().Add(time.Hour)
+	store := newTestSessionStore(t, map[string]*session.Info{"s1": {
+		ID: "s1", ExpiresAt: &future, Status: session.StatusActive, CharacterID: core.NewULID(),
+	}})
+	f := &resumeKeyFixture{
+		t:       t,
+		store:   store,
+		sub:     &fakeSubscriber{stream: newFakeSessionStream()},
+		remover: &recordingRemover{},
+	}
+	f.server = &CoreServer{
+		subscriber:        f.sub,
+		consumerRemover:   f.remover,
+		sessionStore:      store,
+		playerSessionRepo: newFakePlayerSessionRepo(ulid.ULID{}),
+		streamRegistry:    NewSessionStreamRegistry(),
+	}
+	f.server.buildHandlers()
+	return f
+}
+
+// subscribe starts one Subscribe call. It returns the stream of sent frames,
+// the function that ends the call, and the channel of its result.
+func (f *resumeKeyFixture) subscribe(connID, resumeKey string) (*frameStream, context.CancelFunc, <-chan error) {
+	f.t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	f.t.Cleanup(cancel)
+	stream := &frameStream{
+		fakeSubscribeStream: fakeSubscribeStream{ctx: ctx},
+		frames:              make(chan *corev1.SubscribeResponse, 16),
+	}
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- f.server.Subscribe(&corev1.SubscribeRequest{
+			SessionId:          "s1",
+			PlayerSessionToken: testPlayerSessionToken,
+			ConnectionId:       connID,
+			ClientType:         "terminal",
+			ResumeKey:          resumeKey,
+		}, stream)
+	}()
+	return stream, cancel, errCh
+}
+
+// nextFrame returns the next frame that the handler sent.
+func (f *resumeKeyFixture) nextFrame(stream *frameStream) *corev1.SubscribeResponse {
+	f.t.Helper()
+	select {
+	case frame := <-stream.frames:
+		return frame
+	case <-time.After(resumeKeyDeadline):
+		f.t.Fatal("the Subscribe handler sent no frame")
+		return nil
+	}
+}
+
+// finish ends a Subscribe call and returns its result.
+func (f *resumeKeyFixture) finish(cancel context.CancelFunc, errCh <-chan error) error {
+	f.t.Helper()
+	cancel()
+	select {
+	case err := <-errCh:
+		return err
+	case <-time.After(resumeKeyDeadline):
+		f.t.Fatal("Subscribe did not return")
+		return nil
+	}
+}
+
+func TestSubscribeSendsTheResumeKeyFrameBeforeAnyEvent(t *testing.T) {
+	t.Parallel()
+	presented := ulidgen.New().String()
+	tests := []struct {
+		name      string
+		resumeKey string
+		// want returns the expected key in effect for the connection ID.
+		want func(connID string) string
+	}{
+		{"a presented key is the key in effect", presented, func(string) string { return presented }},
+		{"a request with no key gets the connection ID", "", func(connID string) string { return connID }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newResumeKeyFixture(t)
+			connID := ulidgen.New().String()
+
+			stream, cancel, errCh := f.subscribe(connID, tt.resumeKey)
+
+			first := f.nextFrame(stream).GetControl()
+			require.Equal(t, corev1.ControlSignal_CONTROL_SIGNAL_RESUME_KEY, first.GetSignal(),
+				"the resume key frame must be the first frame")
+			assert.Equal(t, tt.want(connID), first.GetResumeKey())
+			second := f.nextFrame(stream).GetControl()
+			assert.Equal(t, corev1.ControlSignal_CONTROL_SIGNAL_REPLAY_COMPLETE, second.GetSignal())
+			require.NoError(t, f.finish(cancel, errCh))
+			assert.Equal(t, tt.want(connID), f.sub.openOpts.ResumeKey)
+			assert.Empty(t, f.sub.openOpts.ContinueFrom)
+		})
+	}
+}
+
+func TestSubscribeAssignsANewResumeKeyWhenThePresentedOneIsInUse(t *testing.T) {
+	t.Parallel()
+	f := newResumeKeyFixture(t)
+	presented := ulidgen.New().String()
+	require.NoError(t, f.store.AddConnection(context.Background(), &session.Connection{
+		ID: ulidgen.New(), SessionID: "s1", ClientType: "terminal", Streams: []string{}, ResumeKey: presented,
+	}))
+	connID := ulidgen.New()
+
+	stream, cancel, errCh := f.subscribe(connID.String(), presented)
+
+	frame := f.nextFrame(stream).GetControl()
+	require.Equal(t, corev1.ControlSignal_CONTROL_SIGNAL_RESUME_KEY, frame.GetSignal())
+	assigned := frame.GetResumeKey()
+	assert.NotEqual(t, presented, assigned)
+	_, err := ulidgen.ParseCanonical(assigned)
+	require.NoError(t, err, "the assigned key must be a canonical ULID")
+	require.Equal(t, corev1.ControlSignal_CONTROL_SIGNAL_REPLAY_COMPLETE, f.nextFrame(stream).GetControl().GetSignal())
+
+	assert.Equal(t, assigned, f.sub.openOpts.ResumeKey)
+	assert.Equal(t, presented, f.sub.openOpts.ContinueFrom)
+	assert.True(t, f.server.streamRegistry.HasConnection("s1", connID),
+		"the registry must hold the connection ID of the request")
+	row, err := f.store.GetConnection(context.Background(), connID)
+	require.NoError(t, err)
+	assert.Equal(t, assigned, row.ResumeKey)
+	require.NoError(t, f.finish(cancel, errCh))
+}
+
+func TestSubscribeRejectsAResumeKeyThatIsNotACanonicalULID(t *testing.T) {
+	t.Parallel()
+	canonical := ulidgen.New().String()
+	tests := []struct {
+		name      string
+		resumeKey string
+	}{
+		{"a value of 26 characters with a dot", canonical[:12] + "." + canonical[13:]},
+		{"a lowercase ULID", strings.ToLower(canonical)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newResumeKeyFixture(t)
+			connID := ulidgen.New()
+
+			// The handler must end the call itself: the test does not cancel it.
+			_, _, errCh := f.subscribe(connID.String(), tt.resumeKey)
+			var err error
+			select {
+			case err = <-errCh:
+			case <-time.After(resumeKeyDeadline):
+				t.Fatal("Subscribe did not reject the request")
+			}
+
+			require.Error(t, err)
+			assert.Equal(t, "SUBSCRIBE_INVALID_CONNECTION", topLevelCode(err))
+			_, getErr := f.store.GetConnection(context.Background(), connID)
+			assert.Error(t, getErr, "no connection row must exist")
+			assert.Zero(t, f.sub.opens, "the bus stream must not open")
+		})
+	}
+}
+
+// orderStore records the order of the RemoveConnection and Get calls.
+type orderStore struct {
+	session.Store
+	mu    sync.Mutex
+	calls []string
+}
+
+func (o *orderStore) record(call string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.calls = append(o.calls, call)
+}
+
+func (o *orderStore) RemoveConnection(ctx context.Context, id ulid.ULID) error {
+	o.record("remove")
+	return o.Store.RemoveConnection(ctx, id)
+}
+
+func (o *orderStore) Get(ctx context.Context, id string) (*session.Info, error) {
+	o.record("get")
+	return o.Store.Get(ctx, id)
+}
+
+func (o *orderStore) recorded() []string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return append([]string(nil), o.calls...)
+}
+
+func TestSubscribeDeletesItsConsumerWhenItsSessionIsGone(t *testing.T) {
+	t.Parallel()
+	f := newResumeKeyFixture(t)
+	ordered := &orderStore{Store: f.store}
+	f.server.sessionStore = ordered
+	f.server.buildHandlers()
+	resumeKey := ulidgen.New().String()
+	stream, cancel, errCh := f.subscribe(ulidgen.New().String(), resumeKey)
+	require.Equal(t, corev1.ControlSignal_CONTROL_SIGNAL_RESUME_KEY, f.nextFrame(stream).GetControl().GetSignal())
+	require.Equal(t, corev1.ControlSignal_CONTROL_SIGNAL_REPLAY_COMPLETE, f.nextFrame(stream).GetControl().GetSignal())
+	require.NoError(t, f.store.Delete(context.Background(), "s1"))
+
+	require.NoError(t, f.finish(cancel, errCh))
+
+	assert.Equal(t, [][2]string{{"s1", resumeKey}}, f.remover.calls())
+	calls := ordered.recorded()
+	require.GreaterOrEqual(t, len(calls), 2)
+	assert.Equal(t, []string{"remove", "get"}, calls[len(calls)-2:],
+		"the handler must remove its connection row before it reads the session")
+}
+
+func TestSubscribeKeepsItsConsumerWhenItsSessionStillExists(t *testing.T) {
+	t.Parallel()
+	f := newResumeKeyFixture(t)
+	stream, cancel, errCh := f.subscribe(ulidgen.New().String(), ulidgen.New().String())
+	require.Equal(t, corev1.ControlSignal_CONTROL_SIGNAL_RESUME_KEY, f.nextFrame(stream).GetControl().GetSignal())
+	require.Equal(t, corev1.ControlSignal_CONTROL_SIGNAL_REPLAY_COMPLETE, f.nextFrame(stream).GetControl().GetSignal())
+
+	require.NoError(t, f.finish(cancel, errCh))
+
+	assert.Empty(t, f.remover.calls())
+}
+
+// topLevelCode returns the oops code of err itself, with no walk of the chain.
+func topLevelCode(err error) string {
+	oopsErr, _ := oops.AsOops(err)
+	code, _ := oopsErr.Code().(string)
+	return code
 }

@@ -55,7 +55,11 @@ type Config struct {
 	GameIDProvider func() string `koanf:"-"`
 
 	StreamMaxAge time.Duration `koanf:"stream_max_age"`
-	DupeWindow   time.Duration `koanf:"dupe_window"`
+	// SessionConsumerIdleExpiry is the time after which JetStream removes a
+	// session consumer that no stream reads. Zero means the default,
+	// DefaultSessionInactiveThreshold.
+	SessionConsumerIdleExpiry time.Duration `koanf:"session_consumer_idle_expiry"`
+	DupeWindow                time.Duration `koanf:"dupe_window"`
 
 	// MonitorPort is the HTTP port the embedded NATS server binds for its
 	// monitoring endpoint (/varz, /jsz, etc). 0 disables. -1 selects a
@@ -186,6 +190,9 @@ func (c Config) Defaults() Config {
 	}
 	if c.StreamMaxAge == 0 {
 		c.StreamMaxAge = defaultStreamMaxAge
+	}
+	if c.SessionConsumerIdleExpiry == 0 {
+		c.SessionConsumerIdleExpiry = DefaultSessionInactiveThreshold
 	}
 	if c.DupeWindow == 0 {
 		c.DupeWindow = defaultDupeWindow
