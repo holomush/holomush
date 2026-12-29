@@ -296,6 +296,9 @@ func (h *Handler) StreamEvents(ctx context.Context, req *connect.Request[webv1.S
 	// the forwarding stores it here, so a re-Subscribe presents that key.
 	resumeKey := req.Msg.GetResumeKey()
 	if _, keyErr := ulidgen.ParseCanonical(resumeKey); keyErr != nil {
+		if resumeKey != "" {
+			slog.DebugContext(ctx, "web: resume key is not a canonical ULID, dropped", "session_id", sessionID)
+		}
 		resumeKey = ""
 	}
 

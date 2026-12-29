@@ -69,7 +69,12 @@ func (h *SubscribeHandler) deleteConsumerOfGoneSession(ctx context.Context, sess
 	ctx, cancel := context.WithTimeout(ctx, cleanupTimeout)
 	defer cancel()
 	_, err := h.sessionStore.Get(ctx, sessionID)
+	if err == nil {
+		return
+	}
 	if oopsErr, ok := oops.AsOops(err); !ok || oopsErr.Code() != "SESSION_NOT_FOUND" {
+		errutil.LogErrorContext(ctx, "subscribe: session lookup failed, its consumer stays until idle expiry", err,
+			"session_id", sessionID)
 		return
 	}
 	if delErr := h.consumerRemover.DeleteSessionConsumer(ctx, sessionID, resumeKey); delErr != nil {

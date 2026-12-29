@@ -398,6 +398,8 @@ func (h *SubscribeHandler) Subscribe(req *corev1.SubscribeRequest, stream grpc.S
 			// consumer continues after the position of the presented one.
 			openOpts = append(openOpts, eventbus.ContinuingFrom(resumeKey))
 			resumeKey = ulidgen.New().String()
+			slog.DebugContext(ctx, "subscribe: resume key in use, a new key continues from it",
+				"session_id", req.GetSessionId(), "connection_id", req.GetConnectionId())
 			conn.ResumeKey = resumeKey
 			addErr = h.sessionStore.AddConnection(addCtx, conn)
 		}
