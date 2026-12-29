@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -23,6 +25,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	holoGRPC "github.com/holomush/holomush/internal/grpcclient"
+	"github.com/holomush/holomush/internal/ulidgen"
 	"github.com/holomush/holomush/pkg/errutil"
 	corev1 "github.com/holomush/holomush/pkg/proto/holomush/core/v1"
 	webv1 "github.com/holomush/holomush/pkg/proto/holomush/web/v1"
@@ -1411,4 +1414,136 @@ func TestForwardFrameMapsSceneActivityControlFrameSceneId(t *testing.T) {
 		"web ControlSignal must match SCENE_ACTIVITY")
 	assert.Equal(t, testSceneID, ctrl.GetSceneId(),
 		"scene_id must round-trip through forwardFrame unchanged (INV-SCENE-62 badge passthrough)")
+}
+
+// resumeKeyFrame builds the core control frame that reports a resume key.
+func resumeKeyFrame(key string) *corev1.SubscribeResponse {
+	return &corev1.SubscribeResponse{
+		Frame: &corev1.SubscribeResponse_Control{
+			Control: &corev1.ControlFrame{
+				Signal:    corev1.ControlSignal_CONTROL_SIGNAL_RESUME_KEY,
+				ResumeKey: key,
+			},
+		},
+	}
+}
+
+// streamClosedFrame builds the core control frame that ends a stream.
+func streamClosedFrame() *corev1.SubscribeResponse {
+	return &corev1.SubscribeResponse{
+		Frame: &corev1.SubscribeResponse_Control{
+			Control: &corev1.ControlFrame{Signal: corev1.ControlSignal_CONTROL_SIGNAL_STREAM_CLOSED},
+		},
+	}
+}
+
+// runStreamEvents runs one StreamEvents call to its end against a core double
+// whose n-th Subscribe returns streams[n]. It returns the Subscribe requests
+// that core received and the frames that the client received.
+func runStreamEvents(
+	t *testing.T, resumeKey string, streams ...[]*corev1.SubscribeResponse,
+) ([]*corev1.SubscribeRequest, []*webv1.StreamEventsResponse) {
+	t.Helper()
+	var (
+		mu       sync.Mutex
+		requests []*corev1.SubscribeRequest
+	)
+	mc := &reconnectCoreClient{}
+	mc.discResp = &corev1.DisconnectResponse{Success: true}
+	mc.subscribeFunc = func(ctx context.Context, req *corev1.SubscribeRequest) (corev1.CoreService_SubscribeClient, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		n := len(requests)
+		requests = append(requests, req)
+		if n >= len(streams) {
+			return nil, errors.New("core received more Subscribe calls than the test scripted")
+		}
+		// Each stream but the last ends with a transport error, so the gateway
+		// subscribes again.
+		termErr := io.EOF
+		if n < len(streams)-1 {
+			termErr = errors.New("transport is closing")
+		}
+		return &scriptedSubscribeStream{ctx: ctx, frames: streams[n], termErr: termErr}, nil
+	}
+	h := NewHandler(mc)
+	h.reconnectCeiling = 5 * time.Second
+	h.heartbeatInterval = time.Hour
+	_, httpHandler := webv1connect.NewWebServiceHandler(h)
+	srv := httptest.NewServer(httpHandler)
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	stream, err := webv1connect.NewWebServiceClient(http.DefaultClient, srv.URL).StreamEvents(ctx,
+		connect.NewRequest(&webv1.StreamEventsRequest{SessionId: "sess-resume", ResumeKey: resumeKey}))
+	require.NoError(t, err)
+	var frames []*webv1.StreamEventsResponse
+	for stream.Receive() {
+		frames = append(frames, stream.Msg())
+	}
+	require.NoError(t, stream.Err())
+
+	mu.Lock()
+	defer mu.Unlock()
+	return requests, frames
+}
+
+func TestStreamEventsSendsTheClientResumeKeyToCore(t *testing.T) {
+	key := ulidgen.New().String()
+
+	requests, _ := runStreamEvents(t, key, []*corev1.SubscribeResponse{streamClosedFrame()})
+
+	require.Len(t, requests, 1)
+	assert.Equal(t, key, requests[0].GetResumeKey())
+	assert.NotEqual(t, key, requests[0].GetConnectionId(), "the connection ID stays a fresh ULID")
+}
+
+func TestStreamEventsDropsAResumeKeyThatIsNotACanonicalULID(t *testing.T) {
+	canonical := ulidgen.New().String()
+	tests := []struct {
+		name string
+		key  string
+	}{
+		{"a lowercase ULID", strings.ToLower(canonical)},
+		{"a value of 26 characters with a dot", canonical[:12] + "." + canonical[13:]},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			requests, _ := runStreamEvents(t, tt.key, []*corev1.SubscribeResponse{streamClosedFrame()})
+
+			require.Len(t, requests, 1)
+			assert.Empty(t, requests[0].GetResumeKey())
+		})
+	}
+}
+
+func TestStreamEventsForwardsTheResumeKeyFrame(t *testing.T) {
+	inEffect := ulidgen.New().String()
+
+	_, frames := runStreamEvents(t, ulidgen.New().String(),
+		[]*corev1.SubscribeResponse{resumeKeyFrame(inEffect), streamClosedFrame()})
+
+	var keys []string
+	for _, f := range frames {
+		if c := f.GetControl(); c.GetSignal() == webv1.ControlSignal_CONTROL_SIGNAL_RESUME_KEY {
+			keys = append(keys, c.GetResumeKey())
+		}
+	}
+	assert.Equal(t, []string{inEffect}, keys)
+}
+
+func TestStreamEventsResubscribesWithTheResumeKeyInEffect(t *testing.T) {
+	presented := ulidgen.New().String()
+	inEffect := ulidgen.New().String()
+
+	requests, _ := runStreamEvents(t, presented,
+		[]*corev1.SubscribeResponse{resumeKeyFrame(inEffect)},
+		[]*corev1.SubscribeResponse{resumeKeyFrame(inEffect), streamClosedFrame()})
+
+	require.Len(t, requests, 2)
+	assert.Equal(t, presented, requests[0].GetResumeKey())
+	assert.Equal(t, inEffect, requests[1].GetResumeKey(),
+		"a re-Subscribe must present the key that core reported")
+	assert.Equal(t, requests[0].GetConnectionId(), requests[1].GetConnectionId())
 }

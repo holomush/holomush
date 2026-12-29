@@ -27,7 +27,7 @@ EventSink (host validates subject, stamps ID + Actor + Timestamp)
     ▼
 JetStream stream "EVENTS" (subjects: events.>)
     │
-    ├──▶ Session consumer (durable, per-sessionID) → gRPC Send → client
+    ├──▶ Session consumer (durable, one for each connection) → gRPC Send → client
     │
     ├──▶ host_audit_projection consumer → events_audit (PostgreSQL)
     │
@@ -193,9 +193,18 @@ event_bus:
   store_dir: ""           # blank = $XDG_DATA_HOME/holomush/jetstream
   stream_max_age: 720h    # 30-day retention in JetStream
   dupe_window: 30m        # Nats-Msg-Id dedup window
+  session_consumer_idle_expiry: 1h  # JetStream removes a session consumer that no stream reads for this time
+  session_consumer_limit: 16        # most event consumers of one session; a new one replaces an idle one
   monitor_port: 0         # 0 = disabled; set to expose NATS HTTP monitoring
   prometheus_exporter: true
 ```
+
+Each connection of a session has its own durable consumer, so two tabs on one
+session both receive every event. `session_consumer_idle_expiry` removes a
+consumer that no stream reads for that time. `session_consumer_limit` is the
+most consumers with a resume key that one session can have. At the limit, a new
+connection replaces a consumer that no registered connection holds, or the
+Subscribe fails.
 
 JetStream storage lives at `$XDG_DATA_HOME/holomush/jetstream/`. The directory
 is lock-exclusive — only one process per directory. Do not share it between

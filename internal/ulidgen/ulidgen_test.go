@@ -4,6 +4,7 @@
 package ulidgen
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/oklog/ulid/v2"
@@ -61,4 +62,43 @@ func TestNewULIDRemainsStrictlyMonotonicUnderRapidSuccessiveCalls(t *testing.T) 
 		}
 		prev = cur
 	}
+}
+
+func TestParseCanonicalRejectsLowercaseAndInvalidText(t *testing.T) {
+	canonical := New().String()
+	tests := []struct {
+		name    string
+		input   string
+		wantErr bool
+	}{
+		{"a canonical ULID", canonical, false},
+		{"a ULID in lowercase letters", strings.ToLower(canonical), true},
+		{"26 characters with a dot", canonical[:25] + ".", true},
+		{"a text that is too short", canonical[:20], true},
+		{"an empty text", "", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			id, err := ParseCanonical(tt.input)
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.input, id.String())
+		})
+	}
+}
+
+func TestDeriveReturnsTheSameULIDForTheSamePartsAndADifferentOneForOtherParts(t *testing.T) {
+	first := Derive("01SESSION", "telnet")
+
+	assert.Equal(t, first, Derive("01SESSION", "telnet"), "the same parts must give the same ULID")
+	assert.NotEqual(t, first, Derive("01SESSION", "web"), "another part must give another ULID")
+	assert.NotEqual(t, first, Derive("01SESSIONtelnet"), "the split of the parts must count")
+	assert.NotEqual(t, Derive("a", "bc"), Derive("ab", "c"), "the split of the parts must count")
+
+	parsed, err := ParseCanonical(first.String())
+	require.NoError(t, err)
+	assert.Equal(t, first, parsed)
 }

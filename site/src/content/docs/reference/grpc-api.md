@@ -894,6 +894,7 @@ ControlFrame is a non-event control message delivered on the Subscribe stream.
 | message | [string](#string) |  | message is optional human-readable context for the signal. |
 | attach_moment_ms | [int64](#int64) |  | attach_moment_ms is the server&#39;s wall-clock epoch-ms at the moment the Subscribe handler attached its durable consumer. It is carried ONLY on CONTROL_SIGNAL_REPLAY_COMPLETE; clients reading other signals MUST ignore it. The client passes this value as not_after_ms on subsequent backfill (QueryStreamHistory) calls so backfill returns ONLY events with timestamp &lt;= attach_moment_ms — eliminating the race where a post-attach event could appear both as a dimmed backfill row and a live Subscribe delivery. It is 0 on legacy servers; clients MUST treat 0 as &#34;no upper bound&#34; (back-compat). |
 | scene_id | [string](#string) |  | scene_id identifies the scene that produced a SCENE_ACTIVITY signal; the bare scene ULID (not a subject). Set ONLY on CONTROL_SIGNAL_SCENE_ACTIVITY; clients reading other signals MUST ignore it. |
+| resume_key | [string](#string) |  | resume_key is the resume key in effect for the stream. Set ONLY on CONTROL_SIGNAL_RESUME_KEY. The client keeps it and presents it on its next Subscribe. |
 
 
 
@@ -1696,6 +1697,7 @@ client, decides which streams to deliver and the replay policy.
 | player_session_token | [string](#string) |  | player_session_token proves the caller owns session_id. |
 | connection_id | [string](#string) |  | connection_id identifies this specific client attachment. The gateway generates a fresh ULID per stream. Required so core can register and deregister the connection atomically with the stream lifecycle. When set, client_type must also be set or the request is rejected. |
 | client_type | [string](#string) |  | client_type describes the connecting client for observability and routing: &#34;terminal&#34;, &#34;telnet&#34;, or future client types. |
+| resume_key | [string](#string) |  | resume_key names the durable event consumer that this stream reads. A client that presents the same key after a reconnect resumes after its last acknowledged event. It is a ULID in canonical text form, and it is read only when connection_id is set. Another value is rejected with SUBSCRIBE_INVALID_CONNECTION. When another registered connection of the session holds the key, core assigns a new key and reports it in a CONTROL_SIGNAL_RESUME_KEY frame. Empty means that the connection ID is the key, so the stream reads a consumer of its own. |
 
 
 
@@ -1733,6 +1735,7 @@ Subscribe stream alongside event frames.
 | CONTROL_SIGNAL_REPLAY_COMPLETE | 1 | CONTROL_SIGNAL_REPLAY_COMPLETE marks the boundary between replayed history and live deliveries on a Subscribe stream. |
 | CONTROL_SIGNAL_STREAM_CLOSED | 2 | CONTROL_SIGNAL_STREAM_CLOSED tells the client the server is ending the stream (e.g. the session was disconnected or booted). |
 | CONTROL_SIGNAL_SCENE_ACTIVITY | 3 | CONTROL_SIGNAL_SCENE_ACTIVITY notifies the client that a scene it is a member of received an event while this connection was NOT focused on it. Carries scene_id only — never event content (the payload may be encrypted; the ping requires no decryption). Drives workspace unread badges; lossy by design (clients re-sync via ListMyScenes snapshots). |
+| CONTROL_SIGNAL_RESUME_KEY | 4 | CONTROL_SIGNAL_RESUME_KEY reports the resume key in effect for this stream. Core sends it before any event, and only for a request that carried a connection ID. ControlFrame.resume_key holds the key: the presented one, a new one when the presented key was in use, or the connection ID when the request carried no key. |
 
 
 
@@ -9310,6 +9313,7 @@ GameEvent traffic.
 | connection_id | [string](#string) |  | connection_id is populated on the first ControlFrame after a successful StreamEvents open so the client can include it in subsequent SendCommand requests. Per-stream identity for multi-tab routing (Phase 5 scene-focus autofocus). Empty on non-open frames. |
 | attach_moment_ms | [int64](#int64) |  | attach_moment_ms is the server&#39;s wall-clock epoch-ms at the moment the Subscribe handler attached its durable consumer. Carried ONLY on CONTROL_SIGNAL_REPLAY_COMPLETE; clients reading other signals MUST ignore this field. The client passes this value as not_after_ms on subsequent backfill (WebQueryStreamHistory) calls so backfill returns ONLY events with timestamp &lt;= attach_moment_ms — eliminating the connect-time replay/backfill race where a post-attach event could appear both as a dimmed backfill row and a live Subscribe delivery (holomush-iu8j; fujt Fix B). 0 on legacy/pre-iu8j servers; clients MUST treat 0 as &#34;no upper bound&#34; (back-compat). |
 | scene_id | [string](#string) |  | scene_id identifies the scene that produced a SCENE_ACTIVITY signal; the bare scene ULID (not a subject). Set ONLY on CONTROL_SIGNAL_SCENE_ACTIVITY; clients reading other signals MUST ignore it. |
+| resume_key | [string](#string) |  | resume_key is the resume key in effect for the stream. Set ONLY on CONTROL_SIGNAL_RESUME_KEY. The client stores it and presents it in StreamEventsRequest.resume_key on its next open of the same surface. |
 
 
 
@@ -9449,6 +9453,7 @@ StreamEventsRequest opens the server-streaming event feed for a session.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | session_id | [string](#string) |  | session_id identifies the in-game session whose event stream to attach. |
+| resume_key | [string](#string) |  | resume_key names the durable event consumer of this stream. A client that presents the same key after a reload resumes after its last acknowledged event. It is a ULID in canonical text form, and the gateway passes it to core unchanged. The gateway drops another value. With no key, core uses the connection ID of the stream as the key. |
 
 
 
@@ -11545,6 +11550,7 @@ itself at attach time.
 | CONTROL_SIGNAL_RECONNECTING | 4 | CONTROL_SIGNAL_RECONNECTING: the gateway lost its core stream but is holding the client and reconnecting; the UI shows a reconnecting indicator (holomush-rsoe6). |
 | CONTROL_SIGNAL_RECONNECTED | 5 | CONTROL_SIGNAL_RECONNECTED: the gateway re-established the core stream; the client may clear the reconnecting indicator. |
 | CONTROL_SIGNAL_SCENE_ACTIVITY | 6 | CONTROL_SIGNAL_SCENE_ACTIVITY notifies the client that a scene it is a member of received an event while this connection was NOT focused on it. Carries scene_id only — no event content. Drives workspace unread badges; lossy by design (clients re-sync via ListMyScenes snapshots). |
+| CONTROL_SIGNAL_RESUME_KEY | 7 | CONTROL_SIGNAL_RESUME_KEY reports the resume key in effect for this stream. The gateway forwards it from core before any event, and again after each reconnect to core. ControlFrame.resume_key holds the key. It differs from the presented key when another stream of the session held that key. |
 
 
 

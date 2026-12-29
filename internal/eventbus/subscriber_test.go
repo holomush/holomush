@@ -351,28 +351,84 @@ func subjectSet(ss []eventbus.Subject) map[eventbus.Subject]bool {
 	return out
 }
 
-func TestJetStreamSubscriberUsesSessionConsumerName(t *testing.T) {
-	// Consumer name pattern is part of the spec contract. Encode it in a
-	// test so future refactors that drift from "session_<id>" get caught.
-	embedded := eventbustest.New(t)
-	sub := embedded.Bus.Subscriber()
-	sessionID := freshSessionID()
+func TestSessionConsumerNameAndIdleExpiry(t *testing.T) {
+	resumeKey := freshSessionID()
+	tests := []struct {
+		name string
+		opts []eventbus.SessionOpenOption
+		// suffix follows "session_<sessionID>" in the consumer name.
+		suffix string
+	}{
+		{"an open without a resume key uses the session name", nil, ""},
+		{
+			"an open with a resume key adds the key to the name",
+			[]eventbus.SessionOpenOption{eventbus.WithResumeKey(resumeKey)},
+			"_" + resumeKey,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			embedded := eventbustest.New(t)
+			sub := embedded.Bus.Subscriber()
+			sessionID := freshSessionID()
+			ctx := context.Background()
+			stream, err := sub.OpenSession(ctx, sessionID, testIdentity(),
+				[]eventbus.Subject{eventbus.Subject("events.main.a.b")}, time.Time{}, tt.opts...)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = stream.Close() })
+
+			want := "session_" + sessionID + tt.suffix
+			cons, err := embedded.JS.Consumer(ctx, eventbus.StreamName, want)
+			require.NoError(t, err)
+			info, err := cons.Info(ctx)
+			require.NoError(t, err)
+			assert.Equal(t, want, info.Name)
+			assert.Equal(t, jetstream.AckExplicitPolicy, info.Config.AckPolicy)
+			assert.Equal(t, eventbus.DefaultSessionMaxAckPending, info.Config.MaxAckPending)
+			assert.Equal(t, time.Hour, info.Config.InactiveThreshold)
+		})
+	}
+}
+
+func TestSubsystemSubscriberUsesTheConfiguredIdleExpiry(t *testing.T) {
+	cfg := eventbus.Config{StoreDir: t.TempDir(), SessionConsumerIdleExpiry: 7 * time.Minute}.Defaults()
+	bus := eventbus.NewSubsystemWithStorage(cfg, jetstream.MemoryStorage)
 	ctx := context.Background()
-	stream, err := sub.OpenSession(ctx, sessionID, testIdentity(),
+	require.NoError(t, bus.Prepare(ctx))
+	t.Cleanup(func() { _ = bus.Stop(context.Background()) })
+	sessionID := freshSessionID()
+
+	stream, err := bus.Subscriber().OpenSession(ctx, sessionID, testIdentity(),
 		[]eventbus.Subject{eventbus.Subject("events.main.a.b")}, time.Time{})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = stream.Close() })
 
-	info, err := embedded.JS.Stream(ctx, eventbus.StreamName)
+	cons, err := bus.JS().Consumer(ctx, eventbus.StreamName, "session_"+sessionID)
 	require.NoError(t, err)
-	cons, err := info.Consumer(ctx, "session_"+sessionID)
+	info, err := cons.Info(ctx)
 	require.NoError(t, err)
-	infoC, err := cons.Info(ctx)
+	assert.Equal(t, 7*time.Minute, info.Config.InactiveThreshold)
+}
+
+func TestSubsystemSubscriberUsesTheConfiguredConsumerLimit(t *testing.T) {
+	cfg := eventbus.Config{StoreDir: t.TempDir(), SessionConsumerLimit: 1}.Defaults()
+	bus := eventbus.NewSubsystemWithStorage(cfg, jetstream.MemoryStorage)
+	ctx := context.Background()
+	require.NoError(t, bus.Prepare(ctx))
+	t.Cleanup(func() { _ = bus.Stop(context.Background()) })
+	sessionID := freshSessionID()
+	filters := []eventbus.Subject{eventbus.Subject("events.main.a.b")}
+	firstKey := freshSessionID()
+	first, err := bus.Subscriber().OpenSession(ctx, sessionID, testIdentity(), filters, time.Time{},
+		eventbus.WithResumeKey(firstKey))
 	require.NoError(t, err)
-	assert.Equal(t, "session_"+sessionID, infoC.Name)
-	assert.Equal(t, jetstream.AckExplicitPolicy, infoC.Config.AckPolicy)
-	assert.Equal(t, eventbus.DefaultSessionMaxAckPending, infoC.Config.MaxAckPending)
-	assert.Equal(t, eventbus.DefaultSessionInactiveThreshold, infoC.Config.InactiveThreshold)
+	t.Cleanup(func() { _ = first.Close() })
+
+	_, err = bus.Subscriber().OpenSession(ctx, sessionID, testIdentity(), filters, time.Time{},
+		eventbus.WithResumeKey(freshSessionID()),
+		eventbus.WithLiveKeys(func(context.Context) ([]string, error) { return []string{firstKey}, nil }))
+
+	errutil.AssertErrorCode(t, err, "EVENTBUS_SESSION_CONSUMER_LIMIT")
 }
 
 func TestOpenSessionRejectsEmptyFilters(t *testing.T) {

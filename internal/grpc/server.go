@@ -197,11 +197,15 @@ type CoreServer struct {
 	// (2zjio). Nil until WithCommandQuerier is called; nil fails closed with PERMISSION_DENIED.
 	commandQuerier *commandquery.Querier
 
-	// subscriber opens per-session durable consumers against the JetStream
+	// subscriber opens the durable consumer of each connection against the JetStream
 	// event bus. Post-F3 Subscribe delegates its live loop to subscribe
 	// streams; nil subscriber causes Subscribe to error early. Wired via
 	// WithSubscriber from the grpc subsystem.
 	subscriber eventbus.Subscriber
+
+	// consumerRemover deletes the event consumer of a Subscribe stream whose
+	// session is gone. Nil skips that deletion.
+	consumerRemover eventbus.SessionConsumerRemover
 
 	// historyReader serves QueryStreamHistory from the JetStream/PostgreSQL
 	// tier crossover (F4). Required post-F7; returns INTERNAL when nil.
@@ -503,6 +507,7 @@ func (s *CoreServer) newSubscribeHandler() *SubscribeHandler {
 		SessionStore:      s.sessionStore,
 		PlayerSessionRepo: s.playerSessionRepo,
 		Subscriber:        s.subscriber,
+		ConsumerRemover:   s.consumerRemover,
 		FocusCoordinator:  s.focusCoordinator,
 		StreamContributor: s.streamContributor,
 		StreamRegistry:    s.streamRegistry,

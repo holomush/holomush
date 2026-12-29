@@ -2015,7 +2015,8 @@ invariants:
     origin_spec: "docs/superpowers/specs/2026-05-17-history-scope-privacy-design.md"
     legacy: ["I-PRIV-3@docs/superpowers/specs/2026-05-17-history-scope-privacy-design.md"]
     summary: "Subscribe.ReattachCAS and SelectCharacter reattach leave LocationArrivedAt UNCHANGED and MUST NOT change the
-      durable's DeliverPolicy/OptStartTime/OptStartSeq (FilterSubjects may change)."
+      DeliverPolicy/OptStartTime/OptStartSeq of a durable that the reattach resumes (FilterSubjects may change). A durable
+      whose position another consumer continued is not resumed: OpenSession replaces it (INV-EVENTBUS-31)."
     asserted_by:
       - "test/integration/privacy/privacy_test.go"
     binding: bound
@@ -2099,9 +2100,9 @@ invariants:
     scope: INV-PRIVACY
     origin_spec: "docs/superpowers/specs/2026-05-17-history-scope-privacy-design.md"
     legacy: ["I-PRIV-8@docs/superpowers/specs/2026-05-17-history-scope-privacy-design.md"]
-    summary: "OpenSession (incl. reattach) and SetFilters query the existing durable before CreateOrUpdateConsumer; an existing
-      durable's DeliverPolicy/OptStartTime/OptStartSeq are copied verbatim (only FilterSubjects mutates); NATS is the source
-      of truth."
+    summary: "OpenSession (incl. reattach) and SetFilters query the existing durable before they update it; the DeliverPolicy/OptStartTime/OptStartSeq
+      of a durable that is resumed are copied verbatim (only FilterSubjects mutates); NATS is the source of truth. SetFilters
+      uses UpdateConsumer, so it never creates a deleted durable again."
     asserted_by:
       - "internal/eventbus/subscriber_consumer_config_test.go"
     binding: bound
@@ -2903,6 +2904,14 @@ invariants:
     asserted_by:
       - "internal/eventbus/audit/dlq_capture_integration_test.go"
       - "internal/eventbus/audit/dlq_neverdrop_integration_test.go"
+    binding: bound
+  - id: INV-EVENTBUS-31
+    scope: INV-EVENTBUS
+    origin_spec: "openspec/specs/session-event-delivery/spec.md"
+    summary: "Each connection on a session receives every event that matches its filters: two connections of one session never
+      share a durable consumer, so JetStream gives an event to each of them and not to only one."
+    asserted_by:
+      - "internal/eventbus/subscriber_multiconn_test.go"
     binding: bound
 
   # -- INV-SCENE -- migrated from families P4/P5/P6/FS(+FW)/Y5INX/SH + phase-8 bare INV-N (holomush-hz0v4.14.13).

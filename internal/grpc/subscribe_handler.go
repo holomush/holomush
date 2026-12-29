@@ -26,6 +26,7 @@ import (
 	"github.com/holomush/holomush/internal/grpc/focus"
 	plugins "github.com/holomush/holomush/internal/plugin"
 	"github.com/holomush/holomush/internal/session"
+	"github.com/holomush/holomush/internal/ulidgen"
 	"github.com/holomush/holomush/internal/world"
 	corev1 "github.com/holomush/holomush/pkg/proto/holomush/core/v1"
 )
@@ -62,9 +63,13 @@ type SubscribeDeps struct {
 	// gates stream open (SECURITY bd-jv7z).
 	PlayerSessionRepo auth.PlayerSessionRepository
 
-	// Subscriber opens the per-session durable JetStream consumer. Nil causes
+	// Subscriber opens the durable JetStream consumer of each connection. Nil causes
 	// Subscribe to fail early with NOT_CONFIGURED.
 	Subscriber eventbus.Subscriber
+
+	// ConsumerRemover deletes the event consumer of a stream whose session is
+	// gone at the end of the stream. Nil skips that deletion.
+	ConsumerRemover eventbus.SessionConsumerRemover
 
 	// FocusCoordinator manages session focus memberships and replay policy.
 	FocusCoordinator focus.Coordinator
@@ -114,6 +119,7 @@ type SubscribeHandler struct {
 	sessionStore      session.Store
 	playerSessionRepo auth.PlayerSessionRepository
 	subscriber        eventbus.Subscriber
+	consumerRemover   eventbus.SessionConsumerRemover
 	focusCoordinator  focus.Coordinator
 	streamContributor SessionStreamContributor
 	streamRegistry    *SessionStreamRegistry
@@ -145,6 +151,7 @@ func NewSubscribeHandler(deps SubscribeDeps) *SubscribeHandler {
 		sessionStore:      deps.SessionStore,
 		playerSessionRepo: deps.PlayerSessionRepo,
 		subscriber:        deps.Subscriber,
+		consumerRemover:   deps.ConsumerRemover,
 		focusCoordinator:  deps.FocusCoordinator,
 		streamContributor: deps.StreamContributor,
 		streamRegistry:    deps.StreamRegistry,
@@ -263,10 +270,11 @@ func (h *SubscribeHandler) toSubject(gameID, streamName string) (eventbus.Subjec
 // propagates via the existing control-frame mechanism — validation runs
 // once at stream open.
 //
-// Post-F3 live-loop architecture: the handler opens a durable JetStream
-// session consumer via eventbus.Subscriber.OpenSession and pumps every
-// delivery through toProtoSubscribeResponse → grpcStream.Send → Ack.
-// Cursor resume is JS-native (durable consumer acked-seq). Mid-session
+// Post-F3 live-loop architecture: the handler opens the durable JetStream
+// consumer of its connection via eventbus.Subscriber.OpenSession and pumps
+// every delivery through toProtoSubscribeResponse → grpcStream.Send → Ack.
+// Cursor resume is JS-native (durable consumer acked-seq): a stream that
+// presents the resume key of an earlier stream reopens that consumer. Mid-session
 // filter changes use SessionStream.SetFilters which JS applies atomically
 // while preserving the cursor.
 func (h *SubscribeHandler) Subscribe(req *corev1.SubscribeRequest, stream grpc.ServerStreamingServer[corev1.SubscribeResponse]) error {
@@ -348,6 +356,12 @@ func (h *SubscribeHandler) Subscribe(req *corev1.SubscribeRequest, stream grpc.S
 	// Connection registration (bd-j2xj). Only fires when the caller supplies
 	// a connection_id + client_type. Gate removal uses a fresh context so
 	// stream context cancellation does not abort cleanup.
+	var openOpts []eventbus.SessionOpenOption
+	if req.GetConnectionId() == "" {
+		// A stream without a connection ID reads the consumer without a
+		// resume key, and no connection row records it.
+		defer h.deleteConsumerOfGoneSession(context.WithoutCancel(ctx), req.GetSessionId(), "")
+	}
 	if req.GetConnectionId() != "" {
 		connID, parseErr := ulid.Parse(req.GetConnectionId())
 		if parseErr != nil || req.GetClientType() == "" {
@@ -355,16 +369,41 @@ func (h *SubscribeHandler) Subscribe(req *corev1.SubscribeRequest, stream grpc.S
 				With("session_id", req.GetSessionId()).
 				Errorf("subscribe: connection_id must be a valid ULID and client_type must be set")
 		}
+		// The key in effect names the event consumer of this stream. A stream
+		// with no presented key uses its connection ID, which no other
+		// connection holds.
+		resumeKey := connID.String()
+		if presented := req.GetResumeKey(); presented != "" {
+			if _, keyErr := ulidgen.ParseCanonical(presented); keyErr != nil {
+				return oops.Code("SUBSCRIBE_INVALID_CONNECTION").
+					With("session_id", req.GetSessionId()).
+					Errorf("subscribe: resume_key must be a ULID in canonical text form")
+			}
+			resumeKey = presented
+		}
 		conn := &session.Connection{
 			ID:          connID,
 			SessionID:   req.GetSessionId(),
 			ClientType:  req.GetClientType(),
 			Streams:     []string{},
 			ConnectedAt: time.Now(),
+			ResumeKey:   resumeKey,
 		}
 		addCtx, addSpan := tracer.Start(ctx, "subscribe.add_connection",
 			trace.WithAttributes(attribute.String("connection.id", connID.String())))
-		if addErr := h.sessionStore.AddConnection(addCtx, conn); addErr != nil {
+		addErr := h.sessionStore.AddConnection(addCtx, conn)
+		if isResumeKeyInUse(addErr) {
+			// Another registered connection of the session reads the consumer
+			// of the presented key. This stream gets its own key, and its new
+			// consumer continues after the position of the presented one.
+			openOpts = append(openOpts, eventbus.ContinuingFrom(resumeKey))
+			resumeKey = ulidgen.New().String()
+			slog.DebugContext(ctx, "subscribe: resume key in use, a new key continues from it",
+				"session_id", req.GetSessionId(), "connection_id", req.GetConnectionId())
+			conn.ResumeKey = resumeKey
+			addErr = h.sessionStore.AddConnection(addCtx, conn)
+		}
+		if addErr != nil {
 			recordSpanError(addSpan, addErr)
 			addSpan.End()
 			return oops.Code("SUBSCRIBE_ADD_CONNECTION_FAILED").
@@ -373,8 +412,9 @@ func (h *SubscribeHandler) Subscribe(req *corev1.SubscribeRequest, stream grpc.S
 				Wrap(addErr)
 		}
 		addSpan.End()
+		openOpts = append(openOpts, eventbus.WithResumeKey(resumeKey), h.liveResumeKeys(req.GetSessionId()))
 		defer func() {
-			cleanupCtx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
 			defer cancel()
 			if rmErr := h.sessionStore.RemoveConnection(cleanupCtx, connID); rmErr != nil {
 				slog.WarnContext(
@@ -384,7 +424,11 @@ func (h *SubscribeHandler) Subscribe(req *corev1.SubscribeRequest, stream grpc.S
 					"error", rmErr,
 				)
 			}
+			h.deleteConsumerOfGoneSession(context.WithoutCancel(ctx), req.GetSessionId(), resumeKey)
 		}()
+		if sendErr := stream.Send(resumeKeyFrame(resumeKey)); sendErr != nil {
+			return oops.Code("SEND_FAILED").With("session_id", req.GetSessionId()).Wrap(sendErr)
+		}
 		// Per-Connection routing (INV-SCENE-24): register in the per-Connection
 		// map immediately after AddConnection so T14-T18 coordinators can
 		// route to exactly one connection. The session-wide Register above
@@ -527,16 +571,17 @@ func (h *SubscribeHandler) Subscribe(req *corev1.SubscribeRequest, stream grpc.S
 	}
 	minFloor := maxStreamScopeFloor(info, filterStrings)
 
-	// Open the bus session. JS preserves the durable consumer's cursor
-	// across reconnect, so events not acked last time get redelivered
-	// automatically; there is no explicit replay phase. This span covers
+	// Open the bus session. Each connection reads its own durable consumer,
+	// named by its resume key. JS preserves the cursor of that consumer
+	// across a reconnect with the same key, so events not acked last time get
+	// redelivered automatically; there is no explicit replay phase. This span covers
 	// the JetStream LookupConsumer + CreateOrUpdateConsumer round trips
 	// — known to be a non-trivial chunk of connect latency under load
 	// (see holomush-l015 for the warmup-race surface on the audit-side
 	// counterpart).
 	openCtx, openSpan := tracer.Start(ctx, "subscribe.bus_open_session",
 		trace.WithAttributes(attribute.Int("filters.count", len(filters))))
-	busStream, subErr := h.subscriber.OpenSession(openCtx, req.SessionId, sessionIdentity, filters, minFloor)
+	busStream, subErr := h.subscriber.OpenSession(openCtx, req.SessionId, sessionIdentity, filters, minFloor, openOpts...)
 	if subErr != nil {
 		recordSpanError(openSpan, subErr)
 		openSpan.End()

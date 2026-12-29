@@ -118,6 +118,7 @@ JSON-encoded payload.
 | ------------------------------ | --------------------------------------------------- |
 | `CONTROL_SIGNAL_REPLAY_COMPLETE` | Historical replay is done; live events follow     |
 | `CONTROL_SIGNAL_STREAM_CLOSED`   | A stream has been closed (location destroyed, etc.) |
+| `CONTROL_SIGNAL_RESUME_KEY`      | The resume key in effect for this stream; sent before any event |
 
 When you first subscribe, the server may replay recent events so the client has
 context. The `REPLAY_COMPLETE` signal tells you the replay is finished and
@@ -128,8 +129,18 @@ everything after it is live.
 If a client disconnects and reconnects (network blip, Core restart), the server
 restores the session's subscribed streams and replays recent events via
 `FocusCoordinator.RestoreFocus`. Track the `cursor` field of each `EventFrame`
-you receive — the server uses the session's stored cursor position to avoid
-re-delivering events the client already processed.
+you receive.
+
+Each connection of a session has its own position in the event log. The first
+frame of a stream is `CONTROL_SIGNAL_RESUME_KEY`, and its `resume_key` field
+holds the key that names that position. Keep the key, and send it as
+`resume_key` on your next `Subscribe` for the same session. The stream then
+continues after the last event the server recorded as delivered. A `Subscribe`
+with no key starts a new position after the furthest one of the session, so a
+client that was behind another connection can miss events.
+
+Send the key that the server reported, not the one you presented: the server
+assigns a new key when another open connection of the session holds yours.
 
 ## Error handling
 

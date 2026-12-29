@@ -7,12 +7,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/oklog/ulid/v2"
 	"github.com/samber/oops"
 
+	"github.com/holomush/holomush/internal/pgerr"
 	"github.com/holomush/holomush/internal/pgnanos"
 	"github.com/holomush/holomush/internal/session"
 )
@@ -20,6 +22,24 @@ import (
 // PostgresSessionStore implements session.Store using PostgreSQL.
 type PostgresSessionStore struct {
 	pool poolIface
+	// deleteHook runs after a committed deletion of a session row.
+	deleteHook atomic.Pointer[SessionDeleteHook]
+}
+
+// SessionDeleteHook is the function that the store calls after it deleted a
+// session row. liveResumeKeys holds the resume keys of the connections that
+// the session had at that moment.
+type SessionDeleteHook func(ctx context.Context, sessionID string, liveResumeKeys []string)
+
+// resumeKeyUniqueIndex is the unique index on (session_id, resume_key) of
+// session_connections.
+const resumeKeyUniqueIndex = "session_connections_resume_key_uq"
+
+// SetDeleteHook sets the function that Delete and DeleteByCharacter call
+// after they deleted a session row. The hook cannot fail the deletion. It is
+// safe to call while the store is in use.
+func (s *PostgresSessionStore) SetDeleteHook(hook SessionDeleteHook) {
+	s.deleteHook.Store(&hook)
 }
 
 // NewPostgresSessionStore creates a new Postgres-backed session store.
@@ -376,13 +396,79 @@ func (s *PostgresSessionStore) Set(ctx context.Context, id string, info *session
 	return nil
 }
 
-// Delete removes a session.
+// Delete removes a session and its connections. After a deletion that
+// removed a row, it calls the delete hook.
 func (s *PostgresSessionStore) Delete(ctx context.Context, id string) error {
-	_, err := s.pool.Exec(ctx, `DELETE FROM sessions WHERE id = $1`, id)
+	info, liveKeys, err := s.deleteSession(ctx, `SELECT id FROM sessions WHERE id = $1 FOR UPDATE`, id)
 	if err != nil {
 		return oops.With("operation", "delete session").With("session_id", id).Wrap(err)
 	}
+	s.runDeleteHook(ctx, info, liveKeys)
 	return nil
+}
+
+// deleteSession deletes the one session that lockQuery selects, in one
+// transaction. lockQuery returns the session ID and locks the row FOR UPDATE.
+// The session row is locked before its connection rows, which is the lock
+// order of the store (INV-SCENE-27). The resume keys come from the same
+// transaction as the deletion, so a connection is either in the list or its
+// stream finds no session row at its end.
+//
+// It returns the deleted session and the resume keys of its connections, or
+// nil when lockQuery selects no row.
+func (s *PostgresSessionStore) deleteSession(
+	ctx context.Context, lockQuery string, arg any,
+) (*session.Info, []string, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, nil, oops.With("operation", "begin tx for delete session").Wrap(err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // rollback after commit is a no-op
+
+	var sessionID string
+	err = tx.QueryRow(ctx, lockQuery, arg).Scan(&sessionID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, oops.With("operation", "lock session for delete").Wrap(err)
+	}
+
+	rows, err := tx.Query(ctx,
+		`DELETE FROM session_connections WHERE session_id = $1 RETURNING resume_key`, sessionID)
+	if err != nil {
+		return nil, nil, oops.With("operation", "delete connections of session").With("session_id", sessionID).Wrap(err)
+	}
+	// A connection from before the resume key holds NULL, and adds nothing.
+	keys, err := pgx.CollectRows(rows, pgx.RowTo[*string])
+	if err != nil {
+		return nil, nil, oops.With("operation", "read resume keys").With("session_id", sessionID).Wrap(err)
+	}
+	liveKeys := make([]string, 0, len(keys))
+	for _, key := range keys {
+		if key != nil {
+			liveKeys = append(liveKeys, *key)
+		}
+	}
+
+	info, err := scanSession(tx.QueryRow(ctx,
+		`DELETE FROM sessions WHERE id = $1 RETURNING `+sessionSelectColumns, sessionID))
+	if err != nil {
+		return nil, nil, oops.With("operation", "delete session row").With("session_id", sessionID).Wrap(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, nil, oops.With("operation", "commit delete session").With("session_id", sessionID).Wrap(err)
+	}
+	return info, liveKeys, nil
+}
+
+// runDeleteHook calls the delete hook for a deleted session.
+func (s *PostgresSessionStore) runDeleteHook(ctx context.Context, info *session.Info, liveResumeKeys []string) {
+	hook := s.deleteHook.Load()
+	if info == nil || hook == nil || *hook == nil {
+		return
+	}
+	(*hook)(ctx, info.ID, liveResumeKeys)
 }
 
 // FindByCharacter returns the active or detached session for a character.
@@ -555,9 +641,16 @@ func (s *PostgresSessionStore) AddConnection(ctx context.Context, conn *session.
 	}
 
 	_, err := s.pool.Exec(ctx,
-		`INSERT INTO session_connections (id, session_id, client_type, streams, focus_key, connected_at, last_seen_at)
-		 VALUES ($1, $2, $3, $4, $5::jsonb, $6, $6)`,
-		conn.ID.String(), conn.SessionID, conn.ClientType, streams, focusKeyJSON, pgnanos.From(conn.ConnectedAt))
+		`INSERT INTO session_connections
+		   (id, session_id, client_type, streams, focus_key, connected_at, last_seen_at, resume_key)
+		 VALUES ($1, $2, $3, $4, $5::jsonb, $6, $6, NULLIF($7, ''))`,
+		conn.ID.String(), conn.SessionID, conn.ClientType, streams, focusKeyJSON, pgnanos.From(conn.ConnectedAt),
+		conn.ResumeKey)
+	if pgerr.IsUniqueViolation(err) && pgerr.ConstraintName(err) == resumeKeyUniqueIndex {
+		return oops.Code("RESUME_KEY_IN_USE").
+			With("connection_id", conn.ID.String()).
+			With("session_id", conn.SessionID).Wrap(err)
+	}
 	if err != nil {
 		return oops.With("operation", "add connection").
 			With("connection_id", conn.ID.String()).
@@ -807,22 +900,19 @@ func (s *PostgresSessionStore) ListActive(ctx context.Context) ([]*session.Info,
 }
 
 // DeleteByCharacter atomically deletes the active or detached session for a
-// character using a single DELETE ... RETURNING query, eliminating the TOCTOU
+// character in one transaction that locks the row, eliminating the TOCTOU
 // race of FindByCharacter + Delete. Returns (nil, nil) when no matching
-// session exists.
+// session exists. After a deletion that removed a row, it calls the delete
+// hook.
 func (s *PostgresSessionStore) DeleteByCharacter(ctx context.Context, characterID ulid.ULID) (*session.Info, error) {
-	query := `DELETE FROM sessions WHERE character_id = $1 AND status IN ('active', 'detached')
-		RETURNING ` + sessionSelectColumns
-	row := s.pool.QueryRow(ctx, query, characterID.String())
-	info, err := scanSession(row)
+	info, liveKeys, err := s.deleteSession(ctx,
+		`SELECT id FROM sessions WHERE character_id = $1 AND status IN ('active', 'detached') LIMIT 1 FOR UPDATE`,
+		characterID.String())
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil
-		}
 		return nil, oops.With("operation", "delete_by_character").
 			With("character_id", characterID.String()).Wrap(err)
 	}
-
+	s.runDeleteHook(ctx, info, liveKeys)
 	return info, nil
 }
 
@@ -987,12 +1077,13 @@ func (s *PostgresSessionStore) GetConnection(ctx context.Context, connectionID u
 		streams      []string
 		focusKeyJSON []byte
 		connectedAt  pgnanos.Time
+		resumeKey    string
 	)
 	err := s.pool.QueryRow(ctx, `
-		SELECT id, session_id, client_type, streams, focus_key, connected_at
+		SELECT id, session_id, client_type, streams, focus_key, connected_at, COALESCE(resume_key, '')
 		FROM session_connections WHERE id = $1
 	`, connectionID.String()).Scan(
-		&idStr, &sessionID, &clientType, &streams, &focusKeyJSON, &connectedAt,
+		&idStr, &sessionID, &clientType, &streams, &focusKeyJSON, &connectedAt, &resumeKey,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, oops.Code("CONNECTION_NOT_FOUND").
@@ -1021,6 +1112,7 @@ func (s *PostgresSessionStore) GetConnection(ctx context.Context, connectionID u
 		Streams:     streams,
 		FocusKey:    fk,
 		ConnectedAt: connectedAt.Time(),
+		ResumeKey:   resumeKey,
 	}, nil
 }
 
@@ -1291,7 +1383,7 @@ func (s *PostgresSessionStore) ListConnectionsBySession(ctx context.Context, ses
 	// ULIDs scanned as TEXT then ulid.Parse (CRIT-A); player_session_id
 	// omitted (CRIT-B — Connection has no PlayerSessionID field).
 	rows, err := s.pool.Query(ctx, `
-        SELECT id, session_id, client_type, streams, focus_key, connected_at
+        SELECT id, session_id, client_type, streams, focus_key, connected_at, COALESCE(resume_key, '')
         FROM session_connections
         WHERE session_id = $1
     `, sessionID)
@@ -1309,8 +1401,9 @@ func (s *PostgresSessionStore) ListConnectionsBySession(ctx context.Context, ses
 			streams     []string
 			fkJSON      []byte
 			connectedAt pgnanos.Time
+			resumeKey   string
 		)
-		if err := rows.Scan(&idStr, &sid, &ct, &streams, &fkJSON, &connectedAt); err != nil {
+		if err := rows.Scan(&idStr, &sid, &ct, &streams, &fkJSON, &connectedAt, &resumeKey); err != nil {
 			return nil, oops.Code("CONNECTION_SCAN_FAILED").Wrap(err)
 		}
 		id, perr := ulid.Parse(idStr)
@@ -1328,6 +1421,7 @@ func (s *PostgresSessionStore) ListConnectionsBySession(ctx context.Context, ses
 		conn := session.Connection{
 			ID: id, SessionID: sid, ClientType: ct,
 			Streams: streams, FocusKey: fk, ConnectedAt: connectedAt.Time(),
+			ResumeKey: resumeKey,
 		}
 		out = append(out, &conn)
 	}

@@ -1,0 +1,3 @@
+kind: Fixes
+body: A second browser tab or client on one session now receives every event. Before, two connections on one session shared one event consumer, and each event reached only one of them.
+time: 2026-12-29T11:36:09.76796-05:00

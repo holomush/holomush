@@ -26,6 +26,7 @@ exclude = [
   ".agents",
   ".planning",
   ".changes", # Changie owns the version files and changelog
+  "openspec", # OpenSpec and its review tool write these files
   "CHANGELOG.md",
 ]
 

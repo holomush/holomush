@@ -34,6 +34,7 @@ import { ControlSignal } from '#lib/connect/holomush/web/v1/web_pb.ts';
 import { client } from './client';
 import { workspaceStore } from './workspaceStore.svelte';
 import { isStaleSession } from '#lib/util/stale.ts';
+import { loadResumeKey, saveResumeKey } from '#lib/resumeKey.ts';
 
 export const AWAIT_CONNECTION_TIMEOUT_MS = 10_000;
 const RECONNECT_FLOOR_MS = 1_000;
@@ -100,7 +101,10 @@ async function openStream(session: AltSession): Promise<void> {
 
 		try {
 			for await (const response of client.streamEvents(
-				{ sessionId: session.sessionId },
+				{
+					sessionId: session.sessionId,
+					resumeKey: loadResumeKey(session.sessionId, 'workspace'),
+				},
 				{ signal },
 			)) {
 				if (response.frame.case === 'control') {
@@ -127,6 +131,10 @@ async function openStream(session: AltSession): Promise<void> {
 						session.gate.reject(new Error(ctrl.message || 'Stream closed by server'));
 						sessions.delete(session.characterId);
 						return;
+
+					} else if (ctrl.signal === ControlSignal.RESUME_KEY) {
+						if (localGen !== session.streamGeneration || signal.aborted) continue;
+						saveResumeKey(session.sessionId, 'workspace', ctrl.resumeKey);
 
 					} else if (ctrl.signal === ControlSignal.SCENE_ACTIVITY) {
 						if (localGen !== session.streamGeneration || signal.aborted) continue;

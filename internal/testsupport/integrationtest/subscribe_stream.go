@@ -48,9 +48,10 @@ type subscribeStream struct {
 
 	mu             sync.Mutex
 	closed         bool
-	overflowed     int   // number of Event frames dropped due to full events channel
-	replayed       bool  // guards single-close of replayDone
-	attachMomentMs int64 // captured from REPLAY_COMPLETE ControlFrame (holomush-iu8j)
+	overflowed     int    // number of Event frames dropped due to full events channel
+	replayed       bool   // guards single-close of replayDone
+	attachMomentMs int64  // captured from REPLAY_COMPLETE ControlFrame (holomush-iu8j)
+	resumeKey      string // the key of the RESUME_KEY control frame
 }
 
 // newSubscribeStream constructs a stream with the given parent context.
@@ -101,6 +102,12 @@ func (s *subscribeStream) Send(r *corev1.SubscribeResponse) error {
 			s.signalReplayComplete()
 		case corev1.ControlSignal_CONTROL_SIGNAL_SCENE_ACTIVITY:
 			s.pushSceneActivityBadge(ctrl)
+		case corev1.ControlSignal_CONTROL_SIGNAL_RESUME_KEY:
+			// Core sends this frame before REPLAY_COMPLETE, so a reader
+			// that waits for replayDone sees the key.
+			s.mu.Lock()
+			s.resumeKey = ctrl.GetResumeKey()
+			s.mu.Unlock()
 		}
 	}
 	// Other control frames: drop silently.

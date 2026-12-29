@@ -120,6 +120,23 @@ func TestConfigDefaultsFillZeroValues(t *testing.T) {
 	assert.Empty(t, c.StoreDir)
 }
 
+func TestConfigDefaultsSetSessionConsumerLimit(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, 16, eventbus.Config{}.Defaults().SessionConsumerLimit)
+	assert.Equal(t, eventbus.DefaultSessionConsumerLimit, eventbus.Config{}.Defaults().SessionConsumerLimit)
+	assert.Equal(t, 4, eventbus.Config{SessionConsumerLimit: 4}.Defaults().SessionConsumerLimit)
+}
+
+func TestConfigDefaultsSetSessionConsumerIdleExpiry(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, time.Hour, eventbus.Config{}.Defaults().SessionConsumerIdleExpiry)
+	assert.Equal(t, eventbus.DefaultSessionInactiveThreshold, eventbus.Config{}.Defaults().SessionConsumerIdleExpiry)
+	assert.Equal(t, 7*time.Minute,
+		eventbus.Config{SessionConsumerIdleExpiry: 7 * time.Minute}.Defaults().SessionConsumerIdleExpiry)
+}
+
 func TestSubsystemPrepareAfterPrepareIsNoop(t *testing.T) {
 	t.Parallel()
 	e := eventbustest.New(t)

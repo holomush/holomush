@@ -286,9 +286,9 @@ var _ = Describe("INV-PRIVACY-3: ReattachCAS preserves durable; Subscribe replay
 
 		felix.DetachTransport(ctx)
 
-		// Gemma emits during Felix's detach window. The event lands in
-		// Felix's durable JetStream consumer (per-session durable, immutable
-		// OptStartTime); reattach replay below MUST deliver it.
+		// Gemma emits during Felix's detach window. Felix's durable JetStream
+		// consumer keeps its position, and the reattach presents the same
+		// resume key, so the replay below MUST deliver the event.
 		Expect(gemma.EmitDirectEvent(ctx,
 			"location."+gemma.LocationID.String(),
 			detachWindowType,

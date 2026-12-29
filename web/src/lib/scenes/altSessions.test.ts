@@ -19,7 +19,7 @@ import { ControlSignal } from '#lib/connect/holomush/web/v1/web_pb.ts';
 // ── fake streamEvents infrastructure ─────────────────────────────────────────
 
 type FakeFrame =
-	| { kind: 'control'; signal: ControlSignal; connectionId?: string; message?: string; sceneId?: string }
+	| { kind: 'control'; signal: ControlSignal; connectionId?: string; message?: string; sceneId?: string; resumeKey?: string }
 	| { kind: 'event'; eventType: string }
 	| { kind: 'throw'; error: Error }
 	| { kind: 'end' };
@@ -42,6 +42,7 @@ function makeFakeStreamEvents(queues: FakeFrame[][]) {
 							connectionId: frame.connectionId ?? '',
 							message: frame.message ?? '',
 							sceneId: frame.sceneId ?? '',
+							resumeKey: frame.resumeKey ?? '',
 							attachMomentMs: 0n,
 						},
 					},
@@ -112,6 +113,27 @@ describe('altSessions stream loop and reconnect', () => {
 		const connId = await mod.awaitConnectionId('CHAR_A');
 		expect(connId).toBe('CONN_123');
 		expect(mod.getConnectionId('CHAR_A')).toBe('CONN_123');
+	});
+
+	it('presents the stored resume key and saves the one in effect', async () => {
+		sessionStorage.clear();
+		sessionStorage.setItem('holomush-resume:MOCK_SESSION:workspace', 'KEY_STORED');
+		const { mod, streamEvents } = await loadWithManyQueues([
+			[
+				{ kind: 'control', signal: ControlSignal.STREAM_OPENED, connectionId: 'CONN_123' },
+				{ kind: 'control', signal: ControlSignal.RESUME_KEY, resumeKey: 'KEY_IN_EFFECT' },
+				{ kind: 'end' },
+			],
+		]);
+
+		await mod.ensureSession('CHAR_RESUME');
+		await vi.runAllTimersAsync();
+
+		expect(streamEvents.mock.calls[0][0]).toEqual({
+			sessionId: 'MOCK_SESSION',
+			resumeKey: 'KEY_STORED',
+		});
+		expect(sessionStorage.getItem('holomush-resume:MOCK_SESSION:workspace')).toBe('KEY_IN_EFFECT');
 	});
 
 	// (b) Error before STREAM_OPENED → gate rejected (does NOT hang)

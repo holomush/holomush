@@ -55,7 +55,16 @@ type Config struct {
 	GameIDProvider func() string `koanf:"-"`
 
 	StreamMaxAge time.Duration `koanf:"stream_max_age"`
-	DupeWindow   time.Duration `koanf:"dupe_window"`
+	// SessionConsumerIdleExpiry is the time after which JetStream removes a
+	// session consumer that no stream reads. Zero means the default,
+	// DefaultSessionInactiveThreshold.
+	SessionConsumerIdleExpiry time.Duration `koanf:"session_consumer_idle_expiry"`
+	// SessionConsumerLimit is the most event consumers with a resume key
+	// that one session can have. At the limit, a new consumer replaces an
+	// idle one, and the open fails when none is idle. Zero means the default,
+	// DefaultSessionConsumerLimit.
+	SessionConsumerLimit int           `koanf:"session_consumer_limit"`
+	DupeWindow           time.Duration `koanf:"dupe_window"`
 
 	// MonitorPort is the HTTP port the embedded NATS server binds for its
 	// monitoring endpoint (/varz, /jsz, etc). 0 disables. -1 selects a
@@ -187,6 +196,12 @@ func (c Config) Defaults() Config {
 	if c.StreamMaxAge == 0 {
 		c.StreamMaxAge = defaultStreamMaxAge
 	}
+	if c.SessionConsumerIdleExpiry == 0 {
+		c.SessionConsumerIdleExpiry = DefaultSessionInactiveThreshold
+	}
+	if c.SessionConsumerLimit == 0 {
+		c.SessionConsumerLimit = DefaultSessionConsumerLimit
+	}
 	if c.DupeWindow == 0 {
 		c.DupeWindow = defaultDupeWindow
 	}
@@ -216,6 +231,30 @@ func (c Config) Validate() error {
 		return oops.Code("EVENTBUS_CONFIG_INVALID").
 			With("mode", string(c.Mode)).
 			Errorf("event_bus mode is external but url is empty")
+	}
+	if c.SessionConsumerLimit < 0 {
+		return oops.Code("EVENTBUS_CONFIG_INVALID").
+			With("session_consumer_limit", c.SessionConsumerLimit).
+			Errorf("event_bus session_consumer_limit is negative")
+	}
+	if c.SessionConsumerIdleExpiry < 0 {
+		return oops.Code("EVENTBUS_CONFIG_INVALID").
+			With("session_consumer_idle_expiry", c.SessionConsumerIdleExpiry.String()).
+			Errorf("event_bus session_consumer_idle_expiry is negative")
+	}
+	// A consumer that outlives the events of the stream resumes at nothing.
+	expiry, maxAge := c.SessionConsumerIdleExpiry, c.StreamMaxAge
+	if expiry == 0 {
+		expiry = DefaultSessionInactiveThreshold
+	}
+	if maxAge == 0 {
+		maxAge = defaultStreamMaxAge
+	}
+	if maxAge > 0 && expiry >= maxAge {
+		return oops.Code("EVENTBUS_CONFIG_INVALID").
+			With("session_consumer_idle_expiry", expiry.String()).
+			With("stream_max_age", maxAge.String()).
+			Errorf("event_bus session_consumer_idle_expiry must be less than stream_max_age")
 	}
 	return nil
 }

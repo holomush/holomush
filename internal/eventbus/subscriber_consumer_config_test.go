@@ -50,7 +50,7 @@ func TestBuildConsumerConfig_FreshOpenSession_ComputesMinFloor(t *testing.T) {
 	js := &stubJS{info: nil, lookupErr: jetstream.ErrConsumerNotFound}
 
 	cfg, err := buildConsumerConfig(context.Background(), js, "STREAM", "consumer-name",
-		[]string{"events.gid.location.X"}, minFloor)
+		[]string{"events.gid.location.X"}, minFloor, 0, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, jetstream.DeliverByStartTimePolicy, cfg.DeliverPolicy)
@@ -66,7 +66,7 @@ func TestBuildConsumerConfig_FreshOpenSession_ZeroMinFloor_UsesDeliverAll(t *tes
 	js := &stubJS{info: nil, lookupErr: jetstream.ErrConsumerNotFound}
 
 	cfg, err := buildConsumerConfig(context.Background(), js, "STREAM", "consumer-name",
-		[]string{"events.gid.location.X"}, time.Time{})
+		[]string{"events.gid.location.X"}, time.Time{}, 0, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, jetstream.DeliverAllPolicy, cfg.DeliverPolicy)
@@ -87,7 +87,7 @@ func TestBuildConsumerConfig_ExistingConsumer_PreservesStartPolicy(t *testing.T)
 	}}}
 
 	cfg, err := buildConsumerConfig(context.Background(), js, "STREAM", "consumer-name",
-		[]string{"events.gid.location.X", "events.gid.scene.Y.ic"}, time.Now())
+		[]string{"events.gid.location.X", "events.gid.scene.Y.ic"}, time.Now(), 0, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, jetstream.DeliverByStartTimePolicy, cfg.DeliverPolicy)
@@ -109,7 +109,7 @@ func TestBuildConsumerConfig_SetFilters_PreservesStartPolicy(t *testing.T) {
 	newFilters := []string{"events.gid.scene.Z.ic", "events.gid.location.W"}
 
 	cfg, err := buildConsumerConfig(context.Background(), js, "STREAM", "consumer-name",
-		newFilters, time.Now())
+		newFilters, time.Now(), 0, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, jetstream.DeliverByStartTimePolicy, cfg.DeliverPolicy)
@@ -126,9 +126,54 @@ func TestBuildConsumerConfig_TransientLookupError_FailsClosed(t *testing.T) {
 	js := &stubJS{lookupErr: errors.New("nats: connection closed")}
 
 	_, err := buildConsumerConfig(context.Background(), js, "STREAM", "consumer-name",
-		[]string{"events.gid.location.X"}, time.Now())
+		[]string{"events.gid.location.X"}, time.Now(), 0, nil)
 
 	require.Error(t, err)
 	errutil.AssertErrorCode(t, err, "EVENTBUS_CONSUMER_LOOKUP_FAILED")
 	assert.Equal(t, 1, js.lookupCalls, "LookupConsumer MUST be called exactly once")
+}
+
+func TestBuildConsumerConfigStartsANewConsumerAtTheStartSequence(t *testing.T) {
+	minFloor := time.Now().Add(-time.Hour)
+	record := map[string]string{"holomush.continues": "01KEY"}
+
+	t.Run("a start sequence above zero starts a new consumer by sequence", func(t *testing.T) {
+		js := &stubJS{lookupErr: jetstream.ErrConsumerNotFound}
+
+		cfg, err := buildConsumerConfig(context.Background(), js, "STREAM", "consumer-name",
+			[]string{"events.gid.location.X"}, minFloor, 42, record)
+
+		require.NoError(t, err)
+		assert.Equal(t, jetstream.DeliverByStartSequencePolicy, cfg.DeliverPolicy)
+		assert.Equal(t, uint64(42), cfg.OptStartSeq)
+		assert.Nil(t, cfg.OptStartTime)
+		assert.Equal(t, record, cfg.Metadata)
+	})
+
+	t.Run("a start sequence of zero starts a new consumer by time", func(t *testing.T) {
+		js := &stubJS{lookupErr: jetstream.ErrConsumerNotFound}
+
+		cfg, err := buildConsumerConfig(context.Background(), js, "STREAM", "consumer-name",
+			[]string{"events.gid.location.X"}, minFloor, 0, nil)
+
+		require.NoError(t, err)
+		assert.Equal(t, jetstream.DeliverByStartTimePolicy, cfg.DeliverPolicy)
+		assert.Zero(t, cfg.OptStartSeq)
+	})
+
+	t.Run("a consumer that exists keeps its start policy and its own metadata", func(t *testing.T) {
+		js := &stubJS{info: &stubConsumer{cfg: jetstream.ConsumerConfig{
+			DeliverPolicy: jetstream.DeliverByStartSequencePolicy,
+			OptStartSeq:   7,
+			Metadata:      map[string]string{"holomush.continues": "01KEY", "_nats.level": "1"},
+		}}}
+
+		cfg, err := buildConsumerConfig(context.Background(), js, "STREAM", "consumer-name",
+			[]string{"events.gid.location.X"}, minFloor, 42, map[string]string{"holomush.continues": "01OTHER"})
+
+		require.NoError(t, err)
+		assert.Equal(t, jetstream.DeliverByStartSequencePolicy, cfg.DeliverPolicy)
+		assert.Equal(t, uint64(7), cfg.OptStartSeq)
+		assert.Equal(t, record, cfg.Metadata)
+	})
 }

@@ -9,6 +9,7 @@ package ulidgen
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"io"
 	"sync"
 	"time"
@@ -77,4 +78,32 @@ func Parse(s string) (ulid.ULID, error) {
 		return ulid.ULID{}, oops.With("ulid", s).Wrap(err)
 	}
 	return id, nil
+}
+
+// ParseCanonical parses a ULID that is in canonical text form: 26 characters
+// of Crockford base32 in uppercase letters. ulid.ParseStrict alone accepts
+// lowercase letters, so the text of the parsed value is compared with s.
+func ParseCanonical(s string) (ulid.ULID, error) {
+	id, err := ulid.ParseStrict(s)
+	if err != nil {
+		return ulid.ULID{}, oops.With("ulid", s).Wrap(err)
+	}
+	if id.String() != s {
+		return ulid.ULID{}, oops.With("ulid", s).Errorf("ULID is not in canonical text form")
+	}
+	return id, nil
+}
+
+// Derive returns the ULID that parts determine: the same parts always give
+// the same ULID. It is the first 16 bytes of the SHA-256 of the parts, each
+// followed by a zero byte. The time part of the result carries no time.
+func Derive(parts ...string) ulid.ULID {
+	h := sha256.New()
+	for _, part := range parts {
+		h.Write([]byte(part))
+		h.Write([]byte{0})
+	}
+	var id ulid.ULID
+	copy(id[:], h.Sum(nil))
+	return id
 }

@@ -26,6 +26,7 @@ import (
 	"github.com/holomush/holomush/internal/gatewaymetrics"
 	holoGRPC "github.com/holomush/holomush/internal/grpcclient"
 	"github.com/holomush/holomush/internal/telnet/gamenotice"
+	"github.com/holomush/holomush/internal/ulidgen"
 	corev1 "github.com/holomush/holomush/pkg/proto/holomush/core/v1"
 )
 
@@ -3112,4 +3113,24 @@ func TestSceneActivityLineCarriesOnlySceneID(t *testing.T) {
 		"rendered line must equal the content-free gamenotice leader")
 	assert.Equal(t, "[>GAME: Scene #01SCENEXYZ has new activity]", got,
 		"the nudge carries only the scene id, no title or pose content")
+}
+
+func TestTrySubscribeSendsTheDerivedResumeKeyAndAFreshConnectionIDOnEachSubscribe(t *testing.T) {
+	client := &mockCoreClient{}
+	h, cleanup := newForwardingTestHandler(t, client, "token-resume", "sess-resume")
+	defer cleanup()
+	want := ulidgen.Derive("sess-resume", "telnet").String()
+
+	_, err := h.trySubscribe(context.Background())
+	require.NoError(t, err)
+	first := client.lastSubscribeReq
+	_, err = h.trySubscribe(context.Background())
+	require.NoError(t, err)
+	second := client.lastSubscribeReq
+
+	assert.Equal(t, want, first.GetResumeKey())
+	assert.Equal(t, want, second.GetResumeKey(), "each Subscribe of one session presents the same key")
+	assert.NotEqual(t, first.GetConnectionId(), second.GetConnectionId(), "each Subscribe has a fresh connection ID")
+	_, parseErr := ulidgen.ParseCanonical(first.GetResumeKey())
+	assert.NoError(t, parseErr, "core accepts only a canonical ULID")
 }

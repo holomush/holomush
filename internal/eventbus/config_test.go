@@ -138,3 +138,27 @@ func TestCryptoEnabledExplicitTrueSurvivesDefaults(t *testing.T) {
 	assert.True(t, cfg.Crypto.IsEnabled(),
 		"explicit operator-set true MUST survive Defaults()")
 }
+
+func TestConfigValidateRejectsSessionConsumerSettingsOutOfRange(t *testing.T) {
+	tests := []struct {
+		name string
+		cfg  eventbus.Config
+	}{
+		{"a negative consumer limit", eventbus.Config{SessionConsumerLimit: -1}},
+		{"a negative idle expiry", eventbus.Config{SessionConsumerIdleExpiry: -time.Second}},
+		{"an idle expiry equal to the stream max age", eventbus.Config{
+			SessionConsumerIdleExpiry: time.Hour, StreamMaxAge: time.Hour,
+		}},
+		{"a default idle expiry above the stream max age", eventbus.Config{StreamMaxAge: time.Minute}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			errutil.AssertErrorCode(t, tt.cfg.Validate(), "EVENTBUS_CONFIG_INVALID")
+		})
+	}
+}
+
+func TestConfigValidateAcceptsAnIdleExpiryBelowTheStreamMaxAge(t *testing.T) {
+	cfg := eventbus.Config{SessionConsumerLimit: 4, SessionConsumerIdleExpiry: time.Minute, StreamMaxAge: time.Hour}
+	assert.NoError(t, cfg.Validate())
+}

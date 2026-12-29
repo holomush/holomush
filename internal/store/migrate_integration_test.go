@@ -28,7 +28,7 @@ import (
 // internal/store/migrations. Bump it in the same change that adds a migration —
 // the FullCycle spec below asserts Up() lands exactly here, so a new migration
 // fails this spec until the constant follows it.
-const latestMigrationVersion = 57
+const latestMigrationVersion = 58
 
 // Bookkeeping shape of goose's ledger after a fresh-database Up().
 //
@@ -38,10 +38,10 @@ const latestMigrationVersion = 57
 // it is why a bare `count(*) == 44` is WRONG against a correct database.
 //
 // The migration corpus has gaps (versions 21–29 are unused), so the highest
-// version is 57 while only 48 migrations exist. Bump these together with
+// version is 58 while only 49 migrations exist. Bump these together with
 // latestMigrationVersion when a migration is added.
 //
-// 48 is 47 embedded `.sql` files plus the ONE registered Go migration (000055).
+// 49 is 48 embedded `.sql` files plus the ONE registered Go migration (000055).
 // A Go migration is not embedded — //go:embed migrations/*.sql globs .sql only —
 // so it is counted here and in the goose ledger but not in
 // migrate_embed_test.go's expectedMigrationCount.
@@ -51,7 +51,7 @@ const latestMigrationVersion = 57
 // expectation from it would make the precondition tautological and blind to a
 // migration file that went missing.
 const (
-	expectedAppliedMigrationRows = 48
+	expectedAppliedMigrationRows = 49
 	gooseBootstrapRows           = 1
 	expectedGooseLedgerRows      = expectedAppliedMigrationRows + gooseBootstrapRows
 )

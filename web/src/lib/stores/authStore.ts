@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 HoloMUSH Contributors
 
-import { writable, derived } from 'svelte/store';
+import { writable, derived, get } from 'svelte/store';
 import { trace } from '@opentelemetry/api';
+import { clearResumeKeys } from '#lib/resumeKey.ts';
 
 const tracer = trace.getTracer('holomush-web');
 
@@ -75,11 +76,16 @@ export function setCharacterSession(sessionId: string, characterName: string) {
 export function clearAuth() {
   authState.set(initial);
   sessionStorage.removeItem('holomush-session');
+  clearResumeKeys();
 }
 
 export function clearCharacterSession() {
+  const ended = get(authState).sessionId;
   authState.update((s) => ({ ...s, sessionId: null, characterName: null }));
   sessionStorage.removeItem('holomush-session');
+  // Another session of this tab, such as a workspace session of another
+  // character, keeps its keys.
+  if (ended) clearResumeKeys(ended);
 }
 
 export function restoreSession(): void {

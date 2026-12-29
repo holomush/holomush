@@ -2,7 +2,14 @@
 // Copyright 2026 HoloMUSH Contributors
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { authState, setPlayerProfile, clearAuth } from './authStore';
+import {
+  authState,
+  setPlayerProfile,
+  setCharacterSession,
+  clearAuth,
+  clearCharacterSession,
+} from './authStore';
+import { loadResumeKey, saveResumeKey } from '#lib/resumeKey.ts';
 import { get } from 'svelte/store';
 
 describe('authStore.setPlayerProfile', () => {
@@ -65,5 +72,32 @@ describe('authStore.setPlayerProfile', () => {
     });
     clearAuth();
     expect(get(authState).roles).toEqual([]);
+  });
+});
+
+describe('authStore.clearCharacterSession', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    clearAuth();
+  });
+
+  it('removes the resume keys of the session that ended and keeps the keys of another session', () => {
+    setCharacterSession('S_ENDED', 'Ada');
+    saveResumeKey('S_ENDED', 'terminal', 'KEY_ENDED');
+    saveResumeKey('S_LIVE', 'workspace', 'KEY_LIVE');
+
+    clearCharacterSession();
+
+    expect(loadResumeKey('S_ENDED', 'terminal')).toBe('');
+    expect(loadResumeKey('S_LIVE', 'workspace')).toBe('KEY_LIVE');
+    expect(get(authState).sessionId).toBeNull();
+  });
+
+  it('clearAuth removes the resume keys of each session', () => {
+    saveResumeKey('S_LIVE', 'workspace', 'KEY_LIVE');
+
+    clearAuth();
+
+    expect(loadResumeKey('S_LIVE', 'workspace')).toBe('');
   });
 });
