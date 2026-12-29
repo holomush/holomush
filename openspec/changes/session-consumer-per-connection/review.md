@@ -29,7 +29,9 @@ None.
 
 ## Accepted
 
-None.
+| id | severity | disposition | reason | ticket |
+|---|---|---|---|---|
+| R-59 | should-fix | accepted | Each of the three tests of the row has a run with exit 0 in the runs file of round 10. The row joins three tests in one cell, and the merge cannot match a joined cell to a run. |  |
 
 ## Rounds
 
@@ -287,7 +289,7 @@ None.
 | R-56 | 6 | 7 | should-fix | in-change | unmet-requirement | ["artifact",["review","not-run"],"Limit default and setting"] | resolved | resolved in round 7 from fixed a73daca50ba2c7bce7383d6d557e594d36cc67a0 | 6 |  |  | covered row 'Limit default and setting' has no verification run |
 | R-57 | 7 | 8 | blocker | in-change | false-test | ["path","internal/eventbus/session_consumers_test.go",406] | resolved | resolved in round 8 from fixed 147d37c39e0376507c387029bbc2f677bec65bd8 | 7 |  | severity? should-fix 0.68 | TestNextFailsWhenTheConsumerOfTheStreamIsDeleted deletes the consumer right after OpenSession returns, but the 'consumer deleted' answer needs the pull request to be waiting on the consumer in the NATS server. OpenSession returns once the client sent the pull. The server only queues it, and a goroutine of the consumer moves it to the waiting list. Order that fails with correct code: the server queues the pull, the delete request closes the consumer first, releaseAnyPendingRequests finds no waiting request and sends nothing, and the queued pull is dropped with no reply. The client sends its next pull only after two missed heartbeats, 30 seconds by default, and only that one gets 'no responders'. Next ends at the 10 second deadline of the test with a context error and not EVENTBUS_SESSION_CONSUMER_GONE. |
 | R-58 | 9 | 9 | blocker | in-change | unmet-requirement | ["path","internal/eventbus/session_consumers.go",236] | fixed | 59dffec787490a9d357b10bbde950f28f0af8e0e | 9 |  | severity? should-fix 0.69 | When the production lookup of the live keys fails, the open does not report the code EVENTBUS_SESSION_CONSUMER_FAILED. OopsError.Code() returns the code of the deepest oops error. makeRoom wraps the lookup error, liveResumeKeys gives it the code SUBSCRIBE_LIST_CONNECTIONS_FAILED, and the store gives it CONNECTION_LIST_FAILED. So the code that a caller, a log line or errutil.AssertErrorCode reads is CONNECTION_LIST_FAILED. The test passes only because its lookup returns a plain error with no code. The rest of the scenario holds: the open fails, deletes nothing and creates nothing. |
-| R-59 | 9 | 9 | should-fix | in-change | unmet-requirement | ["artifact",["review","not-run"],"A duplicated browser tab"] |  |  |  |  |  | covered row 'A duplicated browser tab' has no verification run |
+| R-59 | 9 | 9 | should-fix | in-change | unmet-requirement | ["artifact",["review","not-run"],"A duplicated browser tab"] | accepted | ticket: none; reason: Each of the three tests of the row has a run with exit 0 in the runs file of round 10. The row joins three tests in one cell, and the merge cannot match a joined cell to a run. |  |  |  | covered row 'A duplicated browser tab' has no verification run |
 
 ## Reviewed files
 
