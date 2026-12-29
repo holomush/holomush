@@ -36,6 +36,10 @@ const (
 	// connection can resume. It MUST stay less than the stream MaxAge.
 	// Config.SessionConsumerIdleExpiry overrides it.
 	DefaultSessionInactiveThreshold = time.Hour
+	// DefaultSessionConsumerLimit is the most consumers that one session
+	// can have when an open with a resume key creates one.
+	// Config.SessionConsumerLimit overrides it.
+	DefaultSessionConsumerLimit = 16
 )
 
 // sessionConsumerName returns the durable consumer name of one connection of
@@ -98,6 +102,15 @@ func WithSessionMaxAckPending(n int) SubscribeOption {
 	}
 }
 
+// WithSessionConsumerLimit overrides the default consumer limit of a session.
+func WithSessionConsumerLimit(n int) SubscribeOption {
+	return func(s *JetStreamSubscriber) {
+		if n > 0 {
+			s.consumerLimit = n
+		}
+	}
+}
+
 // WithSessionInactiveThreshold overrides the default InactiveThreshold.
 // Callers SHOULD keep this strictly less than Config.StreamMaxAge.
 func WithSessionInactiveThreshold(d time.Duration) SubscribeOption {
@@ -119,6 +132,7 @@ type JetStreamSubscriber struct {
 	ackWait           time.Duration
 	maxAckPending     int
 	inactiveThreshold time.Duration
+	consumerLimit     int
 
 	// authGuard is optional. nil = pre-Phase 3b passthrough (all events delivered
 	// via identity-codec path). non-nil activates the Decision 5 order-of-operations
@@ -141,6 +155,7 @@ func NewJetStreamSubscriber(js jetstream.JetStream, opts ...SubscribeOption) *Je
 		ackWait:           DefaultSessionAckWait,
 		maxAckPending:     DefaultSessionMaxAckPending,
 		inactiveThreshold: DefaultSessionInactiveThreshold,
+		consumerLimit:     DefaultSessionConsumerLimit,
 	}
 	for _, o := range opts {
 		o(s)
@@ -275,6 +290,9 @@ func (s *Subsystem) Subscriber(opts ...SubscribeOption) Subscriber {
 	}
 	if s.cfg.SessionConsumerIdleExpiry > 0 {
 		opts = append([]SubscribeOption{WithSessionInactiveThreshold(s.cfg.SessionConsumerIdleExpiry)}, opts...)
+	}
+	if s.cfg.SessionConsumerLimit > 0 {
+		opts = append([]SubscribeOption{WithSessionConsumerLimit(s.cfg.SessionConsumerLimit)}, opts...)
 	}
 	return NewJetStreamSubscriber(s.js, opts...)
 }

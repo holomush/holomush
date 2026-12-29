@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/holomush/holomush/internal/eventbus"
+	"github.com/holomush/holomush/pkg/errutil"
 )
 
 // consumerExists reports whether the consumer of the resume key exists on
@@ -99,4 +100,72 @@ func TestSessionDeleteHookLogsAFailureAndReturns(t *testing.T) {
 	assert.Equal(t, []string{"01KEEP"}, remover.keepKeys)
 	assert.Contains(t, logged.String(), "session_id=01SESSION")
 	assert.Contains(t, logged.String(), "broker is away")
+}
+
+// limitedConn returns a multiConn whose subscriber allows limit consumers
+// for each session.
+func limitedConn(t *testing.T, limit int) *multiConn {
+	t.Helper()
+	m := newMultiConn(t)
+	m.sub = m.embedded.Bus.Subscriber(eventbus.WithSessionConsumerLimit(limit))
+	return m
+}
+
+func TestOpenAtTheConsumerLimitDeletesTheIdleConsumerThatWasActiveLongestAgo(t *testing.T) {
+	m := limitedConn(t, 3)
+	keys := []string{freshSessionID(), freshSessionID(), freshSessionID(), freshSessionID()}
+	// The first consumer never delivers an event, so its creation is its
+	// last activity. The second one delivers an event after that.
+	require.NoError(t, m.open(eventbus.WithResumeKey(keys[0])).Close())
+	second := m.open(eventbus.WithResumeKey(keys[1]))
+	third := m.open(eventbus.WithResumeKey(keys[2]))
+	m.publish(multiConnSubject, 1)
+	m.take(second, 1)
+	m.take(third, 1)
+	require.NoError(t, second.Close())
+
+	m.open(eventbus.WithResumeKey(keys[3]))
+
+	assert.False(t, consumerExists(t, m, m.sessionID, keys[0]), "the idle consumer that was active longest ago must go")
+	assert.True(t, consumerExists(t, m, m.sessionID, keys[1]), "one deletion makes room, so the other idle consumer must stay")
+	assert.True(t, consumerExists(t, m, m.sessionID, keys[2]))
+	assert.True(t, consumerExists(t, m, m.sessionID, keys[3]))
+}
+
+func TestOpenAtTheConsumerLimitFailsWhenAStreamReadsEachConsumer(t *testing.T) {
+	m := limitedConn(t, 2)
+	keys := []string{freshSessionID(), freshSessionID()}
+	m.open(eventbus.WithResumeKey(keys[0]))
+	m.open(eventbus.WithResumeKey(keys[1]))
+	newKey := freshSessionID()
+
+	_, err := m.sub.OpenSession(context.Background(), m.sessionID, testIdentity(),
+		[]eventbus.Subject{multiConnSubject}, time.Time{}, eventbus.WithResumeKey(newKey))
+
+	errutil.AssertErrorCode(t, err, "EVENTBUS_SESSION_CONSUMER_LIMIT")
+	assert.True(t, consumerExists(t, m, m.sessionID, keys[0]), "a consumer with a reader must stay")
+	assert.True(t, consumerExists(t, m, m.sessionID, keys[1]), "a consumer with a reader must stay")
+	assert.False(t, consumerExists(t, m, m.sessionID, newKey))
+}
+
+func TestOpenAtTheConsumerLimitReopensAnExistingConsumer(t *testing.T) {
+	m := limitedConn(t, 2)
+	keys := []string{freshSessionID(), freshSessionID()}
+	require.NoError(t, m.open(eventbus.WithResumeKey(keys[0])).Close())
+	require.NoError(t, m.open(eventbus.WithResumeKey(keys[1])).Close())
+
+	m.open(eventbus.WithResumeKey(keys[0]))
+
+	assert.True(t, consumerExists(t, m, m.sessionID, keys[1]), "a reopen creates no consumer, so it must delete none")
+}
+
+func TestOpenAtTheConsumerLimitKeepsTheConsumersOfAnotherSession(t *testing.T) {
+	m := limitedConn(t, 1)
+	otherSession, otherKey := freshSessionID(), freshSessionID()
+	require.NoError(t, m.openWith(otherSession, []eventbus.Subject{multiConnSubject}, time.Time{},
+		eventbus.WithResumeKey(otherKey)).Close())
+
+	m.open(eventbus.WithResumeKey(freshSessionID()))
+
+	assert.True(t, consumerExists(t, m, otherSession, otherKey))
 }

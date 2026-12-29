@@ -83,15 +83,22 @@ func (s *JetStreamSubscriber) resolveStart(
 	fromName := sessionConsumerName(sessionID, o.ContinueFrom)
 	var own, from *jetstream.ConsumerInfo
 	var furthest uint64
+	others := make([]*jetstream.ConsumerInfo, 0, len(infos))
 	for _, info := range infos {
 		furthest = max(furthest, info.AckFloor.Stream)
-		switch info.Name {
-		case ownName:
+		if info.Name == ownName {
 			own = info
-		case fromName:
-			if o.ContinueFrom != "" {
-				from = info
-			}
+			continue
+		}
+		others = append(others, info)
+		if info.Name == fromName && o.ContinueFrom != "" {
+			from = info
+		}
+	}
+	if own == nil || continuationNames(infos, o.ResumeKey, own) {
+		// The open creates a consumer.
+		if roomErr := s.makeRoom(ctx, sessionID, others, fromName); roomErr != nil {
+			return 0, nil, roomErr
 		}
 	}
 
@@ -115,6 +122,55 @@ func (s *JetStreamSubscriber) resolveStart(
 	default:
 		return 0, nil, nil
 	}
+}
+
+// makeRoom keeps a session below its consumer limit before an open creates a
+// consumer. others are the consumers of the session without the one to
+// create. An idle consumer has no waiting pull request, so no stream reads
+// it. makeRoom deletes idle consumers, the one that was active longest ago
+// first, and never the one named keep. It fails with
+// EVENTBUS_SESSION_CONSUMER_LIMIT when too few consumers are idle.
+func (s *JetStreamSubscriber) makeRoom(
+	ctx context.Context, sessionID string, others []*jetstream.ConsumerInfo, keep string,
+) error {
+	excess := len(others) - s.consumerLimit + 1
+	if excess <= 0 {
+		return nil
+	}
+	idle := make([]*jetstream.ConsumerInfo, 0, len(others))
+	for _, info := range others {
+		if info.NumWaiting == 0 && info.Name != keep {
+			idle = append(idle, info)
+		}
+	}
+	if len(idle) < excess {
+		return oops.Code("EVENTBUS_SESSION_CONSUMER_LIMIT").
+			With("session_id", sessionID).With("limit", s.consumerLimit).
+			Errorf("the session has %d event consumers, and a stream reads each of them", len(others))
+	}
+	slices.SortFunc(idle, func(a, b *jetstream.ConsumerInfo) int {
+		return lastActive(a).Compare(lastActive(b))
+	})
+	for _, info := range idle[:excess] {
+		err := s.js.DeleteConsumer(ctx, StreamName, info.Name)
+		if err != nil && !errors.Is(err, jetstream.ErrConsumerNotFound) {
+			return oops.Code("EVENTBUS_SESSION_CONSUMER_FAILED").
+				With("session_id", sessionID).With("consumer", info.Name).Wrap(err)
+		}
+	}
+	return nil
+}
+
+// lastActive returns the latest of the creation, the last delivery and the
+// last acknowledgement of a consumer.
+func lastActive(info *jetstream.ConsumerInfo) time.Time {
+	latest := info.Created
+	for _, at := range []*time.Time{info.Delivered.Last, info.AckFloor.Last} {
+		if at != nil && at.After(latest) {
+			latest = *at
+		}
+	}
+	return latest
 }
 
 // continuationNames reports whether a consumer other than own holds a

@@ -35,6 +35,10 @@ The resume key is a ULID that the client keeps. The connection ID stays a fresh 
 2. The end of a stream whose session is gone. The Subscribe handler removes its connection row, and then reads the session. If the session does not exist, it deletes its own consumer.
 3. The deletion of a session row. The session store deletes the session and its connection rows in one transaction, and then calls a hook that deletes each consumer of the session that no registered connection reads.
 
+### How the number of consumers is bounded
+
+One session has at most `event_bus.session_consumer_limit` consumers. The default is 16. At the limit, an open that creates a consumer first deletes an idle one, the one that was active longest ago. An idle consumer has no waiting pull request. If a stream reads each consumer, the open fails with `EVENTBUS_SESSION_CONSUMER_LIMIT`. Without the limit, one client can create a consumer with each Subscribe.
+
 ## Consequences
 
 - Each connection receives every event that matches its filters. INV-EVENTBUS-31 states this, and `internal/eventbus/subscriber_multiconn_test.go` proves it.

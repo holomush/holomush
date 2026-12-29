@@ -194,6 +194,7 @@ event_bus:
   stream_max_age: 720h    # 30-day retention in JetStream
   dupe_window: 30m        # Nats-Msg-Id dedup window
   session_consumer_idle_expiry: 1h  # JetStream removes a session consumer that no stream reads for this time
+  session_consumer_limit: 16        # most event consumers of one session; a new one replaces an idle one
   monitor_port: 0         # 0 = disabled; set to expose NATS HTTP monitoring
   prometheus_exporter: true
 ```

@@ -410,6 +410,25 @@ func TestSubsystemSubscriberUsesTheConfiguredIdleExpiry(t *testing.T) {
 	assert.Equal(t, 7*time.Minute, info.Config.InactiveThreshold)
 }
 
+func TestSubsystemSubscriberUsesTheConfiguredConsumerLimit(t *testing.T) {
+	cfg := eventbus.Config{StoreDir: t.TempDir(), SessionConsumerLimit: 1}.Defaults()
+	bus := eventbus.NewSubsystemWithStorage(cfg, jetstream.MemoryStorage)
+	ctx := context.Background()
+	require.NoError(t, bus.Prepare(ctx))
+	t.Cleanup(func() { _ = bus.Stop(context.Background()) })
+	sessionID := freshSessionID()
+	filters := []eventbus.Subject{eventbus.Subject("events.main.a.b")}
+	first, err := bus.Subscriber().OpenSession(ctx, sessionID, testIdentity(), filters, time.Time{},
+		eventbus.WithResumeKey(freshSessionID()))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = first.Close() })
+
+	_, err = bus.Subscriber().OpenSession(ctx, sessionID, testIdentity(), filters, time.Time{},
+		eventbus.WithResumeKey(freshSessionID()))
+
+	errutil.AssertErrorCode(t, err, "EVENTBUS_SESSION_CONSUMER_LIMIT")
+}
+
 func TestOpenSessionRejectsEmptyFilters(t *testing.T) {
 	// F8 autofix: OpenSession rejects an empty filter set so a bad focus
 	// restore cannot leak the entire EVENTS stream into a session.

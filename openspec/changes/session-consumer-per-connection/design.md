@@ -180,6 +180,18 @@ Each place that states the consumer name `session_<sessionID>` as the contract:
 - Documents: `site/src/content/docs/contributing/explanation/event-store.md` (the settings list), and the rule file `.claude/rules/event-interfaces.md` (the `Subscriber` signature).
 - Historical documents that stay as they are: `docs/superpowers/specs/2026-04-18-jetstream-event-log-design.md`, `docs/superpowers/specs/2026-05-17-history-scope-privacy-design.md`, `docs/adr/holomush-ghpx-filter-at-delivery-and-nats-source-of-truth.md`, `docs/repository-audit/2026-05-13/design-alignment-review.md`. A new ADR in `docs/adr/` records the consumer for each connection and names the ADR that it amends.
 
+### D7: The consumer limit of a session
+
+Idle expiry alone does not bound the consumers of a session, because a client can make a consumer with each Subscribe that presents a new resume key. `resolveStart` calls `makeRoom` before an open creates a consumer:
+
+```go
+// DefaultSessionConsumerLimit = 16; Config.SessionConsumerLimit (koanf "session_consumer_limit") overrides it.
+func WithSessionConsumerLimit(n int) SubscribeOption
+func (s *JetStreamSubscriber) makeRoom(ctx context.Context, sessionID string, others []*jetstream.ConsumerInfo, keep string) error
+```
+
+`others` are the consumers of the session without the one to create. A consumer is idle when its `NumWaiting` is zero: no stream holds a pull request on it. `makeRoom` deletes idle consumers until the new one fits, in the order of their last activity (the latest of creation, last delivery and last acknowledgement), and never the consumer that the open continues. With too few idle consumers it returns `EVENTBUS_SESSION_CONSUMER_LIMIT`, and the Subscribe handler returns `SUBSCRIBE_FAILED` and removes its connection row. An open without a resume key creates only the one consumer `session_<sessionID>`, so it does not call `makeRoom`.
+
 ## Risks / Trade-offs
 
 - [A sparse filter] A new consumer starts after the furthest acknowledged position of the session. If the other connections matched no event for a long time, that position is old, and the new connection replays its own events from there. → Never before the scope floor, and never a loss.
@@ -203,6 +215,7 @@ Each place that states the consumer name `session_<sessionID>` as the contract:
 | Core reports the resume key in effect | D3, D4 |
 | Clients present a stable resume key | D4 |
 | Session consumers are removed | D5 |
+| A session has a consumer limit | D7 |
 
 ## Reuse
 

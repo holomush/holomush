@@ -207,3 +207,32 @@ When the session store deletes a session row, core SHALL delete every consumer o
 
 - **WHEN** the session store deletes a session that has one connection row without a resume key and one with a key
 - **THEN** the deletion succeeds, and core keeps only the consumer of that one key
+
+### Requirement: A session has a consumer limit
+
+The event bus SHALL keep the consumers of one session at or below the limit of the setting `event_bus.session_consumer_limit`, whose default is 16. When an open creates a consumer at the limit, the event bus SHALL first delete the idle consumer that was active longest ago. A consumer is idle when no stream reads it. When no consumer is idle, the open SHALL fail with the code `EVENTBUS_SESSION_CONSUMER_LIMIT`. A reopen SHALL delete no consumer.
+
+#### Scenario: An idle consumer makes room
+
+- **WHEN** the limit is 3, a session has one consumer with a reader and two idle consumers, and a stream opens with a new resume key
+- **THEN** the idle consumer that was active longest ago no longer exists, and the other three consumers exist
+
+#### Scenario: Each consumer has a reader
+
+- **WHEN** the limit is 2, a stream reads each of the two consumers of a session, and a stream opens with a new resume key
+- **THEN** the open fails with the code `EVENTBUS_SESSION_CONSUMER_LIMIT`, both consumers exist, and no consumer of the new key exists
+
+#### Scenario: A reopen at the limit
+
+- **WHEN** the limit is 2, a session has two idle consumers, and a stream opens with the resume key of the first one
+- **THEN** both consumers exist
+
+#### Scenario: Another session at the limit
+
+- **WHEN** the limit is 1, another session has one idle consumer, and a stream opens with a new resume key on a session with no consumer
+- **THEN** the consumer of the other session exists
+
+#### Scenario: Limit default and setting
+
+- **WHEN** the event bus configuration gives no consumer limit
+- **THEN** the limit is 16, and a configured limit of 1 makes the second open with a new key fail while a stream reads the first consumer

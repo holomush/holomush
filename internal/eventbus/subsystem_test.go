@@ -120,6 +120,14 @@ func TestConfigDefaultsFillZeroValues(t *testing.T) {
 	assert.Empty(t, c.StoreDir)
 }
 
+func TestConfigDefaultsSetSessionConsumerLimit(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, 16, eventbus.Config{}.Defaults().SessionConsumerLimit)
+	assert.Equal(t, eventbus.DefaultSessionConsumerLimit, eventbus.Config{}.Defaults().SessionConsumerLimit)
+	assert.Equal(t, 4, eventbus.Config{SessionConsumerLimit: 4}.Defaults().SessionConsumerLimit)
+}
+
 func TestConfigDefaultsSetSessionConsumerIdleExpiry(t *testing.T) {
 	t.Parallel()
 

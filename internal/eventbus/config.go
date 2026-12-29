@@ -59,7 +59,12 @@ type Config struct {
 	// session consumer that no stream reads. Zero means the default,
 	// DefaultSessionInactiveThreshold.
 	SessionConsumerIdleExpiry time.Duration `koanf:"session_consumer_idle_expiry"`
-	DupeWindow                time.Duration `koanf:"dupe_window"`
+	// SessionConsumerLimit is the most event consumers that one session can
+	// have. At the limit, a new consumer replaces an idle one, and the open
+	// fails when a stream reads each consumer. Zero means the default,
+	// DefaultSessionConsumerLimit.
+	SessionConsumerLimit int           `koanf:"session_consumer_limit"`
+	DupeWindow           time.Duration `koanf:"dupe_window"`
 
 	// MonitorPort is the HTTP port the embedded NATS server binds for its
 	// monitoring endpoint (/varz, /jsz, etc). 0 disables. -1 selects a
@@ -193,6 +198,9 @@ func (c Config) Defaults() Config {
 	}
 	if c.SessionConsumerIdleExpiry == 0 {
 		c.SessionConsumerIdleExpiry = DefaultSessionInactiveThreshold
+	}
+	if c.SessionConsumerLimit == 0 {
+		c.SessionConsumerLimit = DefaultSessionConsumerLimit
 	}
 	if c.DupeWindow == 0 {
 		c.DupeWindow = defaultDupeWindow
