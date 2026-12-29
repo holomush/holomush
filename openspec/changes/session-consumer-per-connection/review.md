@@ -1,9 +1,9 @@
 ---
-verdict: changes-requested
+verdict: approve
 phase: implementation
-reviewed_at: 2026-12-29T20:05:25+00:00
-head: 8387b99fa16b07cf974e089e39914e95e3d9838f
-round: 7
+reviewed_at: 2026-12-29T20:18:32+00:00
+head: f40d03fba4af4c6e1adbd2dbbf852502680fbf52
+round: 8
 next_id: 58
 lenses:
   spec-lint: not-applicable
@@ -19,7 +19,6 @@ lenses:
 
 | id | lens | severity | scope | claim | evidence | action | mark | judge | consequence |
 |---|---|---|---|---|---|---|---|---|---|
-| R-57 | verify | blocker | in-change | TestNextFailsWhenTheConsumerOfTheStreamIsDeleted deletes the consumer right after OpenSession returns, but the 'consumer deleted' answer needs the pull request to be waiting on the consumer in the NATS server. OpenSession returns once the client sent the pull. The server only queues it, and a goroutine of the consumer moves it to the waiting list. Order that fails with correct code: the server queues the pull, the delete request closes the consumer first, releaseAnyPendingRequests finds no waiting request and sends nothing, and the queued pull is dropped with no reply. The client sends its next pull only after two missed heartbeats, 30 seconds by default, and only that one gets 'no responders'. Next ends at the 10 second deadline of the test with a context error and not EVENTBUS_SESSION_CONSUMER_GONE. | internal/eventbus/session_consumers_test.go:406 — "require.NoError(t, m.embedded.JS.DeleteConsumer(context.Background(), eventbus.StreamName, m.consumerName(key)))" | Before the DeleteConsumer call, wait with require.Eventually until m.consumerInfo(key).NumWaiting is above zero, as TestOpenAtTheConsumerLimitKeepsAConsumerWithAWaitingPullRequest does at line 419. |  | severity? should-fix 0.68 | false-test |
 
 ## Repeats
 
@@ -40,10 +39,11 @@ None.
 | 5 | implementation | pass | 7f794e276472680916da859ab30b2cfd5be8f19a | 5058063a83100d554d34dd4d5f7f36a68fcca74e275df4818f01d69e57c147fd | 3f01e4dd7446 | changes-requested | 16 | 0 | 0 | 19 |  |
 | 6 | implementation | pass | 1c5fb461f11f98108545e7bb4d92ef52f822bdd8 | ccaeafe50697c34eaaa045c448ef1ec125bbf493960294684f26a38372a768cf | 2ed513c52e41 | changes-requested | 3 | 0 | 1 | 15 |  |
 | 7 | implementation | pass | 8387b99fa16b07cf974e089e39914e95e3d9838f | c2186c84dd90b708ffc6679e546397aaea8a527bcdd5cdf7765eb09b844d8fe3 | e8839abb84f7 | changes-requested | 1 | 0 | 0 | 4 |  |
+| 8 | implementation | retry | f40d03fba4af4c6e1adbd2dbbf852502680fbf52 | c2186c84dd90b708ffc6679e546397aaea8a527bcdd5cdf7765eb09b844d8fe3 | e8839abb84f7 | approve | 0 | 0 | 0 | 1 |  |
 
 ## Judge
 
-judge: 2 questions, 0.000 USD
+judge: 0 questions, 0.000 USD
 
 ## Requirements
 
@@ -125,85 +125,85 @@ None.
 
 ## Verification runs
 
-- exit 0: `mise run test -- -run '^TestTwoConnectionsOnOneSessionBothSeeEveryEvent$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestReopenedConnectionResumesAfterItsLastAckedEvent$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^(TestBuildConsumerConfig.*|TestContinuingConsumer.*)$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^(TestNewConsumerStartsAfterTheFurthestReaderOfItsSession|TestOpenWithoutAResumeKeyKeepsTheSessionConsumerName)$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestContinuedConsumer.*$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^(TestSessionConsumerNameAndIdleExpiry|TestConfigDefaultsSetSessionConsumerIdleExpiry|TestSubsystemSubscriberUsesTheConfiguredIdleExpiry)$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^(TestDeleteSessionConsumersRemovesEveryConsumerOfThatSessionOnly|TestDeleteSessionConsumerIgnoresAConsumerThatIsGone|TestDeleteSessionConsumersTriesEachConsumerAndJoinsTheErrors|TestSessionDeleteHookLogsAFailureAndReturns)$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^(TestOpenAtTheConsumerLimit.*|TestSubsystemSubscriberUsesTheConfiguredConsumerLimit|TestConfigDefaultsSetSessionConsumerLimit)$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^(TestOpenDeletesItsNewConsumerWhenOtherOpensPutTheSessionOverTheLimit|TestOpenKeepsItsNewConsumerWhenTheSessionIsAtTheLimit)$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestOpenDeletesItsNewConsumerOverTheLimitWhenItsCallerIsGone$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^(TestOpenAtTheConsumerLimit.*|TestOpenSessionDeletesTheConsumerItCreated|TestSubsystemSubscriberUsesTheConfiguredConsumerLimit)$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestOpenWithoutAResumeKeyKeepsTheSessionConsumerNameAndItsStart$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run lint:proto` (round 7)
-- exit 0: `mise run test -- ./internal/pgerr/ ./internal/ulidgen/` (round 7)
-- exit 0: `mise run test:int -- -run '^TestAddConnection(ReturnsResumeKeyInUseForADuplicateKeyInOneSession|AcceptsTheSameResumeKeyInAnotherSession)$' ./internal/store/` (round 7)
-- exit 0: `mise run test -- -run '^(TestSubscribeSendsTheResumeKeyFrameBeforeAnyEvent|TestSubscribeAssignsANewResumeKeyWhenThePresentedOneIsInUse|TestSubscribeRejectsAResumeKeyThatIsNotACanonicalULID)$' ./internal/grpc/` (round 7)
-- exit 0: `mise run test:int -- -run '^(TestDeleteRunsTheDeleteHookWithTheResumeKeysOfItsConnections|TestDeleteByCharacterRunsTheDeleteHookOnlyForADeletedRow)$' ./internal/store/` (round 7)
-- exit 0: `mise run test -- -run '^(TestSubscribeDeletesItsConsumerWhenItsSessionIsGone|TestSubscribeKeepsItsConsumerWhenItsSessionStillExists)$' ./internal/grpc/` (round 7)
-- exit 0: `mise run test:int -- ./test/integration/scenes/ -ginkgo.focus="per-Connection SetFilters produces disjoint event delivery on the wire"` (round 7)
-- exit 0: `mise run test:int -- ./test/integration/session/ -ginkgo.focus="Two connections on one session"` (round 7)
-- exit 0: `mise run test -- -run 'TestEveryRegistryInvariantHasBinding|TestProvenanceGuard' ./test/meta/` (round 7)
-- exit 0: `mise run test -- -run '^(TestSubscribeWithoutAConnectionIDDeletesItsConsumerWhenItsSessionIsGone|TestSubscribeGivesTheBusTheResumeKeysOfTheRegisteredConnections)$' ./internal/grpc/` (round 7)
-- exit 0: `mise run test:int -- -run '^TestListConnectionsBySessionReturnsTheResumeKeyOfEachConnection$' ./internal/store/` (round 7)
-- exit 0: `mise run test:int -- ./test/integration/session/ -ginkgo.focus="delivers every event to both tabs of one session"` (round 7)
-- exit 0: `mise run test -- -run '^TestStreamEvents(SendsTheClientResumeKeyToCore|DropsAResumeKeyThatIsNotACanonicalULID|ForwardsTheResumeKeyFrame|ResubscribesWithTheResumeKeyInEffect)$' ./internal/web/` (round 7)
-- exit 0: `mise run test -- -run '^TestDeriveReturnsTheSameULIDForTheSamePartsAndADifferentOneForOtherParts$' ./internal/ulidgen/` (round 7)
-- exit 0: `mise run test -- -run '^TestTrySubscribeSendsTheDerivedResumeKeyAndAFreshConnectionIDOnEachSubscribe$' ./internal/telnet/` (round 7)
-- exit 0: `pnpm --dir web exec vitest run -t "keeps one resume key for each session and surface"` (round 7)
-- exit 0: `pnpm --dir web exec vitest run -t "presents the stored resume key and saves the one in effect"` (round 7)
-- exit 0: `mise run test:e2e -- multi-tab-session.spec.ts -g "terminal presents its resume key again after a reload"` (round 7)
-- exit 0: `pnpm --dir web exec vitest run -t "removes the resume keys of the session that ended and keeps the keys of another session"` (round 7)
-- exit 0: `mise run test:int` (round 7)
-- exit 0: `mise run test:e2e -- scenes.spec.ts -g "workspace open in a second tab does not disturb the terminal stream" --repeat-each=10` (round 7)
-- exit 0: `mise run test -- -run '^TestTwoConnectionsOnOneSessionBothSeeEveryEvent$/^the_same_filter$' ./internal/eventbus/ # TestTwoConnectionsOnOneSessionBothSeeEveryEvent/the same filter` (round 7)
-- exit 0: `mise run test -- -run '^TestTwoConnectionsOnOneSessionBothSeeEveryEvent$/^different_filters$' ./internal/eventbus/ # TestTwoConnectionsOnOneSessionBothSeeEveryEvent/different filters` (round 7)
-- exit 0: `mise run test -- -run '^TestContinuingConsumerStartsAtSequenceOneForAnAckedPositionOfZero$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestContinuingConsumerStartsAsANewConsumerWhenTheNamedKeyHasNone$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test:int -- -run '^TestAddConnectionAcceptsTheSameResumeKeyInAnotherSession$' ./internal/store/` (round 7)
-- exit 0: `mise run test -- -run '^TestSubscribeRejectsAResumeKeyThatIsNotACanonicalULID$' ./internal/grpc/` (round 7)
-- exit 0: `mise run test -- -run '^TestNewConsumerStartsAfterTheFurthestReaderOfItsSession$/^a_session_with_no_other_consumer$' ./internal/eventbus/ # TestNewConsumerStartsAfterTheFurthestReaderOfItsSession/a session with no other consumer` (round 7)
-- exit 0: `mise run test -- -run '^TestNewConsumerStartsAfterTheFurthestReaderOfItsSession$/^a_second_connection$' ./internal/eventbus/ # TestNewConsumerStartsAfterTheFurthestReaderOfItsSession/a second connection` (round 7)
-- exit 0: `mise run test -- -run '^TestNewConsumerStartsAfterTheFurthestReaderOfItsSession$/^a_return_with_a_new_key$' ./internal/eventbus/ # TestNewConsumerStartsAfterTheFurthestReaderOfItsSession/a return with a new key` (round 7)
-- exit 0: `mise run test -- -run '^TestNewConsumerStartsAfterTheFurthestReaderOfItsSession$/^a_consumer_without_a_resume_key$' ./internal/eventbus/ # TestNewConsumerStartsAfterTheFurthestReaderOfItsSession/a consumer without a resume key` (round 7)
-- exit 0: `mise run test -- -run '^TestContinuedConsumerIsReplacedWhenItsAckedPositionIsUnchanged$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestContinuedConsumerIsResumedWhenItsHolderWasLive$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestContinuedConsumerIsNotReplayedWhenTheContinuingConsumerIsBehind$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestContinuedConsumerIsResumedWhenTheContinuingConsumerIsGone$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestContinuedConsumerIsReplacedAfterAFilterChangeOfTheContinuingConsumer$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestContinuingConsumerLeavesTheConfigOfTheNamedConsumerUnchanged$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestSubscribeSendsTheResumeKeyFrameBeforeAnyEvent$/^a_presented_key_is_the_key_in_effect$' ./internal/grpc/ # TestSubscribeSendsTheResumeKeyFrameBeforeAnyEvent/a presented key is the key in effect` (round 7)
-- exit 0: `mise run test -- -run '^TestSubscribeSendsTheResumeKeyFrameBeforeAnyEvent$/^a_request_with_no_key_gets_the_connection_ID$' ./internal/grpc/ # TestSubscribeSendsTheResumeKeyFrameBeforeAnyEvent/a request with no key gets the connection ID` (round 7)
-- exit 0: `mise run test -- -run '^TestStreamEventsForwardsTheResumeKeyFrame$' ./internal/web/` (round 7)
-- exit 0: `mise run test -- -run '^TestStreamEventsDropsAResumeKeyThatIsNotACanonicalULID$' ./internal/web/` (round 7)
-- exit 0: `mise run test -- -run '^TestDeleteSessionConsumersRemovesEveryConsumerOfThatSessionOnly$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test:int -- ./test/integration/session/ -ginkgo.focus="deletes the consumers of a session that ends and keeps the consumers of another session"` (round 7)
-- exit 0: `mise run test -- -run '^TestSessionConsumerNameAndIdleExpiry$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestSubsystemSubscriberUsesTheConfiguredIdleExpiry$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestDeleteSessionConsumersTriesEachConsumerAndJoinsTheErrors$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test:int -- -run '^TestDeleteRunsTheDeleteHookWithTheResumeKeysOfItsConnections$' ./internal/store/` (round 7)
-- exit 0: `mise run test -- -run '^TestOpenAtTheConsumerLimitDeletesTheIdleConsumerThatWasActiveLongestAgo$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestOpenAtTheConsumerLimitReopensAnExistingConsumer$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestOpenAtTheConsumerLimitKeepsTheConsumersOfAnotherSession$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestOpenDeletesItsNewConsumerWhenOtherOpensPutTheSessionOverTheLimit$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestConfigDefaultsSetSessionConsumerLimit$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestSubsystemSubscriberUsesTheConfiguredConsumerLimit$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test:int -- ./test/integration/session/ -ginkgo.focus="delivers every event to both tabs of one session, and a second tab that duplicates a resume key still leaves the first tab its events"` (round 7)
-- exit 0: `mise run test -- -run '^TestSubscribeAssignsANewResumeKeyWhenThePresentedOneIsInUse$' ./internal/grpc/` (round 7)
-- exit 0: `mise run test -- -run '^TestSubscribeWithoutAConnectionIDDeletesItsConsumerWhenItsSessionIsGone$' ./internal/grpc/` (round 7)
-- exit 0: `mise run test -- -run '^TestSessionDeleteHookLogsAFailureAndReturns$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestOpenAtTheConsumerLimitFailsWhenARegisteredConnectionHoldsEachKey$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestOpenAtTheConsumerLimitKeepsAConsumerWithNoWaitingPullWhoseKeyIsLive$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestOpenAtTheConsumerLimitFailsWhenTheLookupOfLiveKeysFails$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestOpenAtTheConsumerLimitLeavesTheConsumerWithoutAResumeKeyOutOfTheCount$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestOpenSessionDeletesTheConsumerItCreated$/^another_open_put_the_session_over_the_limit$' ./internal/eventbus/ # TestOpenSessionDeletesTheConsumerItCreated/another open put the session over the limit` (round 7)
-- exit 0: `mise run test -- -run '^TestOpenSessionDeletesTheConsumerItCreated$/^the_caller_cancelled_after_another_open_put_the_session_over_the_limit$' ./internal/eventbus/ # TestOpenSessionDeletesTheConsumerItCreated/the caller cancelled after another open put the session over the limit` (round 7)
-- exit 0: `mise run test -- -run '^TestOpenSessionDeletesTheConsumerItCreated$/^the_creation_returned_an_error_after_the_server_applied_it$' ./internal/eventbus/ # TestOpenSessionDeletesTheConsumerItCreated/the creation returned an error after the server applied it` (round 7)
-- exit 0: `mise run test -- -run '^(TestReopenChecksTheLimitAgainWhenAnotherOpenDeletedItsConsumer|TestNextFailsWhenTheConsumerOfTheStreamIsDeleted|TestOpenAtTheConsumerLimitKeepsAConsumerWithAWaitingPullRequest)$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestReopenChecksTheLimitAgainWhenAnotherOpenDeletedItsConsumer$' ./internal/eventbus/` (round 7)
-- exit 0: `mise run test -- -run '^TestNextFailsWhenTheConsumerOfTheStreamIsDeleted$' ./internal/eventbus/` (round 7)
+- exit 0: `mise run test -- -run '^TestTwoConnectionsOnOneSessionBothSeeEveryEvent$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestReopenedConnectionResumesAfterItsLastAckedEvent$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^(TestBuildConsumerConfig.*|TestContinuingConsumer.*)$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^(TestNewConsumerStartsAfterTheFurthestReaderOfItsSession|TestOpenWithoutAResumeKeyKeepsTheSessionConsumerName)$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestContinuedConsumer.*$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^(TestSessionConsumerNameAndIdleExpiry|TestConfigDefaultsSetSessionConsumerIdleExpiry|TestSubsystemSubscriberUsesTheConfiguredIdleExpiry)$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^(TestDeleteSessionConsumersRemovesEveryConsumerOfThatSessionOnly|TestDeleteSessionConsumerIgnoresAConsumerThatIsGone|TestDeleteSessionConsumersTriesEachConsumerAndJoinsTheErrors|TestSessionDeleteHookLogsAFailureAndReturns)$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^(TestOpenAtTheConsumerLimit.*|TestSubsystemSubscriberUsesTheConfiguredConsumerLimit|TestConfigDefaultsSetSessionConsumerLimit)$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^(TestOpenDeletesItsNewConsumerWhenOtherOpensPutTheSessionOverTheLimit|TestOpenKeepsItsNewConsumerWhenTheSessionIsAtTheLimit)$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestOpenDeletesItsNewConsumerOverTheLimitWhenItsCallerIsGone$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^(TestOpenAtTheConsumerLimit.*|TestOpenSessionDeletesTheConsumerItCreated|TestSubsystemSubscriberUsesTheConfiguredConsumerLimit)$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestOpenWithoutAResumeKeyKeepsTheSessionConsumerNameAndItsStart$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run lint:proto` (round 8)
+- exit 0: `mise run test -- ./internal/pgerr/ ./internal/ulidgen/` (round 8)
+- exit 0: `mise run test:int -- -run '^TestAddConnection(ReturnsResumeKeyInUseForADuplicateKeyInOneSession|AcceptsTheSameResumeKeyInAnotherSession)$' ./internal/store/` (round 8)
+- exit 0: `mise run test -- -run '^(TestSubscribeSendsTheResumeKeyFrameBeforeAnyEvent|TestSubscribeAssignsANewResumeKeyWhenThePresentedOneIsInUse|TestSubscribeRejectsAResumeKeyThatIsNotACanonicalULID)$' ./internal/grpc/` (round 8)
+- exit 0: `mise run test:int -- -run '^(TestDeleteRunsTheDeleteHookWithTheResumeKeysOfItsConnections|TestDeleteByCharacterRunsTheDeleteHookOnlyForADeletedRow)$' ./internal/store/` (round 8)
+- exit 0: `mise run test -- -run '^(TestSubscribeDeletesItsConsumerWhenItsSessionIsGone|TestSubscribeKeepsItsConsumerWhenItsSessionStillExists)$' ./internal/grpc/` (round 8)
+- exit 0: `mise run test:int -- ./test/integration/scenes/ -ginkgo.focus="per-Connection SetFilters produces disjoint event delivery on the wire"` (round 8)
+- exit 0: `mise run test:int -- ./test/integration/session/ -ginkgo.focus="Two connections on one session"` (round 8)
+- exit 0: `mise run test -- -run 'TestEveryRegistryInvariantHasBinding|TestProvenanceGuard' ./test/meta/` (round 8)
+- exit 0: `mise run test -- -run '^(TestSubscribeWithoutAConnectionIDDeletesItsConsumerWhenItsSessionIsGone|TestSubscribeGivesTheBusTheResumeKeysOfTheRegisteredConnections)$' ./internal/grpc/` (round 8)
+- exit 0: `mise run test:int -- -run '^TestListConnectionsBySessionReturnsTheResumeKeyOfEachConnection$' ./internal/store/` (round 8)
+- exit 0: `mise run test:int -- ./test/integration/session/ -ginkgo.focus="delivers every event to both tabs of one session"` (round 8)
+- exit 0: `mise run test -- -run '^TestStreamEvents(SendsTheClientResumeKeyToCore|DropsAResumeKeyThatIsNotACanonicalULID|ForwardsTheResumeKeyFrame|ResubscribesWithTheResumeKeyInEffect)$' ./internal/web/` (round 8)
+- exit 0: `mise run test -- -run '^TestDeriveReturnsTheSameULIDForTheSamePartsAndADifferentOneForOtherParts$' ./internal/ulidgen/` (round 8)
+- exit 0: `mise run test -- -run '^TestTrySubscribeSendsTheDerivedResumeKeyAndAFreshConnectionIDOnEachSubscribe$' ./internal/telnet/` (round 8)
+- exit 0: `pnpm --dir web exec vitest run -t "keeps one resume key for each session and surface"` (round 8)
+- exit 0: `pnpm --dir web exec vitest run -t "presents the stored resume key and saves the one in effect"` (round 8)
+- exit 0: `mise run test:e2e -- multi-tab-session.spec.ts -g "terminal presents its resume key again after a reload"` (round 8)
+- exit 0: `pnpm --dir web exec vitest run -t "removes the resume keys of the session that ended and keeps the keys of another session"` (round 8)
+- exit 0: `mise run test:int` (round 8)
+- exit 0: `mise run test:e2e -- scenes.spec.ts -g "workspace open in a second tab does not disturb the terminal stream" --repeat-each=10` (round 8)
+- exit 0: `mise run test -- -run '^TestTwoConnectionsOnOneSessionBothSeeEveryEvent$/^the_same_filter$' ./internal/eventbus/ # TestTwoConnectionsOnOneSessionBothSeeEveryEvent/the same filter` (round 8)
+- exit 0: `mise run test -- -run '^TestTwoConnectionsOnOneSessionBothSeeEveryEvent$/^different_filters$' ./internal/eventbus/ # TestTwoConnectionsOnOneSessionBothSeeEveryEvent/different filters` (round 8)
+- exit 0: `mise run test -- -run '^TestContinuingConsumerStartsAtSequenceOneForAnAckedPositionOfZero$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestContinuingConsumerStartsAsANewConsumerWhenTheNamedKeyHasNone$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test:int -- -run '^TestAddConnectionAcceptsTheSameResumeKeyInAnotherSession$' ./internal/store/` (round 8)
+- exit 0: `mise run test -- -run '^TestSubscribeRejectsAResumeKeyThatIsNotACanonicalULID$' ./internal/grpc/` (round 8)
+- exit 0: `mise run test -- -run '^TestNewConsumerStartsAfterTheFurthestReaderOfItsSession$/^a_session_with_no_other_consumer$' ./internal/eventbus/ # TestNewConsumerStartsAfterTheFurthestReaderOfItsSession/a session with no other consumer` (round 8)
+- exit 0: `mise run test -- -run '^TestNewConsumerStartsAfterTheFurthestReaderOfItsSession$/^a_second_connection$' ./internal/eventbus/ # TestNewConsumerStartsAfterTheFurthestReaderOfItsSession/a second connection` (round 8)
+- exit 0: `mise run test -- -run '^TestNewConsumerStartsAfterTheFurthestReaderOfItsSession$/^a_return_with_a_new_key$' ./internal/eventbus/ # TestNewConsumerStartsAfterTheFurthestReaderOfItsSession/a return with a new key` (round 8)
+- exit 0: `mise run test -- -run '^TestNewConsumerStartsAfterTheFurthestReaderOfItsSession$/^a_consumer_without_a_resume_key$' ./internal/eventbus/ # TestNewConsumerStartsAfterTheFurthestReaderOfItsSession/a consumer without a resume key` (round 8)
+- exit 0: `mise run test -- -run '^TestContinuedConsumerIsReplacedWhenItsAckedPositionIsUnchanged$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestContinuedConsumerIsResumedWhenItsHolderWasLive$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestContinuedConsumerIsNotReplayedWhenTheContinuingConsumerIsBehind$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestContinuedConsumerIsResumedWhenTheContinuingConsumerIsGone$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestContinuedConsumerIsReplacedAfterAFilterChangeOfTheContinuingConsumer$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestContinuingConsumerLeavesTheConfigOfTheNamedConsumerUnchanged$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestSubscribeSendsTheResumeKeyFrameBeforeAnyEvent$/^a_presented_key_is_the_key_in_effect$' ./internal/grpc/ # TestSubscribeSendsTheResumeKeyFrameBeforeAnyEvent/a presented key is the key in effect` (round 8)
+- exit 0: `mise run test -- -run '^TestSubscribeSendsTheResumeKeyFrameBeforeAnyEvent$/^a_request_with_no_key_gets_the_connection_ID$' ./internal/grpc/ # TestSubscribeSendsTheResumeKeyFrameBeforeAnyEvent/a request with no key gets the connection ID` (round 8)
+- exit 0: `mise run test -- -run '^TestStreamEventsForwardsTheResumeKeyFrame$' ./internal/web/` (round 8)
+- exit 0: `mise run test -- -run '^TestStreamEventsDropsAResumeKeyThatIsNotACanonicalULID$' ./internal/web/` (round 8)
+- exit 0: `mise run test -- -run '^TestDeleteSessionConsumersRemovesEveryConsumerOfThatSessionOnly$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test:int -- ./test/integration/session/ -ginkgo.focus="deletes the consumers of a session that ends and keeps the consumers of another session"` (round 8)
+- exit 0: `mise run test -- -run '^TestSessionConsumerNameAndIdleExpiry$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestSubsystemSubscriberUsesTheConfiguredIdleExpiry$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestDeleteSessionConsumersTriesEachConsumerAndJoinsTheErrors$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test:int -- -run '^TestDeleteRunsTheDeleteHookWithTheResumeKeysOfItsConnections$' ./internal/store/` (round 8)
+- exit 0: `mise run test -- -run '^TestOpenAtTheConsumerLimitDeletesTheIdleConsumerThatWasActiveLongestAgo$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestOpenAtTheConsumerLimitReopensAnExistingConsumer$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestOpenAtTheConsumerLimitKeepsTheConsumersOfAnotherSession$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestOpenDeletesItsNewConsumerWhenOtherOpensPutTheSessionOverTheLimit$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestConfigDefaultsSetSessionConsumerLimit$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestSubsystemSubscriberUsesTheConfiguredConsumerLimit$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test:int -- ./test/integration/session/ -ginkgo.focus="delivers every event to both tabs of one session, and a second tab that duplicates a resume key still leaves the first tab its events"` (round 8)
+- exit 0: `mise run test -- -run '^TestSubscribeAssignsANewResumeKeyWhenThePresentedOneIsInUse$' ./internal/grpc/` (round 8)
+- exit 0: `mise run test -- -run '^TestSubscribeWithoutAConnectionIDDeletesItsConsumerWhenItsSessionIsGone$' ./internal/grpc/` (round 8)
+- exit 0: `mise run test -- -run '^TestSessionDeleteHookLogsAFailureAndReturns$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestOpenAtTheConsumerLimitFailsWhenARegisteredConnectionHoldsEachKey$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestOpenAtTheConsumerLimitKeepsAConsumerWithNoWaitingPullWhoseKeyIsLive$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestOpenAtTheConsumerLimitFailsWhenTheLookupOfLiveKeysFails$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestOpenAtTheConsumerLimitLeavesTheConsumerWithoutAResumeKeyOutOfTheCount$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestOpenSessionDeletesTheConsumerItCreated$/^another_open_put_the_session_over_the_limit$' ./internal/eventbus/ # TestOpenSessionDeletesTheConsumerItCreated/another open put the session over the limit` (round 8)
+- exit 0: `mise run test -- -run '^TestOpenSessionDeletesTheConsumerItCreated$/^the_caller_cancelled_after_another_open_put_the_session_over_the_limit$' ./internal/eventbus/ # TestOpenSessionDeletesTheConsumerItCreated/the caller cancelled after another open put the session over the limit` (round 8)
+- exit 0: `mise run test -- -run '^TestOpenSessionDeletesTheConsumerItCreated$/^the_creation_returned_an_error_after_the_server_applied_it$' ./internal/eventbus/ # TestOpenSessionDeletesTheConsumerItCreated/the creation returned an error after the server applied it` (round 8)
+- exit 0: `mise run test -- -run '^(TestReopenChecksTheLimitAgainWhenAnotherOpenDeletedItsConsumer|TestNextFailsWhenTheConsumerOfTheStreamIsDeleted|TestOpenAtTheConsumerLimitKeepsAConsumerWithAWaitingPullRequest)$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestReopenChecksTheLimitAgainWhenAnotherOpenDeletedItsConsumer$' ./internal/eventbus/` (round 8)
+- exit 0: `mise run test -- -run '^TestNextFailsWhenTheConsumerOfTheStreamIsDeleted$' ./internal/eventbus/` (round 8)
 
 ## Dropped
 
@@ -211,17 +211,9 @@ None.
 
 ## Lens notes
 
-- verify: The read checks of tasks.md hold at head: event-store.md, subscriber.go, event-interfaces.md, the ADR on the consumer for each connection, and the changelog fragment.
-- verify: Task 6.1 is the one open task. It is under the Post-merge heading, so it gets no finding.
-- verify: The wait of R-54 is proven now: the integration spec calls AwaitConsumerAcked on the consumer of the first tab before the duplicate opens.
-- verify: The integration spec of an ending session counts one consumer right after Logout. That holds because the presence emitter of the harness has a no-op publisher, so no session_ended event ends the second stream early. With a real publisher there, the count could be 0 with correct code.
-- verify: The doc comments at internal/eventbus/subscriber.go lines 129-131 and 346 still name CreateOrUpdateConsumer for a filter change, but SetFilters calls UpdateConsumer.
-- verify: Verification run 4 also names TestOpenWithoutAResumeKeyKeepsTheSessionConsumerName, which has another name at head, so that part of the pattern matches nothing. Runs 4 and 12 cover the tests that exist.
-- verify: unlisted-edge: an operator lowers event_bus.session_consumer_limit while a session has more kept consumers than the new limit. Reopens delete none, so the session stays above the limit until its next new consumer or the idle expiry. makeRoom then deletes the whole excess.
-- verify: makeRoom never deletes the consumer that an open continues, also when its connection row went away between the refused registration and the lookup. The requirement 'A continued consumer is not replayed' forbids a change of the presented consumer, so this is no defect. An open can then fail at the limit, and the client subscribes again.
-- verify: If a consumer is deleted while its pull request is still queued, or between two pull requests, the stream reports EVENTBUS_SESSION_CONSUMER_GONE only at its next pull request, up to about 30 seconds later. The read still fails, so the requirement holds.
-- verify: The comments at internal/eventbus/subscriber.go:130 and :346 still say that a filter change uses CreateOrUpdateConsumer. SetFilters calls UpdateConsumer now.
-- verify: The comment of racingJetStream at internal/eventbus/session_consumers_test.go:222 names a field 'first' that does not exist. The field is afterCreate, and it runs after the creation.
+- verify: R-57 is gone: TestNextFailsWhenTheConsumerOfTheStreamIsDeleted (internal/eventbus/session_consumers_test.go:409) now waits for NumWaiting above zero before it deletes the consumer. nats-server v2.15.3 fills NumWaiting from the waiting list of the consumer (server/consumer.go:3764), the same list that releaseAnyPendingRequests answers with 409 Consumer Deleted (server/consumer.go:3329), so the wait proves the needed state in the component that holds it.
+- verify: The round names no requirement, so it grades none and writes no matrix row.
+- verify: .rumdl.toml:29 leaves the openspec directory out of the markdown lint. No artifact of the change mentions this edit, and it has no effect on a requirement.
 
 ## Ledger
 
@@ -283,7 +275,7 @@ None.
 | R-54 | 6 | 7 | blocker | in-change | false-test | ["path","test/integration/session/multi_connection_delivery_test.go",59] | resolved | resolved in round 7 from fixed e793aef8c1270f4267333750a07bc556d455fbd7 | 6 |  |  | The spec of the duplicated tab opens the duplicate before the ack of event one is proven. The duplicate starts after the ack floor of the consumer of firstKey in the JetStream server, but the test waits only for WaitForEvent, which returns once the handler sent the frame. The handler acks after that Send, and the ack is asynchronous. Order that fails with correct code: the first tab's handler sends one, the test gets it and opens the duplicate, resolveStart reads the ack floor before the server records the ack of one, so the duplicate starts at one. Its first marker event is then one, and the comparison with the ID of two fails. |
 | R-55 | 6 | 7 | blocker | in-change | wrong-behaviour | ["artifact",["specs/session-event-delivery/spec.md","Requirement: A session has a consumer limit"],"A session SHALL have at most `event_bus.session_consumer_limit` consumers with a resume key."] | resolved | resolved in round 7 from fixed a73daca50ba2c7bce7383d6d557e594d36cc67a0 | 6 |  |  | A reopen that races an open at the limit can put the session over the limit, because a reopen skips every limit check and still uses CreateOrUpdateConsumer. Order, with limit 2 and idle consumers X and K, K the older: open A of a new key N lists X and K and reads the live keys. A reopen B of K then registers its row, lists K as existing and gets creates=false. A deletes K, creates N and counts 2. B finds no K, and creates it again with no count. The session has X, N and K, and K lost its acknowledged position, so it starts by the time rule. If B is already reading when A deletes K, the stream of B stops with no error from Next. The window is narrow: B must register and list between the key lookup of A and its delete, so it needs a stall or a slow reply. The code has nothing that closes it or reports it. |
 | R-56 | 6 | 7 | should-fix | in-change | unmet-requirement | ["artifact",["review","not-run"],"Limit default and setting"] | resolved | resolved in round 7 from fixed a73daca50ba2c7bce7383d6d557e594d36cc67a0 | 6 |  |  | covered row 'Limit default and setting' has no verification run |
-| R-57 | 7 | 7 | blocker | in-change | false-test | ["path","internal/eventbus/session_consumers_test.go",406] | fixed | 147d37c39e0376507c387029bbc2f677bec65bd8 | 7 |  | severity? should-fix 0.68 | TestNextFailsWhenTheConsumerOfTheStreamIsDeleted deletes the consumer right after OpenSession returns, but the 'consumer deleted' answer needs the pull request to be waiting on the consumer in the NATS server. OpenSession returns once the client sent the pull. The server only queues it, and a goroutine of the consumer moves it to the waiting list. Order that fails with correct code: the server queues the pull, the delete request closes the consumer first, releaseAnyPendingRequests finds no waiting request and sends nothing, and the queued pull is dropped with no reply. The client sends its next pull only after two missed heartbeats, 30 seconds by default, and only that one gets 'no responders'. Next ends at the 10 second deadline of the test with a context error and not EVENTBUS_SESSION_CONSUMER_GONE. |
+| R-57 | 7 | 8 | blocker | in-change | false-test | ["path","internal/eventbus/session_consumers_test.go",406] | resolved | resolved in round 8 from fixed 147d37c39e0376507c387029bbc2f677bec65bd8 | 7 |  | severity? should-fix 0.68 | TestNextFailsWhenTheConsumerOfTheStreamIsDeleted deletes the consumer right after OpenSession returns, but the 'consumer deleted' answer needs the pull request to be waiting on the consumer in the NATS server. OpenSession returns once the client sent the pull. The server only queues it, and a goroutine of the consumer moves it to the waiting list. Order that fails with correct code: the server queues the pull, the delete request closes the consumer first, releaseAnyPendingRequests finds no waiting request and sends nothing, and the queued pull is dropped with no reply. The client sends its next pull only after two missed heartbeats, 30 seconds by default, and only that one gets 'no responders'. Next ends at the 10 second deadline of the test with a context error and not EVENTBUS_SESSION_CONSUMER_GONE. |
 
 ## Reviewed files
 
@@ -304,8 +296,8 @@ None.
 | internal/eventbus/config.go | 44b21df1e83e7ae2a22dd799c27d2a5d4cee703d | sha256:8adb58aed5f1f55f0f294ccedf6c0006d67929a19291148b2bb14f47b4fd93eb |
 | internal/eventbus/session_consumers.go | 8491db5dfd2facd48120758be79425de381d34a7 | sha256:29fbf3dc76879ccd98e697b7e918b77f51e71d495f3ab494d575f067c9953a22 |
 | internal/eventbus/session_consumers_internal_test.go | e0f5e0fb5ae83e45558583ea1a4e3bbb6ab35060 | sha256:7328d43e9d187b76a0e134b534fa241c4a5f0b9dc6a2118698e656923258750a |
-| internal/eventbus/session_consumers_test.go | 249b2fd96ed4d19bd260b6708a4d2c3ea02993a6 | sha256:4eecd0a9cd4f1fc8b1652d419528ed5f4933548440835fa69a2e3ea880c6b8b1 |
-| internal/eventbus/subscriber.go | e6f10d304fbf1b174d78de44680326f211855602 | sha256:ed55d5c5eb782faa59e7082a31059e40890245986b1ea914c96b7ca3a8eb2419 |
+| internal/eventbus/session_consumers_test.go | 0b5c61802c64830189218520cacb2ad5ee9fe8e7 | sha256:d4859877cfa5a11b6074bd296e521e6db54a0bd74290c86a472ddcd7119a79e6 |
+| internal/eventbus/subscriber.go | 7807fb137a73831af6a5e6b53210be68780cbd36 | sha256:bf8e7b011f6855468a6cd1f58f215c73fd5018cf7f31a589023028e1b3fd2194 |
 | internal/eventbus/subscriber_consumer_config.go | e467e5eac3ce8a35619037df5ffee35b6a525227 | sha256:e3121ac6b3e529b1a5382f70cf436e9405134c41211de6587714a430553e389b |
 | internal/eventbus/subscriber_consumer_config_test.go | 42dbac88817aedc2c73261508e94dbf8434048d9 | sha256:c3582c92aa02227023fc57b441bfea88c571cc385f3eb9e090f3fd1c4e015c26 |
 | internal/eventbus/subscriber_multiconn_test.go | be8cb516d4a8a74798d446241fe4a1616f4951d8 | sha256:f8c58456f272a73a98d59d55163073feccdae3479eba2f85ff0a8e3e71a892d6 |
