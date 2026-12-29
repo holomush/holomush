@@ -192,6 +192,8 @@ func (s *JetStreamSubscriber) makeRoom(ctx context.Context, sessionID string, ot
 
 `others` are the consumers of the session without the one to create. A consumer is idle when its `NumWaiting` is zero: no stream holds a pull request on it. `makeRoom` deletes idle consumers until the new one fits, in the order of their last activity (the latest of creation, last delivery and last acknowledgement), and never the consumer that the open continues. With too few idle consumers it returns `EVENTBUS_SESSION_CONSUMER_LIMIT`, and the Subscribe handler returns `SUBSCRIBE_FAILED` and removes its connection row. An open without a resume key creates only the one consumer `session_<sessionID>`, so it does not call `makeRoom`.
 
+Opens of one session that run at the same time each see room, so together they can pass the limit. After an open created its consumer, `confirmWithinLimit(ctx, sessionID, name)` counts the consumers of the session again. Over the limit, the open deletes its own consumer and fails with `EVENTBUS_SESSION_CONSUMER_LIMIT`. Each of those opens can fail, and each client subscribes again. The check needs no lock, so it holds for more than one core process. The test reaches it through `ConfirmWithinLimitForTest(ctx, sub, sessionID, resumeKey)`.
+
 ## Risks / Trade-offs
 
 - [A sparse filter] A new consumer starts after the furthest acknowledged position of the session. If the other connections matched no event for a long time, that position is old, and the new connection replays its own events from there. → Never before the scope floor, and never a loss.

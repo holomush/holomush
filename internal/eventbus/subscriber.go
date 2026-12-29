@@ -203,7 +203,7 @@ func (s *JetStreamSubscriber) OpenSession(
 			With("session_id", sessionID).
 			Errorf("at least one subject filter required")
 	}
-	startSeq, metadata, err := s.resolveStart(ctx, sessionID, open)
+	startSeq, metadata, creates, err := s.resolveStart(ctx, sessionID, open)
 	if err != nil {
 		return nil, err
 	}
@@ -224,6 +224,11 @@ func (s *JetStreamSubscriber) OpenSession(
 			With("session_id", sessionID).
 			With("consumer", name).
 			Wrap(err)
+	}
+	if creates {
+		if limitErr := s.confirmWithinLimit(ctx, sessionID, name); limitErr != nil {
+			return nil, limitErr
+		}
 	}
 	return newSessionStream(ctx, sessionID, name, s.js, s.selector, identity, s.authGuard, s.dekManager, s.auditEmitter, s.ackWait, s.maxAckPending, s.inactiveThreshold, cons)
 }

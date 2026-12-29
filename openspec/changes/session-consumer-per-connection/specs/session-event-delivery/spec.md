@@ -232,6 +232,11 @@ The event bus SHALL keep the consumers of one session at or below the limit of t
 - **WHEN** the limit is 1, another session has one idle consumer, and a stream opens with a new resume key on a session with no consumer
 - **THEN** the consumer of the other session exists
 
+#### Scenario: Opens at the same time
+
+- **WHEN** the limit is 2, three opens with new resume keys each created a consumer on one session, and one of them counts the consumers after its creation
+- **THEN** that open fails with the code `EVENTBUS_SESSION_CONSUMER_LIMIT`, its consumer no longer exists, and the other two consumers exist
+
 #### Scenario: Limit default and setting
 
 - **WHEN** the event bus configuration gives no consumer limit

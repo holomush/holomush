@@ -169,3 +169,36 @@ func TestOpenAtTheConsumerLimitKeepsTheConsumersOfAnotherSession(t *testing.T) {
 
 	assert.True(t, consumerExists(t, m, otherSession, otherKey))
 }
+
+func TestOpenDeletesItsNewConsumerWhenOtherOpensPutTheSessionOverTheLimit(t *testing.T) {
+	m := limitedConn(t, 2)
+	// Three opens that run at the same time each see room, and each one
+	// creates its consumer. A subscriber with the default limit creates
+	// that state here.
+	unlimited := m.embedded.Bus.Subscriber()
+	keys := []string{freshSessionID(), freshSessionID(), freshSessionID()}
+	for _, key := range keys {
+		stream, err := unlimited.OpenSession(context.Background(), m.sessionID, testIdentity(),
+			[]eventbus.Subject{multiConnSubject}, time.Time{}, eventbus.WithResumeKey(key))
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = stream.Close() })
+	}
+
+	err := eventbus.ConfirmWithinLimitForTest(context.Background(), m.sub, m.sessionID, keys[2])
+
+	errutil.AssertErrorCode(t, err, "EVENTBUS_SESSION_CONSUMER_LIMIT")
+	assert.False(t, consumerExists(t, m, m.sessionID, keys[2]), "the open over the limit must delete its own consumer")
+	assert.True(t, consumerExists(t, m, m.sessionID, keys[0]))
+	assert.True(t, consumerExists(t, m, m.sessionID, keys[1]))
+}
+
+func TestOpenKeepsItsNewConsumerWhenTheSessionIsAtTheLimit(t *testing.T) {
+	m := limitedConn(t, 2)
+	keys := []string{freshSessionID(), freshSessionID()}
+	m.open(eventbus.WithResumeKey(keys[0]))
+	m.open(eventbus.WithResumeKey(keys[1]))
+
+	require.NoError(t, eventbus.ConfirmWithinLimitForTest(context.Background(), m.sub, m.sessionID, keys[1]))
+
+	assert.True(t, consumerExists(t, m, m.sessionID, keys[1]))
+}

@@ -30,20 +30,9 @@ const (
 func (s *JetStreamSubscriber) sessionConsumerInfos(
 	ctx context.Context, sessionID string,
 ) ([]*jetstream.ConsumerInfo, error) {
-	stream, err := s.js.Stream(ctx, StreamName)
+	stream, names, err := s.sessionConsumerNames(ctx, sessionID)
 	if err != nil {
-		return nil, oops.Code("EVENTBUS_CONSUMER_LOOKUP_FAILED").With("session_id", sessionID).Wrap(err)
-	}
-	base := sessionConsumerName(sessionID, "")
-	var names []string
-	lister := stream.ConsumerNames(ctx)
-	for name := range lister.Name() {
-		if name == base || strings.HasPrefix(name, base+"_") {
-			names = append(names, name)
-		}
-	}
-	if err := lister.Err(); err != nil {
-		return nil, oops.Code("EVENTBUS_CONSUMER_LOOKUP_FAILED").With("session_id", sessionID).Wrap(err)
+		return nil, err
 	}
 	infos := make([]*jetstream.ConsumerInfo, 0, len(names))
 	for _, name := range names {
@@ -60,8 +49,31 @@ func (s *JetStreamSubscriber) sessionConsumerInfos(
 	return infos, nil
 }
 
+// sessionConsumerNames returns the stream and the name of each of its
+// consumers that belongs to the session.
+func (s *JetStreamSubscriber) sessionConsumerNames(
+	ctx context.Context, sessionID string,
+) (stream jetstream.Stream, names []string, err error) {
+	stream, err = s.js.Stream(ctx, StreamName)
+	if err != nil {
+		return nil, nil, oops.Code("EVENTBUS_CONSUMER_LOOKUP_FAILED").With("session_id", sessionID).Wrap(err)
+	}
+	base := sessionConsumerName(sessionID, "")
+	lister := stream.ConsumerNames(ctx)
+	for name := range lister.Name() {
+		if name == base || strings.HasPrefix(name, base+"_") {
+			names = append(names, name)
+		}
+	}
+	if listErr := lister.Err(); listErr != nil {
+		return nil, nil, oops.Code("EVENTBUS_CONSUMER_LOOKUP_FAILED").With("session_id", sessionID).Wrap(listErr)
+	}
+	return stream, names, nil
+}
+
 // resolveStart decides where the consumer of a resume key starts. It returns
-// the start sequence and the metadata for a consumer to create. A zero
+// the start sequence and the metadata for a consumer to create, and whether
+// the open creates a consumer. A zero
 // sequence means that the consumer exists and is resumed, or that the session
 // has no consumer and the time rule applies.
 //
@@ -71,13 +83,13 @@ func (s *JetStreamSubscriber) sessionConsumerInfos(
 // furthest acknowledged position of the session.
 func (s *JetStreamSubscriber) resolveStart(
 	ctx context.Context, sessionID string, o SessionOpenOptions,
-) (startSeq uint64, metadata map[string]string, err error) {
+) (startSeq uint64, metadata map[string]string, creates bool, err error) {
 	if o.ResumeKey == "" {
-		return 0, nil, nil
+		return 0, nil, false, nil
 	}
 	infos, err := s.sessionConsumerInfos(ctx, sessionID)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, false, err
 	}
 	ownName := sessionConsumerName(sessionID, o.ResumeKey)
 	fromName := sessionConsumerName(sessionID, o.ContinueFrom)
@@ -95,33 +107,66 @@ func (s *JetStreamSubscriber) resolveStart(
 			from = info
 		}
 	}
-	if own == nil || continuationNames(infos, o.ResumeKey, own) {
-		// The open creates a consumer.
-		if roomErr := s.makeRoom(ctx, sessionID, others, fromName); roomErr != nil {
-			return 0, nil, roomErr
-		}
+	if own != nil && !continuationNames(infos, o.ResumeKey, own) {
+		return 0, nil, false, nil
+	}
+	// The open creates a consumer.
+	if roomErr := s.makeRoom(ctx, sessionID, others, fromName); roomErr != nil {
+		return 0, nil, false, roomErr
 	}
 
 	switch {
-	case own != nil && !continuationNames(infos, o.ResumeKey, own):
-		return 0, nil, nil
 	case own != nil:
 		delErr := s.js.DeleteConsumer(ctx, StreamName, ownName)
 		if delErr != nil && !errors.Is(delErr, jetstream.ErrConsumerNotFound) {
-			return 0, nil, oops.Code("EVENTBUS_SESSION_CONSUMER_FAILED").
+			return 0, nil, false, oops.Code("EVENTBUS_SESSION_CONSUMER_FAILED").
 				With("session_id", sessionID).With("consumer", ownName).Wrap(delErr)
 		}
-		return furthest + 1, nil, nil
+		return furthest + 1, nil, true, nil
 	case from != nil:
 		return from.AckFloor.Stream + 1, map[string]string{
 			continuesMetadataKey:   o.ContinueFrom,
 			continuedAtMetadataKey: strconv.FormatUint(from.AckFloor.Stream, 10),
-		}, nil
+		}, true, nil
 	case len(infos) > 0:
-		return furthest + 1, nil, nil
+		return furthest + 1, nil, true, nil
 	default:
-		return 0, nil, nil
+		return 0, nil, true, nil
 	}
+}
+
+// confirmWithinLimit runs after an open created the consumer name. Opens of
+// one session that run at the same time each see room in makeRoom, so
+// together they can pass the limit. Each of them counts again here. An open
+// that finds the session over the limit deletes its own consumer and fails
+// with EVENTBUS_SESSION_CONSUMER_LIMIT, so the limit holds across processes
+// with no lock.
+func (s *JetStreamSubscriber) confirmWithinLimit(ctx context.Context, sessionID, name string) error {
+	_, names, err := s.sessionConsumerNames(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	if len(names) <= s.consumerLimit {
+		return nil
+	}
+	delErr := s.js.DeleteConsumer(ctx, StreamName, name)
+	if delErr != nil && !errors.Is(delErr, jetstream.ErrConsumerNotFound) {
+		return oops.Code("EVENTBUS_SESSION_CONSUMER_FAILED").
+			With("session_id", sessionID).With("consumer", name).Wrap(delErr)
+	}
+	return oops.Code("EVENTBUS_SESSION_CONSUMER_LIMIT").
+		With("session_id", sessionID).With("limit", s.consumerLimit).
+		Errorf("opens at the same time put the session at %d event consumers", len(names))
+}
+
+// ConfirmWithinLimitForTest runs the check that OpenSession makes after it
+// created the consumer of resumeKey. Test-only.
+func ConfirmWithinLimitForTest(ctx context.Context, sub Subscriber, sessionID, resumeKey string) error {
+	s, ok := sub.(*JetStreamSubscriber)
+	if !ok {
+		return oops.Errorf("ConfirmWithinLimitForTest needs a *JetStreamSubscriber")
+	}
+	return s.confirmWithinLimit(ctx, sessionID, sessionConsumerName(sessionID, resumeKey))
 }
 
 // makeRoom keeps a session below its consumer limit before an open creates a

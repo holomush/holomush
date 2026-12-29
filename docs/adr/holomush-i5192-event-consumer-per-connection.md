@@ -37,7 +37,7 @@ The resume key is a ULID that the client keeps. The connection ID stays a fresh 
 
 ### How the number of consumers is bounded
 
-One session has at most `event_bus.session_consumer_limit` consumers. The default is 16. At the limit, an open that creates a consumer first deletes an idle one, the one that was active longest ago. An idle consumer has no waiting pull request. If a stream reads each consumer, the open fails with `EVENTBUS_SESSION_CONSUMER_LIMIT`. Without the limit, one client can create a consumer with each Subscribe.
+One session has at most `event_bus.session_consumer_limit` consumers. The default is 16. At the limit, an open that creates a consumer first deletes an idle one, the one that was active longest ago. An idle consumer has no waiting pull request. If a stream reads each consumer, the open fails with `EVENTBUS_SESSION_CONSUMER_LIMIT`. Without the limit, one client can create a consumer with each Subscribe. An open also counts the consumers after it created one. If opens at the same time put the session over the limit, each of them deletes its own consumer and fails.
 
 ## Consequences
 
