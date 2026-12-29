@@ -5,10 +5,13 @@ package eventbus
 
 import (
 	"context"
+	"errors"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/oklog/ulid/v2"
 	"github.com/samber/oops"
@@ -180,7 +183,8 @@ func NewJetStreamSubscriber(js jetstream.JetStream, opts ...SubscribeOption) *Je
 // Callers MUST call SessionStream.Close when done. Close does NOT delete the
 // consumer — sessions resume across reconnect via the durable's retained
 // cursor. Consumer teardown is handled by InactiveThreshold (passive) or by
-// the session-lifecycle listener in F5 (active, on session_ended).
+// the delete hook of the session store and the end of a stream whose session
+// is gone (active).
 func (s *JetStreamSubscriber) OpenSession(
 	ctx context.Context, sessionID string, identity SessionIdentity,
 	filters []Subject, minFloor time.Time, opts ...SessionOpenOption,
@@ -203,39 +207,68 @@ func (s *JetStreamSubscriber) OpenSession(
 			With("session_id", sessionID).
 			Errorf("at least one subject filter required")
 	}
-	startSeq, metadata, creates, err := s.resolveStart(ctx, sessionID, open)
+	cons, err := s.openConsumer(ctx, sessionID, name, subjects, minFloor, open)
 	if err != nil {
 		return nil, err
-	}
-	cfg, err := buildConsumerConfig(
-		ctx, jsConsumerLookupAdapter{js: s.js}, StreamName, name, subjects, minFloor, startSeq, metadata)
-	if err != nil {
-		return nil, err
-	}
-	// Augment cfg with the non-start-policy defaults that OpenSession owns.
-	cfg.AckPolicy = jetstream.AckExplicitPolicy
-	cfg.AckWait = s.ackWait
-	cfg.MaxAckPending = s.maxAckPending
-	cfg.InactiveThreshold = s.inactiveThreshold
-
-	cons, err := s.js.CreateOrUpdateConsumer(ctx, StreamName, cfg)
-	if err != nil {
-		if creates {
-			// The server can apply a creation whose reply the caller did
-			// not wait for.
-			s.deleteAfterFailedCreate(ctx, sessionID, name)
-		}
-		return nil, oops.Code("EVENTBUS_SESSION_CONSUMER_FAILED").
-			With("session_id", sessionID).
-			With("consumer", name).
-			Wrap(err)
-	}
-	if creates {
-		if limitErr := s.confirmWithinLimit(ctx, sessionID, name); limitErr != nil {
-			return nil, limitErr
-		}
 	}
 	return newSessionStream(ctx, sessionID, name, s.js, s.selector, identity, s.authGuard, s.dekManager, s.auditEmitter, s.ackWait, s.maxAckPending, s.inactiveThreshold, cons)
+}
+
+// openConsumer creates or updates the consumer of an open and returns it.
+//
+// A reopen with a resume key updates its consumer and never creates it. If
+// another open deleted that consumer after resolveStart listed it,
+// openConsumer resolves the start again, and the open then creates the
+// consumer with the limit checks of a creation.
+func (s *JetStreamSubscriber) openConsumer(
+	ctx context.Context, sessionID, name string, subjects []string, minFloor time.Time, open SessionOpenOptions,
+) (jetstream.Consumer, error) {
+	for range 2 {
+		startSeq, metadata, creates, err := s.resolveStart(ctx, sessionID, open)
+		if err != nil {
+			return nil, err
+		}
+		cfg, err := buildConsumerConfig(
+			ctx, jsConsumerLookupAdapter{js: s.js}, StreamName, name, subjects, minFloor, startSeq, metadata)
+		if err != nil {
+			return nil, err
+		}
+		// Augment cfg with the non-start-policy defaults that OpenSession owns.
+		cfg.AckPolicy = jetstream.AckExplicitPolicy
+		cfg.AckWait = s.ackWait
+		cfg.MaxAckPending = s.maxAckPending
+		cfg.InactiveThreshold = s.inactiveThreshold
+
+		var cons jetstream.Consumer
+		if !creates && open.ResumeKey != "" {
+			cons, err = s.js.UpdateConsumer(ctx, StreamName, cfg)
+			if errors.Is(err, jetstream.ErrConsumerDoesNotExist) {
+				continue
+			}
+		} else {
+			cons, err = s.js.CreateOrUpdateConsumer(ctx, StreamName, cfg)
+		}
+		if err != nil {
+			if creates {
+				// The server can apply a creation whose reply the caller did
+				// not wait for.
+				s.deleteAfterFailedCreate(ctx, sessionID, name)
+			}
+			return nil, oops.Code("EVENTBUS_SESSION_CONSUMER_FAILED").
+				With("session_id", sessionID).
+				With("consumer", name).
+				Wrap(err)
+		}
+		if creates {
+			if limitErr := s.confirmWithinLimit(ctx, sessionID, name); limitErr != nil {
+				return nil, limitErr
+			}
+		}
+		return cons, nil
+	}
+	return nil, oops.Code("EVENTBUS_SESSION_CONSUMER_GONE").
+		With("session_id", sessionID).With("consumer", name).
+		Errorf("the consumer of the resume key was deleted during the open")
 }
 
 // newSessionStream constructs the session-backed iterator with a pending-msg
@@ -280,8 +313,10 @@ func newSessionStream(
 		cons:         cons,
 		inbox:        make(chan jetstream.Msg, bufSize),
 		done:         make(chan struct{}),
+		gone:         make(chan struct{}),
 	}
-	cc, err := cons.Consume(s.handle, jetstream.PullMaxMessages(maxPending))
+	cc, err := cons.Consume(s.handle, jetstream.PullMaxMessages(maxPending),
+		jetstream.ConsumeErrHandler(s.onConsumeError))
 	if err != nil {
 		return nil, oops.Code("EVENTBUS_SESSION_CONSUME_FAILED").
 			With("session_id", sessionID).
@@ -331,11 +366,15 @@ type jetStreamSessionStream struct {
 	// auditEmitter logs plugin decrypt records.
 	auditEmitter SessionAuditEmitter
 
-	cons   jetstream.Consumer
-	cc     jetstream.ConsumeContext
-	inbox  chan jetstream.Msg
-	done   chan struct{} // closed exactly once by Close; the only teardown signal
-	closed atomic.Bool   // guards Close idempotency against concurrent Close + pending Next
+	cons  jetstream.Consumer
+	cc    jetstream.ConsumeContext
+	inbox chan jetstream.Msg
+	done  chan struct{} // closed exactly once by Close; the only teardown signal
+	// gone is closed once when the server reports that the consumer no
+	// longer exists. Next then returns EVENTBUS_SESSION_CONSUMER_GONE.
+	gone     chan struct{}
+	goneOnce sync.Once
+	closed   atomic.Bool // guards Close idempotency against concurrent Close + pending Next
 }
 
 // handle is the Consume callback. Pushes the raw jetstream.Msg onto the
@@ -356,6 +395,17 @@ func (j *jetStreamSessionStream) handle(msg jetstream.Msg) {
 	}
 }
 
+// onConsumeError marks the stream as gone when the server reports that its
+// consumer no longer exists. The server answers a waiting pull request of a
+// deleted consumer with "consumer deleted", and a later pull request finds
+// no responder. Without this signal the stream gets no more events and no
+// error.
+func (j *jetStreamSessionStream) onConsumeError(_ jetstream.ConsumeContext, err error) {
+	if errors.Is(err, jetstream.ErrConsumerDeleted) || errors.Is(err, nats.ErrNoResponders) {
+		j.goneOnce.Do(func() { close(j.gone) })
+	}
+}
+
 // Next blocks on the inbox channel until a delivery arrives, ctx is
 // cancelled, or the iterator is drained/closed. Decodes the payload via the
 // registered codec and returns a Delivery typed handle.
@@ -370,6 +420,10 @@ func (j *jetStreamSessionStream) Next(ctx context.Context) (Delivery, error) {
 		return nil, oops.Wrap(ctx.Err())
 	case <-j.done:
 		return nil, oops.Wrap(jetstream.ErrMsgIteratorClosed)
+	case <-j.gone:
+		return nil, oops.Code("EVENTBUS_SESSION_CONSUMER_GONE").
+			With("session_id", j.sessionID).With("consumer", j.consumerName).
+			Errorf("the event consumer of the stream no longer exists")
 	case msg := <-j.inbox:
 		event, metaOnly, err := decodeDeliveryWithAuth(ctx, msg, j.selector, j.identity, j.authGuard, j.dekManager, j.auditEmitter)
 		if err != nil {
@@ -417,7 +471,13 @@ func (j *jetStreamSessionStream) SetFilters(ctx context.Context, filters []Subje
 	cfg.MaxAckPending = j.maxPending
 	cfg.InactiveThreshold = j.inactiveTTL
 
-	_, err = j.js.CreateOrUpdateConsumer(ctx, StreamName, cfg)
+	// An update never creates the consumer again after a deletion.
+	_, err = j.js.UpdateConsumer(ctx, StreamName, cfg)
+	if errors.Is(err, jetstream.ErrConsumerDoesNotExist) {
+		j.goneOnce.Do(func() { close(j.gone) })
+		return oops.Code("EVENTBUS_SESSION_CONSUMER_GONE").
+			With("session_id", j.sessionID).With("consumer", j.consumerName).Wrap(err)
+	}
 	if err != nil {
 		return oops.Code("EVENTBUS_SESSION_SETFILTERS_FAILED").
 			With("session_id", j.sessionID).

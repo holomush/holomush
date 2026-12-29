@@ -252,6 +252,16 @@ A session SHALL have at most `event_bus.session_consumer_limit` consumers with a
 - **WHEN** the limit is 2, a session has two idle consumers, and a stream opens with the resume key of the second one
 - **THEN** both consumers exist, and the creation time of the first one is unchanged
 
+#### Scenario: A reopen whose consumer another open deleted
+
+- **WHEN** the limit is 1, a stream opens with the resume key of an idle consumer, and another open deletes that consumer and creates its own before the first open writes
+- **THEN** the first open fails with `EVENTBUS_SESSION_CONSUMER_LIMIT`, and the consumer of its resume key does not exist
+
+#### Scenario: A stream whose consumer is deleted
+
+- **WHEN** a stream reads a consumer, and that consumer is deleted
+- **THEN** the next read of the stream fails with `EVENTBUS_SESSION_CONSUMER_GONE`
+
 #### Scenario: Another session at the limit
 
 - **WHEN** the limit is 1, another session has one idle consumer, and a stream opens with a new resume key on a session with no consumer

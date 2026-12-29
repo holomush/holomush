@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync"
 	"testing"
 	"time"
 
@@ -350,4 +351,79 @@ func TestOpenDeletesItsNewConsumerOverTheLimitWhenItsCallerIsGone(t *testing.T) 
 	errutil.AssertErrorCode(t, err, "EVENTBUS_SESSION_CONSUMER_LIMIT")
 	assert.False(t, consumerExists(t, m, m.sessionID, keys[1]))
 	assert.True(t, consumerExists(t, m, m.sessionID, keys[0]))
+}
+
+// deletedUnderJetStream is a JetStream that runs before once, ahead of the
+// first write of a consumer. A test uses before for what another open does
+// between the list of the consumers and that write.
+type deletedUnderJetStream struct {
+	jetstream.JetStream
+	before sync.Once
+	run    func()
+}
+
+func (d *deletedUnderJetStream) CreateOrUpdateConsumer(
+	ctx context.Context, stream string, cfg jetstream.ConsumerConfig,
+) (jetstream.Consumer, error) {
+	d.before.Do(d.run)
+	return d.JetStream.CreateOrUpdateConsumer(ctx, stream, cfg)
+}
+
+func (d *deletedUnderJetStream) UpdateConsumer(
+	ctx context.Context, stream string, cfg jetstream.ConsumerConfig,
+) (jetstream.Consumer, error) {
+	d.before.Do(d.run)
+	return d.JetStream.UpdateConsumer(ctx, stream, cfg)
+}
+
+func TestReopenChecksTheLimitAgainWhenAnotherOpenDeletedItsConsumer(t *testing.T) {
+	m := newMultiConn(t)
+	key, otherKey := freshSessionID(), freshSessionID()
+	require.NoError(t, m.open(eventbus.WithResumeKey(key)).Close())
+	// Another open at the limit takes the consumer of key for an idle one
+	// after this reopen listed it: it deletes that consumer and creates its
+	// own.
+	sub := eventbus.NewJetStreamSubscriber(&deletedUnderJetStream{
+		JetStream: m.embedded.JS,
+		run: func() {
+			require.NoError(t, m.embedded.JS.DeleteConsumer(context.Background(), eventbus.StreamName, m.consumerName(key)))
+			require.NoError(t, m.createConsumer(otherKey))
+		},
+	}, eventbus.WithSessionConsumerLimit(1))
+
+	_, err := sub.OpenSession(context.Background(), m.sessionID, testIdentity(),
+		[]eventbus.Subject{multiConnSubject}, time.Time{}, eventbus.WithResumeKey(key), liveKeys(otherKey))
+
+	errutil.AssertErrorCode(t, err, "EVENTBUS_SESSION_CONSUMER_LIMIT")
+	assert.False(t, consumerExists(t, m, m.sessionID, key), "a reopen must not create its consumer again past the limit")
+	assert.True(t, consumerExists(t, m, m.sessionID, otherKey))
+}
+
+func TestNextFailsWhenTheConsumerOfTheStreamIsDeleted(t *testing.T) {
+	m := newMultiConn(t)
+	key := freshSessionID()
+	stream := m.open(eventbus.WithResumeKey(key))
+	require.NoError(t, m.embedded.JS.DeleteConsumer(context.Background(), eventbus.StreamName, m.consumerName(key)))
+	ctx, cancel := context.WithTimeout(context.Background(), multiConnDeadline)
+	defer cancel()
+
+	_, err := stream.Next(ctx)
+
+	errutil.AssertErrorCode(t, err, "EVENTBUS_SESSION_CONSUMER_GONE")
+}
+
+func TestOpenAtTheConsumerLimitKeepsAConsumerWithAWaitingPullRequest(t *testing.T) {
+	m := limitedConn(t, 1)
+	key, newKey := freshSessionID(), freshSessionID()
+	m.open(eventbus.WithResumeKey(key))
+	require.Eventually(t, func() bool { return m.consumerInfo(key).NumWaiting > 0 },
+		multiConnDeadline, 10*time.Millisecond, "the stream must hold a pull request")
+
+	// The open has no lookup of live keys, so the waiting pull request
+	// alone must keep the consumer.
+	_, err := m.sub.OpenSession(context.Background(), m.sessionID, testIdentity(),
+		[]eventbus.Subject{multiConnSubject}, time.Time{}, eventbus.WithResumeKey(newKey))
+
+	errutil.AssertErrorCode(t, err, "EVENTBUS_SESSION_CONSUMER_LIMIT")
+	assert.True(t, consumerExists(t, m, m.sessionID, key))
 }

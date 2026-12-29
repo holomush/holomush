@@ -59,9 +59,9 @@ type Config struct {
 	// session consumer that no stream reads. Zero means the default,
 	// DefaultSessionInactiveThreshold.
 	SessionConsumerIdleExpiry time.Duration `koanf:"session_consumer_idle_expiry"`
-	// SessionConsumerLimit is the most event consumers that one session can
-	// have. At the limit, a new consumer replaces an idle one, and the open
-	// fails when a stream reads each consumer. Zero means the default,
+	// SessionConsumerLimit is the most event consumers with a resume key
+	// that one session can have. At the limit, a new consumer replaces an
+	// idle one, and the open fails when none is idle. Zero means the default,
 	// DefaultSessionConsumerLimit.
 	SessionConsumerLimit int           `koanf:"session_consumer_limit"`
 	DupeWindow           time.Duration `koanf:"dupe_window"`
