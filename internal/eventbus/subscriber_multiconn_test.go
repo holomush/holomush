@@ -357,11 +357,13 @@ func TestContinuedConsumerIsResumedWhenTheContinuingConsumerIsGone(t *testing.T)
 	ctx, cancel := context.WithTimeout(context.Background(), multiConnDeadline)
 	defer cancel()
 	require.NoError(t, m.embedded.JS.DeleteConsumer(ctx, eventbus.StreamName, m.consumerName(continuingKey)))
+	created := m.consumerInfo(presented).Created
 
 	again := m.open(eventbus.WithResumeKey(presented))
 	late := m.publish(multiConnSubject, 1)
 
 	assert.Equal(t, late, m.take(again, 1))
+	assert.Equal(t, created, m.consumerInfo(presented).Created, "the open must resume the consumer, not replace it")
 }
 
 func TestContinuedConsumerIsReplacedAfterAFilterChangeOfTheContinuingConsumer(t *testing.T) {

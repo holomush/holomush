@@ -74,12 +74,14 @@ type failingRemover struct {
 	sessionID   string
 	keepKeys    []string
 	deleteCalls int
+	ctxErr      error
 }
 
 func (f *failingRemover) DeleteSessionConsumer(context.Context, string, string) error { return f.err }
 
-func (f *failingRemover) DeleteSessionConsumers(_ context.Context, sessionID string, keep []string) error {
+func (f *failingRemover) DeleteSessionConsumers(ctx context.Context, sessionID string, keep []string) error {
 	f.deleteCalls++
+	f.ctxErr = ctx.Err()
 	f.sessionID, f.keepKeys = sessionID, keep
 	return f.err
 }
@@ -97,6 +99,7 @@ func TestSessionDeleteHookLogsAFailureAndReturns(t *testing.T) {
 	eventbus.SessionDeleteHook(remover)(ctx, "01SESSION", []string{"01KEEP"})
 
 	assert.Equal(t, 1, remover.deleteCalls)
+	assert.NoError(t, remover.ctxErr, "the deletion must run on a context that is not cancelled")
 	assert.Equal(t, "01SESSION", remover.sessionID)
 	assert.Equal(t, []string{"01KEEP"}, remover.keepKeys)
 	assert.Contains(t, logged.String(), "session_id=01SESSION")
@@ -431,4 +434,43 @@ func TestOpenAtTheConsumerLimitKeepsAConsumerWithAWaitingPullRequest(t *testing.
 
 	errutil.AssertErrorCode(t, err, "EVENTBUS_SESSION_CONSUMER_LIMIT")
 	assert.True(t, consumerExists(t, m, m.sessionID, key))
+}
+
+func TestSetFiltersFailsWhenTheConsumerOfTheStreamIsDeleted(t *testing.T) {
+	m := newMultiConn(t)
+	key := freshSessionID()
+	stream := m.open(eventbus.WithResumeKey(key))
+	ctx, cancel := context.WithTimeout(context.Background(), multiConnDeadline)
+	defer cancel()
+	require.NoError(t, m.embedded.JS.DeleteConsumer(ctx, eventbus.StreamName, m.consumerName(key)))
+
+	err := stream.SetFilters(ctx, []eventbus.Subject{multiConnSubject, multiConnOtherSubject})
+
+	errutil.AssertErrorCode(t, err, "EVENTBUS_SESSION_CONSUMER_GONE")
+	assert.False(t, consumerExists(t, m, m.sessionID, key), "SetFilters must not create the consumer again")
+	_, nextErr := stream.Next(ctx)
+	errutil.AssertErrorCode(t, nextErr, "EVENTBUS_SESSION_CONSUMER_GONE")
+}
+
+func TestOpenSessionRejectsOpenOptionsThatNameNoConsumer(t *testing.T) {
+	tests := []struct {
+		name string
+		opts []eventbus.SessionOpenOption
+	}{
+		{"a resume key that is not a canonical ULID", []eventbus.SessionOpenOption{eventbus.WithResumeKey("a_b")}},
+		{"a continuation with no resume key", []eventbus.SessionOpenOption{eventbus.ContinuingFrom(freshSessionID())}},
+		{"a continuation from a key that is not a canonical ULID", []eventbus.SessionOpenOption{
+			eventbus.WithResumeKey(freshSessionID()), eventbus.ContinuingFrom("a_b"),
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := newMultiConn(t)
+
+			_, err := m.sub.OpenSession(context.Background(), m.sessionID, testIdentity(),
+				[]eventbus.Subject{multiConnSubject}, time.Time{}, tt.opts...)
+
+			errutil.AssertErrorCode(t, err, "EVENTBUS_SESSION_OPEN_INVALID")
+		})
+	}
 }

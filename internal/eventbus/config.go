@@ -232,5 +232,29 @@ func (c Config) Validate() error {
 			With("mode", string(c.Mode)).
 			Errorf("event_bus mode is external but url is empty")
 	}
+	if c.SessionConsumerLimit < 0 {
+		return oops.Code("EVENTBUS_CONFIG_INVALID").
+			With("session_consumer_limit", c.SessionConsumerLimit).
+			Errorf("event_bus session_consumer_limit is negative")
+	}
+	if c.SessionConsumerIdleExpiry < 0 {
+		return oops.Code("EVENTBUS_CONFIG_INVALID").
+			With("session_consumer_idle_expiry", c.SessionConsumerIdleExpiry.String()).
+			Errorf("event_bus session_consumer_idle_expiry is negative")
+	}
+	// A consumer that outlives the events of the stream resumes at nothing.
+	expiry, maxAge := c.SessionConsumerIdleExpiry, c.StreamMaxAge
+	if expiry == 0 {
+		expiry = DefaultSessionInactiveThreshold
+	}
+	if maxAge == 0 {
+		maxAge = defaultStreamMaxAge
+	}
+	if maxAge > 0 && expiry >= maxAge {
+		return oops.Code("EVENTBUS_CONFIG_INVALID").
+			With("session_consumer_idle_expiry", expiry.String()).
+			With("stream_max_age", maxAge.String()).
+			Errorf("event_bus session_consumer_idle_expiry must be less than stream_max_age")
+	}
 	return nil
 }

@@ -18,7 +18,7 @@ import (
 )
 
 // consumerLimitCheckTimeout bounds the count and the deletion that follow
-// the creation of a consumer.
+// the creation of a consumer, and the deletion after a failed creation.
 const consumerLimitCheckTimeout = 5 * time.Second
 
 // A continuation record is two metadata entries on a consumer that started
@@ -76,10 +76,12 @@ func (s *JetStreamSubscriber) sessionConsumerNames(
 }
 
 // resolveStart decides where the consumer of a resume key starts. It returns
-// the start sequence and the metadata for a consumer to create, and whether
-// the open creates a consumer. A zero
-// sequence means that the consumer exists and is resumed, or that the session
-// has no consumer and the time rule applies.
+// the start sequence and the metadata for a consumer to create. creates
+// reports whether the open creates a consumer with a resume key, which the
+// limit checks then cover. A zero sequence means that the consumer exists
+// and is resumed, or that the session has no consumer and the time rule
+// applies. An open without a resume key returns zero and false with no
+// lookup: the time rule applies, and no limit check runs.
 //
 // A consumer of the key that a continuation record names at its current
 // acknowledged position is stale: another consumer continued it, and it did
@@ -169,7 +171,9 @@ func (s *JetStreamSubscriber) confirmWithinLimit(ctx context.Context, sessionID,
 	delErr := s.js.DeleteConsumer(ctx, StreamName, name)
 	if delErr != nil && !errors.Is(delErr, jetstream.ErrConsumerNotFound) {
 		return oops.Code("EVENTBUS_SESSION_CONSUMER_FAILED").
-			With("session_id", sessionID).With("consumer", name).Wrap(delErr)
+			With("session_id", sessionID).With("consumer", name).
+			With("limit", s.consumerLimit).With("consumers", len(names)).
+			Wrap(errors.Join(delErr, countErr))
 	}
 	if countErr != nil {
 		return countErr

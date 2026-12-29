@@ -6,6 +6,7 @@ package eventbus
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -24,14 +25,14 @@ import (
 )
 
 // Session consumer defaults. AckWait=30s balances redelivery latency against
-// tolerating a slow Send. MaxAckPending caps in-flight unacked messages per session —
+// tolerating a slow Send. MaxAckPending caps in-flight unacked messages per consumer —
 // slow clients stall rather than leaking memory.
 const (
 	// DefaultSessionAckWait is how long the server waits for an ack before
 	// redelivering. 30s is the spec-recommended production value.
 	DefaultSessionAckWait = 30 * time.Second
 	// DefaultSessionMaxAckPending caps in-flight unacked deliveries per
-	// session. Per spec §5 backpressure note.
+	// consumer, so per connection. Per spec §5 backpressure note.
 	DefaultSessionMaxAckPending = 256
 	// DefaultSessionInactiveThreshold is the time after which JetStream
 	// removes a session consumer that no stream reads, with its position. Each
@@ -39,8 +40,9 @@ const (
 	// connection can resume. It MUST stay less than the stream MaxAge.
 	// Config.SessionConsumerIdleExpiry overrides it.
 	DefaultSessionInactiveThreshold = time.Hour
-	// DefaultSessionConsumerLimit is the most consumers that one session
-	// can have when an open with a resume key creates one.
+	// DefaultSessionConsumerLimit is the most consumers with a resume key
+	// that one session can have. The consumer without a resume key does not
+	// count.
 	// Config.SessionConsumerLimit overrides it.
 	DefaultSessionConsumerLimit = 16
 )
@@ -166,7 +168,7 @@ func NewJetStreamSubscriber(js jetstream.JetStream, opts ...SubscribeOption) *Je
 	return s
 }
 
-// OpenSession implements Subscriber. Creates-or-updates the durable consumer
+// OpenSession implements Subscriber. Creates or reopens the durable consumer
 // that the session ID and the resume key of opts name, with the supplied
 // filters. Repeated calls with the same session ID and resume key and
 // different filters atomically re-filter while preserving the cursor — the
@@ -196,6 +198,9 @@ func (s *JetStreamSubscriber) OpenSession(
 		return nil, oops.Code("EVENTBUS_INVALID_SESSION_ID").Errorf("sessionID required")
 	}
 	open := ApplySessionOpenOptions(opts...)
+	if err := open.validate(); err != nil {
+		return nil, oops.With("session_id", sessionID).Wrap(err)
+	}
 	name := sessionConsumerName(sessionID, open.ResumeKey)
 	subjects := subjectsToStrings(filters)
 	// An empty FilterSubjects set turns the durable into an unfiltered
@@ -380,7 +385,7 @@ type jetStreamSessionStream struct {
 // handle is the Consume callback. Pushes the raw jetstream.Msg onto the
 // session's inbox channel; Next reads from the inbox on demand. Blocking on
 // the channel send is intentional: it provides the natural backpressure
-// between JetStream's MaxAckPending and our per-session consumer.
+// between JetStream's MaxAckPending and the consumer of this stream.
 //
 // Teardown is signalled through j.done, never by closing the inbox: nats.go
 // runs this callback on the subscription's waitForMsgs goroutine and does
@@ -396,14 +401,16 @@ func (j *jetStreamSessionStream) handle(msg jetstream.Msg) {
 }
 
 // onConsumeError marks the stream as gone when the server reports that its
-// consumer no longer exists. The server answers a waiting pull request of a
-// deleted consumer with "consumer deleted", and a later pull request finds
-// no responder. Without this signal the stream gets no more events and no
-// error.
+// consumer no longer exists: "consumer deleted" for a waiting pull request,
+// and no responder for a later one. It logs each other consume error.
 func (j *jetStreamSessionStream) onConsumeError(_ jetstream.ConsumeContext, err error) {
 	if errors.Is(err, jetstream.ErrConsumerDeleted) || errors.Is(err, nats.ErrNoResponders) {
 		j.goneOnce.Do(func() { close(j.gone) })
+		return
 	}
+	// The callback of nats.go carries no context.
+	slog.Warn("eventbus: session consumer reported an error",
+		"session_id", j.sessionID, "consumer", j.consumerName, "error", err)
 }
 
 // Next blocks on the inbox channel until a delivery arrives, ctx is

@@ -9,6 +9,9 @@ import (
 	"time"
 
 	"github.com/oklog/ulid/v2"
+	"github.com/samber/oops"
+
+	"github.com/holomush/holomush/internal/ulidgen"
 )
 
 // Publisher writes events. Used by the EventSink facade in
@@ -75,6 +78,27 @@ type SessionOpenOptions struct {
 	// session holds. An open at the consumer limit calls it, and it never
 	// deletes the consumer of one of those keys.
 	LiveKeys func(ctx context.Context) ([]string, error)
+}
+
+// validate rejects options that name no consumer. A resume key is a ULID in
+// canonical text form, because a consumer name is the session ID, an
+// underscore and the key. A continuation needs the resume key of the new
+// consumer.
+func (o SessionOpenOptions) validate() error {
+	for _, key := range []string{o.ResumeKey, o.ContinueFrom} {
+		if key == "" {
+			continue
+		}
+		if _, err := ulidgen.ParseCanonical(key); err != nil {
+			return oops.Code("EVENTBUS_SESSION_OPEN_INVALID").
+				Errorf("a resume key must be a ULID in canonical text form")
+		}
+	}
+	if o.ContinueFrom != "" && o.ResumeKey == "" {
+		return oops.Code("EVENTBUS_SESSION_OPEN_INVALID").
+			Errorf("a continuation needs the resume key of the new consumer")
+	}
+	return nil
 }
 
 // SessionOpenOption sets one field of SessionOpenOptions.
