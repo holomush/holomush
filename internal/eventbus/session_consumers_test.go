@@ -219,8 +219,9 @@ func TestOpenAtTheConsumerLimitLeavesTheConsumerWithoutAResumeKeyOutOfTheCount(t
 		"an open at the limit must not delete the consumer without a resume key")
 }
 
-// racingJetStream is a JetStream whose creation of a consumer runs after
-// first. A test uses first for what another open does at the same time.
+// racingJetStream is a JetStream that runs afterCreate after it created a
+// consumer. A test uses afterCreate for what another open does at the same
+// time.
 type racingJetStream struct {
 	jetstream.JetStream
 	afterCreate func(ctx context.Context) error
@@ -403,6 +404,10 @@ func TestNextFailsWhenTheConsumerOfTheStreamIsDeleted(t *testing.T) {
 	m := newMultiConn(t)
 	key := freshSessionID()
 	stream := m.open(eventbus.WithResumeKey(key))
+	// The server answers only a waiting pull request when its consumer is
+	// deleted, so the pull request of the stream must wait first.
+	require.Eventually(t, func() bool { return m.consumerInfo(key).NumWaiting > 0 },
+		multiConnDeadline, 10*time.Millisecond, "the stream must hold a pull request")
 	require.NoError(t, m.embedded.JS.DeleteConsumer(context.Background(), eventbus.StreamName, m.consumerName(key)))
 	ctx, cancel := context.WithTimeout(context.Background(), multiConnDeadline)
 	defer cancel()

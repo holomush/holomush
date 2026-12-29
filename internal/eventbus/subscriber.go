@@ -127,7 +127,7 @@ func WithSessionInactiveThreshold(d time.Duration) SubscribeOption {
 // JetStreamSubscriber is the production Subscriber implementation. Each
 // connection of a session opens its own long-lived durable consumer, named
 // by sessionConsumerName; filter changes
-// route through CreateOrUpdateConsumer so the server-side cursor is preserved
+// route through UpdateConsumer so the server-side cursor is preserved
 // across focus transitions (spec §5 SetFilters).
 type JetStreamSubscriber struct {
 	js                jetstream.JetStream
@@ -170,8 +170,8 @@ func NewJetStreamSubscriber(js jetstream.JetStream, opts ...SubscribeOption) *Je
 // that the session ID and the resume key of opts name, with the supplied
 // filters. Repeated calls with the same session ID and resume key and
 // different filters atomically re-filter while preserving the cursor — the
-// durable consumer's acked-seq is kept by JetStream across
-// CreateOrUpdateConsumer. A new consumer starts where resolveStart says. Two
+// durable consumer's acked-seq is kept by JetStream across the
+// update. A new consumer starts where resolveStart says. Two
 // live streams MUST NOT open one consumer: JetStream then gives each event
 // to only one of them (INV-EVENTBUS-31).
 //
@@ -343,7 +343,7 @@ func (s *Subsystem) Subscriber(opts ...SubscribeOption) Subscriber {
 }
 
 // jetStreamSessionStream binds the durable consumer of one connection to a live pull
-// iterator. SetFilters re-issues CreateOrUpdateConsumer with new FilterSubjects;
+// iterator. SetFilters calls UpdateConsumer with new FilterSubjects;
 // JetStream preserves the cursor across the update. Close tears down the local
 // iterator only — the consumer stays durable for reconnect (spec §5).
 type jetStreamSessionStream struct {
