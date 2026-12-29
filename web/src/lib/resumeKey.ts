@@ -27,12 +27,13 @@ export function saveResumeKey(sessionId: string, surface: ResumeSurface, key: st
   if (key) sessionStorage.setItem(storageKey(sessionId, surface), key);
 }
 
-/** Removes each stored resume key. */
-export function clearResumeKeys(): void {
+/** Removes the stored resume keys of one session, or of each session when none is given. */
+export function clearResumeKeys(sessionId?: string): void {
+  const prefix = sessionId ? `${PREFIX}${sessionId}:` : PREFIX;
   const keys: string[] = [];
   for (let i = 0; i < sessionStorage.length; i++) {
     const key = sessionStorage.key(i);
-    if (key?.startsWith(PREFIX)) keys.push(key);
+    if (key?.startsWith(prefix)) keys.push(key);
   }
   for (const key of keys) sessionStorage.removeItem(key);
 }

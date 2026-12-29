@@ -22,6 +22,12 @@ describe('resume key store', () => {
     expect(sessionStorage.getItem('holomush-resume:S1:terminal')).toBe('KEY_TERMINAL');
 
     sessionStorage.setItem('holomush-session', 'kept');
+    clearResumeKeys('S1');
+
+    expect(loadResumeKey('S1', 'terminal')).toBe('');
+    expect(loadResumeKey('S1', 'workspace')).toBe('');
+    expect(loadResumeKey('S2', 'terminal')).toBe('KEY_OTHER_SESSION');
+
     clearResumeKeys();
 
     expect(loadResumeKey('S1', 'terminal')).toBe('');
