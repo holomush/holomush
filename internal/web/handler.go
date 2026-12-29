@@ -289,6 +289,16 @@ func (h *Handler) StreamEvents(ctx context.Context, req *connect.Request[webv1.S
 	// the terminal-mode streaming endpoint.
 	connID := ulidgen.New()
 
+	// The resume key names the durable event consumer of this stream in core.
+	// A client that presents its key again resumes after its last acked
+	// event. A value that is not a canonical ULID is dropped, and core then
+	// uses the connection ID as the key. Core reports the key in effect, and
+	// the forwarding stores it here, so a re-Subscribe presents that key.
+	resumeKey := req.Msg.GetResumeKey()
+	if _, keyErr := ulidgen.ParseCanonical(resumeKey); keyErr != nil {
+		resumeKey = ""
+	}
+
 	// Disconnect on stream exit triggers core-side session lifecycle
 	// (detach/delete based on remaining connection count). Connection
 	// removal is handled by core's Subscribe defer path; the idempotent
@@ -337,7 +347,7 @@ func (h *Handler) StreamEvents(ctx context.Context, req *connect.Request[webv1.S
 	firstOpen := true
 
 	for {
-		cause, opened := h.runSubscribeOnce(ctx, sessionID, token, connID.String(), stream, firstOpen, dedup)
+		cause, opened := h.runSubscribeOnce(ctx, sessionID, token, connID.String(), &resumeKey, stream, firstOpen, dedup)
 		if opened {
 			// A successful (re)open ends any outage: reset the per-outage budget
 			// and backoff so a later break gets a fresh ceiling (I-SURV-4 is a
@@ -373,7 +383,8 @@ func (h *Handler) StreamEvents(ctx context.Context, req *connect.Request[webv1.S
 				backoff *= 2
 			}
 			firstOpen = false
-			// loop: re-Subscribe — the durable consumer resumes server-side.
+			// loop: re-Subscribe with the resume key in effect — the durable
+			// consumer of this stream resumes server-side.
 		}
 	}
 }
@@ -413,6 +424,7 @@ func subscribeRecvErrIsTerminal(err error) bool {
 func (h *Handler) runSubscribeOnce(
 	ctx context.Context,
 	sessionID, token, connID string,
+	resumeKey *string,
 	stream *connect.ServerStream[webv1.StreamEventsResponse],
 	firstOpen bool,
 	dedup *reconnectDedup,
@@ -428,6 +440,7 @@ func (h *Handler) runSubscribeOnce(
 		PlayerSessionToken: token,
 		ConnectionId:       connID,
 		ClientType:         "terminal",
+		ResumeKey:          *resumeKey,
 	})
 	if err != nil {
 		var oe oops.OopsError
@@ -581,6 +594,11 @@ func (h *Handler) runSubscribeOnce(
 					continue // already forwarded within the recent window; skip the redelivery
 				}
 			}
+			// Keep the resume key in effect, so the next Subscribe of this
+			// stream presents it.
+			if ctrl := result.resp.GetControl(); ctrl.GetSignal() == corev1.ControlSignal_CONTROL_SIGNAL_RESUME_KEY {
+				*resumeKey = ctrl.GetResumeKey()
+			}
 			if fwdErr := h.forwardFrame(ctx, result.resp, stream, sessionID); fwdErr != nil {
 				if errors.Is(fwdErr, errStreamClosed) {
 					return breakDone, opened // server-initiated clean close
@@ -625,6 +643,8 @@ func mapCoreSignalToWeb(sig corev1.ControlSignal) webv1.ControlSignal {
 		return webv1.ControlSignal_CONTROL_SIGNAL_STREAM_CLOSED
 	case corev1.ControlSignal_CONTROL_SIGNAL_SCENE_ACTIVITY:
 		return webv1.ControlSignal_CONTROL_SIGNAL_SCENE_ACTIVITY
+	case corev1.ControlSignal_CONTROL_SIGNAL_RESUME_KEY:
+		return webv1.ControlSignal_CONTROL_SIGNAL_RESUME_KEY
 	default:
 		return webv1.ControlSignal_CONTROL_SIGNAL_UNSPECIFIED
 	}
@@ -662,6 +682,7 @@ func (h *Handler) forwardFrame(
 					Message:        frame.Control.GetMessage(),
 					AttachMomentMs: frame.Control.GetAttachMomentMs(),
 					SceneId:        frame.Control.GetSceneId(),
+					ResumeKey:      frame.Control.GetResumeKey(),
 				},
 			},
 		}); sendErr != nil {

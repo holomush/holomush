@@ -371,6 +371,9 @@ func (h *GatewayHandler) Handle(ctx context.Context) {
 						continue
 					}
 					return
+				case corev1.ControlSignal_CONTROL_SIGNAL_RESUME_KEY:
+					// The key in effect needs no action: each Subscribe
+					// presents the key that the session ID gives.
 				case corev1.ControlSignal_CONTROL_SIGNAL_SCENE_ACTIVITY:
 					// A non-focused member's scene has activity. Render a
 					// throttled, content-free nudge — consume only the scene id;
@@ -675,6 +678,11 @@ func (h *GatewayHandler) trySubscribe(ctx context.Context) (<-chan *corev1.Subsc
 		PlayerSessionToken: h.playerSessionToken,
 		ConnectionId:       h.connectionID,
 		ClientType:         "telnet",
+		// One telnet connection holds one session, so the session ID gives a
+		// stable key. Core then reopens the same event consumer on each
+		// Subscribe of the session, and the stream resumes after its last
+		// acked event.
+		ResumeKey: ulidgen.Derive(h.sessionID, "telnet").String(),
 	})
 	if err != nil {
 		return nil, err //nolint:wrapcheck // pass the client.go-translated error through unwrapped so resubscribe can classify SESSION_NOT_FOUND (set by TranslateSubscribeErr in Client.Subscribe) vs RPC_FAILED; re-wrapping would mask the oops code.
@@ -747,7 +755,8 @@ func subscribeErrIsTerminal(err error) bool {
 }
 
 // resubscribe re-establishes the core event subscription after a core-stream
-// break, reusing the existing sessionID. The JetStream durable consumer resumes
+// break, reusing the existing sessionID. Each Subscribe presents the resume
+// key that the session ID gives, so the JetStream durable consumer resumes
 // server-side (the single redelivery-overlap frame is deduped by lastEventID in
 // the Handle loop). It retries with backoff until a per-outage deadline, so a
 // brief core restart is survived while a genuinely-down core eventually gives up.
