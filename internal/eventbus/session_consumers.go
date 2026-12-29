@@ -233,8 +233,13 @@ func (s *JetStreamSubscriber) makeRoom(
 	if liveKeys != nil {
 		keys, err := liveKeys(ctx)
 		if err != nil {
+			// oops reports the deepest code of a chain, so the cause is
+			// logged and not wrapped: the open then fails with this code.
+			errutil.LogErrorContext(ctx, "eventbus: lookup of live resume keys failed", err,
+				"session_id", sessionID)
 			return oops.Code("EVENTBUS_SESSION_CONSUMER_FAILED").
-				With("session_id", sessionID).Wrap(err)
+				With("session_id", sessionID).
+				Errorf("the lookup of the live resume keys of the session failed")
 		}
 		for _, key := range keys {
 			live[sessionConsumerName(sessionID, key)] = true

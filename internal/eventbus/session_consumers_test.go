@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
+	"github.com/samber/oops"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -179,14 +180,16 @@ func TestOpenAtTheConsumerLimitFailsWhenTheLookupOfLiveKeysFails(t *testing.T) {
 	m := limitedConn(t, 1)
 	key, newKey := freshSessionID(), freshSessionID()
 	require.NoError(t, m.open(eventbus.WithResumeKey(key)).Close())
-	lookupErr := errors.New("the session store is away")
+	// The session store puts its own code on a failed lookup.
+	lookupErr := oops.Code("CONNECTION_LIST_FAILED").Errorf("the session store is away")
 
 	_, err := m.sub.OpenSession(context.Background(), m.sessionID, testIdentity(),
 		[]eventbus.Subject{multiConnSubject}, time.Time{}, eventbus.WithResumeKey(newKey),
 		eventbus.WithLiveKeys(func(context.Context) ([]string, error) { return nil, lookupErr }))
 
-	errutil.AssertErrorCode(t, err, "EVENTBUS_SESSION_CONSUMER_FAILED")
-	require.ErrorIs(t, err, lookupErr)
+	oopsErr, ok := oops.AsOops(err)
+	require.True(t, ok)
+	assert.Equal(t, "EVENTBUS_SESSION_CONSUMER_FAILED", oopsErr.Code())
 	assert.True(t, consumerExists(t, m, m.sessionID, key), "an open that cannot tell which keys are live must delete none")
 	assert.False(t, consumerExists(t, m, m.sessionID, newKey))
 }
