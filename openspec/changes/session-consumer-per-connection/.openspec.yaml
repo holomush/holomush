@@ -1,0 +1,7 @@
+schema: spec-driven-reviewed
+created: 2026-12-29
+goal: >-
+  Fix GitHub issue 5192 in holomush/holomush. Two client connections on one game session share one JetStream durable pull
+  consumer session_<sessionID>, so JetStream gives each event to only one of them. Each connection on a session must receive
+  every event that matches its filters, cursor resume must still work across a reconnect of one tab, consumers must not pile
+  up, and the second-tab spec of web/e2e/scenes.spec.ts must be stable.
