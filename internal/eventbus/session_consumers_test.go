@@ -202,3 +202,25 @@ func TestOpenKeepsItsNewConsumerWhenTheSessionIsAtTheLimit(t *testing.T) {
 
 	assert.True(t, consumerExists(t, m, m.sessionID, keys[1]))
 }
+
+func TestOpenDeletesItsNewConsumerOverTheLimitWhenItsCallerIsGone(t *testing.T) {
+	m := limitedConn(t, 1)
+	unlimited := m.embedded.Bus.Subscriber()
+	keys := []string{freshSessionID(), freshSessionID()}
+	for _, key := range keys {
+		stream, err := unlimited.OpenSession(context.Background(), m.sessionID, testIdentity(),
+			[]eventbus.Subject{multiConnSubject}, time.Time{}, eventbus.WithResumeKey(key))
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = stream.Close() })
+	}
+	// A client that cancels its call right after the creation must not
+	// leave the consumer behind.
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	err := eventbus.ConfirmWithinLimitForTest(cancelled, m.sub, m.sessionID, keys[1])
+
+	errutil.AssertErrorCode(t, err, "EVENTBUS_SESSION_CONSUMER_LIMIT")
+	assert.False(t, consumerExists(t, m, m.sessionID, keys[1]))
+	assert.True(t, consumerExists(t, m, m.sessionID, keys[0]))
+}

@@ -220,6 +220,11 @@ func (s *JetStreamSubscriber) OpenSession(
 
 	cons, err := s.js.CreateOrUpdateConsumer(ctx, StreamName, cfg)
 	if err != nil {
+		if creates {
+			// The server can apply a creation whose reply the caller did
+			// not wait for.
+			s.deleteAfterFailedCreate(ctx, sessionID, name)
+		}
 		return nil, oops.Code("EVENTBUS_SESSION_CONSUMER_FAILED").
 			With("session_id", sessionID).
 			With("consumer", name).

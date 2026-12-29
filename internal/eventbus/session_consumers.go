@@ -17,6 +17,10 @@ import (
 	"github.com/holomush/holomush/pkg/errutil"
 )
 
+// consumerLimitCheckTimeout bounds the count and the deletion that follow
+// the creation of a consumer.
+const consumerLimitCheckTimeout = 5 * time.Second
+
 // A continuation record is two metadata entries on a consumer that started
 // after the acknowledged position of another consumer of its session. It
 // names the resume key of that other consumer and the position it had.
@@ -141,12 +145,15 @@ func (s *JetStreamSubscriber) resolveStart(
 // that finds the session over the limit deletes its own consumer and fails
 // with EVENTBUS_SESSION_CONSUMER_LIMIT, so the limit holds across processes
 // with no lock.
+//
+// The check runs on a context of its own, so a caller that cancels its call
+// right after the creation cannot skip it. If the count fails, the check
+// deletes the new consumer too.
 func (s *JetStreamSubscriber) confirmWithinLimit(ctx context.Context, sessionID, name string) error {
-	_, names, err := s.sessionConsumerNames(ctx, sessionID)
-	if err != nil {
-		return err
-	}
-	if len(names) <= s.consumerLimit {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), consumerLimitCheckTimeout)
+	defer cancel()
+	_, names, countErr := s.sessionConsumerNames(ctx, sessionID)
+	if countErr == nil && len(names) <= s.consumerLimit {
 		return nil
 	}
 	delErr := s.js.DeleteConsumer(ctx, StreamName, name)
@@ -154,9 +161,24 @@ func (s *JetStreamSubscriber) confirmWithinLimit(ctx context.Context, sessionID,
 		return oops.Code("EVENTBUS_SESSION_CONSUMER_FAILED").
 			With("session_id", sessionID).With("consumer", name).Wrap(delErr)
 	}
+	if countErr != nil {
+		return countErr
+	}
 	return oops.Code("EVENTBUS_SESSION_CONSUMER_LIMIT").
 		With("session_id", sessionID).With("limit", s.consumerLimit).
 		Errorf("opens at the same time put the session at %d event consumers", len(names))
+}
+
+// deleteAfterFailedCreate deletes the consumer name after its creation
+// returned an error, on a context of its own. It logs a failure.
+func (s *JetStreamSubscriber) deleteAfterFailedCreate(ctx context.Context, sessionID, name string) {
+	delCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), consumerLimitCheckTimeout)
+	defer cancel()
+	err := s.js.DeleteConsumer(delCtx, StreamName, name)
+	if err != nil && !errors.Is(err, jetstream.ErrConsumerNotFound) {
+		errutil.LogErrorContext(ctx, "eventbus: consumer of a failed creation not deleted", err,
+			"session_id", sessionID, "consumer", name)
+	}
 }
 
 // ConfirmWithinLimitForTest runs the check that OpenSession makes after it

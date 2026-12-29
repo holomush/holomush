@@ -237,6 +237,11 @@ The event bus SHALL keep the consumers of one session at or below the limit of t
 - **WHEN** the limit is 2, three opens with new resume keys each created a consumer on one session, and one of them counts the consumers after its creation
 - **THEN** that open fails with the code `EVENTBUS_SESSION_CONSUMER_LIMIT`, its consumer no longer exists, and the other two consumers exist
 
+#### Scenario: The caller cancels after the creation
+
+- **WHEN** the limit is 1, two opens each created a consumer on one session, and the second one counts the consumers with a cancelled context
+- **THEN** that open fails with the code `EVENTBUS_SESSION_CONSUMER_LIMIT`, its consumer no longer exists, and the first consumer exists
+
 #### Scenario: Limit default and setting
 
 - **WHEN** the event bus configuration gives no consumer limit
