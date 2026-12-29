@@ -93,6 +93,11 @@ type Session struct {
 	// OpenWebSession.
 	clientType string
 
+	// resumeKey is the resume key that each attach presents, so a reattach
+	// reopens the event consumer of the session's stream, as the gateways
+	// do. attach sets it on the first use.
+	resumeKey string
+
 	// Transport state — auto-managed by ConnectAuthed/ConnectGuest/
 	// OpenWebSession (via s.attach), cycled by DetachTransport/
 	// ReattachTransport. Mutex protects all five fields so the
@@ -438,7 +443,8 @@ func (s *Session) DetachTransport(ctx context.Context) {
 }
 
 // ReattachTransport reopens the Subscribe stream after a DetachTransport.
-// Mirrors the client's reconnection flow.
+// It presents the resume key of the first attach with a new connection ID,
+// as a gateway does on a reconnect.
 //
 // Per spec INV-PRIVACY-3 (Round 3 amendment), reattach MUST NOT change the
 // session's LocationArrivedAt — the durable JetStream consumer's
@@ -493,6 +499,10 @@ func (s *Session) attach(ctx context.Context) {
 	s.transportErr = nil
 	s.transportConnID = connID
 	clientType := s.clientType
+	if s.resumeKey == "" {
+		s.resumeKey = idgen.New().String()
+	}
+	resumeKey := s.resumeKey
 	s.transportMu.Unlock()
 	if clientType == "" {
 		clientType = clientTypeTerminal
@@ -502,6 +512,7 @@ func (s *Session) attach(ctx context.Context) {
 		PlayerSessionToken: s.playerSessionToken,
 		ConnectionId:       connID.String(),
 		ClientType:         clientType,
+		ResumeKey:          resumeKey,
 	}
 
 	go func() {
