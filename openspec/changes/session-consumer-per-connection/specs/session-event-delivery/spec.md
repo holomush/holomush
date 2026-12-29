@@ -27,7 +27,7 @@ While two or more connections are open on one game session, the event bus SHALL 
 
 ### Requirement: A reopened connection resumes its position
 
-When a stream opens with a resume key whose consumer exists and is not marked as continued, the event bus SHALL continue after the last event that this consumer acknowledged, and it MUST NOT change the start policy of that consumer.
+When a stream opens with a resume key whose consumer exists, and no continuation record names that key at the acknowledged position of the consumer, the event bus SHALL continue after the last event that this consumer acknowledged, and it MUST NOT change the start policy of that consumer.
 
 #### Scenario: Reconnect of one connection
 
@@ -65,8 +65,8 @@ If a Subscribe presents a resume key that a registered connection of the same se
 
 #### Scenario: An invalid resume key
 
-- **WHEN** a Subscribe presents a resume key that is not a canonical ULID
-- **THEN** core ends the stream with the code `SUBSCRIBE_INVALID_CONNECTION` and registers no connection
+- **WHEN** a Subscribe presents a resume key that is not a canonical ULID, such as a ULID in lowercase letters
+- **THEN** core ends the stream with the code `SUBSCRIBE_INVALID_CONNECTION`, registers no connection and opens no consumer
 
 ### Requirement: A new consumer starts after the furthest reader of its session
 
@@ -99,7 +99,7 @@ When a stream opens with a resume key that has no consumer and continues no othe
 
 ### Requirement: A continued consumer is not replayed
 
-When core continues a new consumer from the consumer of a presented key, the event bus SHALL mark the presented consumer with its acknowledged position. When a stream later opens with a key whose consumer holds that mark at an unchanged acknowledged position, the event bus SHALL delete that consumer and start a new one by the rule for a new consumer.
+When core continues a new consumer from the consumer of a presented key, the event bus SHALL record that key and its acknowledged position on the new consumer, and it MUST NOT change the presented consumer. When a stream later opens with a key that a record names at an unchanged position, the event bus SHALL replace its consumer by one that starts after the furthest acknowledged position of the session.
 
 #### Scenario: Return after a crash
 
@@ -110,6 +110,26 @@ When core continues a new consumer from the consumer of a presented key, the eve
 
 - **WHEN** a consumer K is continued by a consumer R, the stream of K acknowledges 2 later events and closes, 1 event is published, and a stream opens again with the key of K
 - **THEN** the new stream resumes the consumer K and delivers only the 1 later event
+
+#### Scenario: The continuing consumer is behind
+
+- **WHEN** a consumer K acknowledged 5 events and is continued by a consumer R that acknowledges nothing, both streams close, and a stream opens again with the key of K
+- **THEN** the new stream delivers none of the 5 events
+
+#### Scenario: The continuing consumer is gone
+
+- **WHEN** a consumer K acknowledged 5 events and is continued by a consumer R, the consumer R is removed, and a stream opens again with the key of K
+- **THEN** the new stream resumes the consumer K and delivers none of the 5 events
+
+#### Scenario: A filter change keeps the record
+
+- **WHEN** a consumer K is continued by a consumer R, the stream of R changes its filters and acknowledges 2 later events, both streams close, and a stream opens again with the key of K
+- **THEN** the new stream delivers none of the 2 events that R acknowledged
+
+#### Scenario: The presented consumer is not changed
+
+- **WHEN** a consumer K is continued by a consumer R
+- **THEN** the configuration of the consumer K is the same as before
 
 ### Requirement: Core reports the resume key in effect
 
@@ -156,16 +176,16 @@ When a web client opens an event stream, it SHALL present the resume key that th
 
 ### Requirement: Session consumers are removed
 
-When a session row is deleted, core SHALL delete every consumer of that session that no registered connection reads. When a Subscribe stream ends and its session no longer exists, core SHALL delete the consumer of that stream. The event bus SHALL create each session consumer with the configured idle expiry, which is 1 hour by default.
+When the session store deletes a session row, core SHALL delete every consumer of that session that no registered connection reads. When a Subscribe stream ends and its session no longer exists, core SHALL delete the consumer of that stream. The event bus SHALL create each session consumer with the configured idle expiry, which is 1 hour by default.
 
 #### Scenario: A session ends
 
-- **WHEN** two sessions each have two consumers and no registered connection, and the row of the first session is deleted
+- **WHEN** two sessions each have two consumers and no registered connection, and the session store deletes the row of the first session
 - **THEN** no consumer of the first session exists, and both consumers of the second session exist
 
 #### Scenario: A live connection at the end of a session
 
-- **WHEN** a session row is deleted while a connection of that session has an open stream
+- **WHEN** the session store deletes a session row while a connection of that session has an open stream
 - **THEN** core keeps the consumer of that connection until its stream ends, and deletes it then
 
 #### Scenario: Idle expiry default
@@ -180,5 +200,10 @@ When a session row is deleted, core SHALL delete every consumer of that session 
 
 #### Scenario: A consumer deletion fails
 
-- **WHEN** the session row is deleted, and the deletion of a consumer fails
-- **THEN** the deletion of the session row still succeeds, and core logs the session ID and the failure
+- **WHEN** the session store deletes a session row, and the deletion of one of its two consumers fails
+- **THEN** the deletion of the session row still succeeds, core deletes the other consumer, and core logs the session ID and the failure
+
+#### Scenario: A connection row without a resume key
+
+- **WHEN** the session store deletes a session that has one connection row without a resume key and one with a key
+- **THEN** the deletion succeeds, and core keeps only the consumer of that one key

@@ -12,7 +12,7 @@ GitHub issue 5192: two client connections on one game session share one JetStrea
 - A consumer that does not exist yet starts after the furthest acknowledged position of the other consumers of its session. For a session with no consumer, it starts at the scope floor of today.
 - A web tab keeps its resume key in sessionStorage, one key for each session and surface, and sends it in a new field of `StreamEventsRequest`.
 - The telnet gateway derives its resume key from the session ID, so that a telnet client resumes after a reconnect.
-- JetStream removes an idle session consumer after a configured time, 1 hour by default (24 hours before). When a session row is deleted, core deletes every consumer of that session.
+- JetStream removes an idle session consumer after a configured time, 1 hour by default (24 hours before). When the session store deletes a session row, core deletes the consumers of that session.
 - A new invariant INV-EVENTBUS-31 states that each connection on a session receives every event that matches its filters. The INV-SCENE-23 integration test uses one session ID for its two streams.
 
 Not in this change:

@@ -13,7 +13,9 @@ The facts that the design builds on, each read in the code at `863d66c3`:
 - `buildConsumerConfig` (`internal/eventbus/subscriber_consumer_config.go`) copies the start policy of a consumer that exists (INV-PRIVACY-8), and starts a new one by time at `minFloor`.
 - The per-event scope floor check of the Subscribe loop (`internal/grpc/subscribe_handler.go`, the `streamScopeFloor` comparison) drops an event below the floor at delivery, for each start policy.
 - `SelectCharacter` clears the detach time of a session before the Subscribe of the reattach runs.
-- A session row is deleted by `PostgresSessionStore.Delete` and `PostgresSessionStore.DeleteByCharacter` (`internal/store/session_store.go`). Each delete site publishes the session-ended event before it deletes the row.
+- The session store deletes a session row in `PostgresSessionStore.Delete` and `PostgresSessionStore.DeleteByCharacter` (`internal/store/session_store.go`). Each caller publishes the session-ended event before it deletes the row. PostgreSQL also deletes session rows by the foreign key cascade from `player_sessions` (`internal/store/migrations/000008_session_player_fk.sql`), and no Go code runs for those.
+- The session store locks the session row before a connection row (INV-SCENE-27, `RemoveConnectionAndCount`).
+- `ulid.ParseStrict` accepts lowercase letters.
 - nats.go v1.56.0 has `ConsumerInfo.AckFloor.Stream`, `ConsumerConfig.Metadata`, `DeliverByStartSequencePolicy`, `Stream.ConsumerNames` and `Stream.DeleteConsumer`.
 
 ## Goals / Non-Goals
@@ -37,7 +39,7 @@ The facts that the design builds on, each read in the code at `863d66c3`:
 
 The first plan of this change reused the connection ID as the resume identity (choices C2 to C5 of `explore.md`). The plan review showed that a reused connection ID lets a late removal of the old stream delete the row of the new one, and lets a reassigned stream read the focus of another tab. This design keeps the results of C2 to C5 and changes the mechanism: the client presents a **resume key**, and each stream still gets a fresh connection ID.
 
-- A resume key is a ULID in canonical text form. Core checks it with `ulid.ParseStrict` and uses the `String()` of the parsed value, so a consumer name holds only characters that JetStream allows.
+- A resume key is a ULID in canonical text form. `internal/ulidgen` gets `ParseCanonical(s string) (ulid.ULID, error)`, which fails when `ulid.ParseStrict` fails or when the `String()` of the parsed value differs from `s`. Core and the web gateway both call it, so a consumer name holds only characters that JetStream allows.
 - `sessionConsumerName(sessionID, resumeKey string) string` returns `session_<sessionID>_<resumeKey>`, and `session_<sessionID>` for an empty key. Session IDs are ULIDs, so the prefix `session_<sessionID>_` matches the consumers of exactly one session.
 - A Subscribe with a connection ID and no resume key uses the connection ID as its resume key. A Subscribe with no connection ID ignores a resume key and keeps the name `session_<sessionID>`.
 
@@ -58,48 +60,62 @@ OpenSession(ctx context.Context, sessionID string, identity SessionIdentity,
     filters []Subject, minFloor time.Time, opts ...SessionOpenOption) (SessionStream, error)
 ```
 
-`ApplySessionOpenOptions` is exported so that a test double of `Subscriber` can read the options. `jetStreamSessionStream` already keeps its consumer name, so `SetFilters` needs no change.
+`ApplySessionOpenOptions` is exported so that a test double of `Subscriber` can read the options. `jetStreamSessionStream` already keeps its consumer name. `SetFilters` changes only through `buildConsumerConfig`, which now copies the `Metadata` of a consumer that exists (D2).
 
 The implementers of `Subscriber.OpenSession` (`rg -n "\) OpenSession\(" --type go`): `internal/eventbus/subscriber.go`, `internal/eventbus/bus_test.go`, `internal/grpc/server_helpers_test.go`, `internal/grpc/subscribe_server_test.go` (three), `test/integration/world/world_suite_test.go`, `test/integration/auth/auth_suite_test.go`. Each gets the variadic parameter. The one production caller is `internal/grpc/subscribe_handler.go` (`rg -n "\.OpenSession\(" --type go -g '!*_test.go'`).
 
 ### D2: The start of a consumer
 
-`OpenSession` with a resume key decides in this order:
+One function reads the consumers of a session, and both the start rule and the removal (D5) use it:
 
-1. The consumer exists and holds no continued mark, or holds one and its acknowledged position is above the marked one: resume it. `buildConsumerConfig` copies its start policy, so INV-PRIVACY-3 and INV-PRIVACY-8 hold unchanged. A mark is removed.
-2. The consumer exists, and its acknowledged position equals its continued mark: delete it, and continue with step 4.
-3. The consumer does not exist, and the consumer of `ContinueFrom` exists: start by sequence at its `AckFloor.Stream + 1`, and write the continued mark on that consumer. The mark is the entry `holomush.continued_at` of `ConsumerConfig.Metadata`, with the acknowledged stream sequence as decimal text.
-4. The consumer does not exist otherwise: list the consumer names of the stream, and take each name that equals `session_<sessionID>` or starts with `session_<sessionID>_`. If there is one or more, start by sequence at the highest `AckFloor.Stream + 1` of them. An acknowledged position of zero is valid and gives sequence 1.
-5. The session has no other consumer: start by time at `minFloor`, or `DeliverAllPolicy` for a zero `minFloor`, as today.
+```go
+// sessionConsumerInfos returns the info of each consumer of the stream whose name equals
+// session_<sessionID> or starts with session_<sessionID>_.
+func (s *JetStreamSubscriber) sessionConsumerInfos(ctx context.Context, sessionID string) ([]*jetstream.ConsumerInfo, error)
+```
 
-An open without a resume key takes only step 1 without a mark and step 5, which is the behavior of today.
+A continuation leaves a record on the new consumer, and it never writes to the consumer of the presented key. The record is two entries of `ConsumerConfig.Metadata`, set when the consumer is created: `holomush.continues` with the presented key, and `holomush.continued_at` with the acknowledged stream sequence of the presented consumer as decimal text. A live connection can hold the presented consumer, and only the Subscribe handler that owns a consumer writes its config.
+
+`OpenSession` with a resume key K reads `sessionConsumerInfos` and decides in this order:
+
+1. The consumer of K exists, and another consumer of the session holds a record that names K at the acknowledged position that K still holds: K is stale. Delete it, and start a new consumer by sequence after the highest acknowledged position of the deleted consumer and the other consumers of the session.
+2. The consumer of K exists otherwise: resume it. `buildConsumerConfig` copies its start policy and its `Metadata`, so INV-PRIVACY-3 and INV-PRIVACY-8 hold unchanged, and a filter change keeps a record.
+3. The consumer of K does not exist, and the consumer of `ContinueFrom` exists: start by sequence at its `AckFloor.Stream + 1`, with the record on the new consumer. An acknowledged position of zero is valid and gives sequence 1.
+4. The consumer of K does not exist otherwise, and the session has one or more consumers: start by sequence at the highest `AckFloor.Stream + 1` of them.
+5. The session has no consumer: start by time at `minFloor`, or `DeliverAllPolicy` for a zero `minFloor`, as today.
+
+An open without a resume key resumes the consumer `session_<sessionID>` or takes step 5, which is the behavior of today.
+
+If the continuing consumer is gone when K returns, no record names K, and step 2 resumes K at its own position. K then delivers again what the continuing consumer showed. K never starts before its own acknowledged position.
 
 A start by sequence can begin before the scope floor. The per-event scope floor check at delivery drops such events, so the privacy floor holds. The Subscribe handler keeps `maxStreamScopeFloor` for `minFloor` unchanged.
 
 This replaces the time rule of choice C6 (detach time, or the current time with other live connections). The detach time is not available at Subscribe after a `SelectCharacter` reattach, and a count of connection rows is wrong while a stale row exists. The acknowledged positions of the consumers of the session need neither, and they also carry a consumer from before the upgrade (choice C11).
 
-`buildConsumerConfig` gets one parameter, and a new method of `JetStreamSubscriber` computes it:
+`buildConsumerConfig` gets two parameters, and a new method of `JetStreamSubscriber` computes them:
 
 ```go
 // startSeq is the stream sequence at which a consumer that does not exist starts. Zero means: start by time.
+// metadata is the Metadata of a consumer that does not exist. A consumer that exists keeps its own.
 func buildConsumerConfig(ctx context.Context, js consumerLookup, streamName, consumerName string,
-    filterSubjects []string, minFloor time.Time, startSeq uint64) (jetstream.ConsumerConfig, error)
+    filterSubjects []string, minFloor time.Time, startSeq uint64, metadata map[string]string) (jetstream.ConsumerConfig, error)
 
-// resolveStart applies steps 1 to 4. It returns the start sequence for a consumer to create, or zero.
-func (s *JetStreamSubscriber) resolveStart(ctx context.Context, sessionID string, o SessionOpenOptions) (uint64, error)
+// resolveStart applies steps 1 to 4. It deletes a stale consumer of the key. It returns the start
+// sequence and the metadata for a consumer to create, or zero and nil.
+func (s *JetStreamSubscriber) resolveStart(ctx context.Context, sessionID string, o SessionOpenOptions) (uint64, map[string]string, error)
 ```
 
-The callers of `buildConsumerConfig` (`rg -n "buildConsumerConfig\(" --type go`): `OpenSession` and `SetFilters` in `internal/eventbus/subscriber.go`, and five calls in `internal/eventbus/subscriber_consumer_config_test.go`. `SetFilters` passes zero. A lookup error other than not-found in `resolveStart` returns `EVENTBUS_CONSUMER_LOOKUP_FAILED`, as the existing lookup does.
+The callers of `buildConsumerConfig` (`rg -n "buildConsumerConfig\(" --type go`): `OpenSession` and `SetFilters` in `internal/eventbus/subscriber.go`, and five calls in `internal/eventbus/subscriber_consumer_config_test.go`. `SetFilters` passes zero and nil. A lookup error other than not-found in `resolveStart` returns `EVENTBUS_CONSUMER_LOOKUP_FAILED`, as the existing lookup does.
 
 ### D3: Core keeps a resume key exclusive among the connections of a session
 
 Migration `internal/store/migrations/000058_session_connection_resume_key.sql` adds the column `resume_key TEXT` to `session_connections` and the unique index `session_connections_resume_key_uq` on `(session_id, resume_key)` for rows with a key. `session.Connection` gets the field `ResumeKey string`, and `PostgresSessionStore.AddConnection` writes it.
 
-`AddConnection` returns the oops code `RESUME_KEY_IN_USE` for a unique violation whose constraint is `session_connections_resume_key_uq`. The new leaf package `internal/pgerr` has `IsUniqueViolation(err error) bool` and `ConstraintName(err error) string`. `dek.IsUniqueViolation` (`internal/eventbus/crypto/dek/store.go`) becomes a call to `pgerr.IsUniqueViolation`, so the check has one definition. That edit is on the surface of the `crypto-reviewer` agent, which reviews it.
+`AddConnection` returns the oops code `RESUME_KEY_IN_USE` for a unique violation whose constraint is `session_connections_resume_key_uq`. The new leaf package `internal/pgerr` has `IsUniqueViolation(err error) bool` and `ConstraintName(err error) string`. The copies of that check in `internal/eventbus/crypto/dek/`, `internal/bootstrap/setting.go` and `internal/auth/` stay as they are. GitHub issue 5267 tracks their move to `internal/pgerr`, because the `dek` edits need the crypto review.
 
 The Subscribe handler, for a request with a connection ID:
 
-1. A presented resume key that `ulid.ParseStrict` rejects ends the stream with `SUBSCRIBE_INVALID_CONNECTION`, the code of an invalid connection ID.
+1. A presented resume key that `ulidgen.ParseCanonical` rejects ends the stream with `SUBSCRIBE_INVALID_CONNECTION`, the code of an invalid connection ID. The check runs before `AddConnection` and before `OpenSession`.
 2. `AddConnection` succeeds: the key in effect is the presented one. With no presented key, it is the connection ID.
 3. `AddConnection` fails with `RESUME_KEY_IN_USE`: the handler mints a key with `ulidgen.New()`, calls `AddConnection` again with it, and opens the bus stream with `ContinuingFrom(<presented key>)`. A failure of the second call returns `SUBSCRIBE_ADD_CONNECTION_FAILED`.
 4. After the registration, the handler sends `CONTROL_SIGNAL_RESUME_KEY` with the key in effect, before the bus stream opens.
@@ -110,9 +126,9 @@ Proto changes in `api/proto/holomush/core/v1/core.proto`: `SubscribeRequest.resu
 
 ### D4: The gateways and the web client
 
-`api/proto/holomush/web/v1/web.proto`: `StreamEventsRequest.resume_key` (`string`, field 3), `ControlSignal.CONTROL_SIGNAL_RESUME_KEY` (value 7) and `ControlFrame.resume_key` (`string`, field 4). The one production site that reads the request is `StreamEvents` in `internal/web/handler.go`.
+`api/proto/holomush/web/v1/web.proto`: `StreamEventsRequest.resume_key` (`string`, field 3), `ControlSignal.CONTROL_SIGNAL_RESUME_KEY` (value 7) and `ControlFrame.resume_key` (`string`, field 6, after `attach_moment_ms` and `scene_id`). The one production site that reads the request is `StreamEvents` in `internal/web/handler.go`.
 
-- Web gateway: If `ulid.ParseStrict` rejects the presented key, `StreamEvents` drops it. `runSubscribeOnce` gets the parameter `resumeKey *string` and sends its value on each Subscribe. The control mapping forwards a core `CONTROL_SIGNAL_RESUME_KEY` frame as the web one, and stores its key in `*resumeKey`, so a re-Subscribe presents the key in effect. The connection ID, `STREAM_OPENED`, `RECONNECTED`, the lease refresh and `Disconnect` do not change.
+- Web gateway: If `ulidgen.ParseCanonical` rejects the presented key, `StreamEvents` drops it. `runSubscribeOnce` gets the parameter `resumeKey *string` and sends its value on each Subscribe. The control mapping forwards a core `CONTROL_SIGNAL_RESUME_KEY` frame as the web one, and stores its key in `*resumeKey`, so a re-Subscribe presents the key in effect. The connection ID, `STREAM_OPENED`, `RECONNECTED`, the lease refresh and `Disconnect` do not change.
 - Telnet gateway: `internal/ulidgen` gets `Derive(parts ...string) ulid.ULID`, the first 16 bytes of the SHA-256 of the parts, each followed by a zero byte. `trySubscribe` sends `ulidgen.Derive(h.sessionID, "telnet").String()` as the resume key on each Subscribe, and keeps its fresh connection ID. The `Handle` loop ignores the new control signal. The gateway boundary allows `internal/ulidgen` in a gateway.
 - Web client: `web/src/lib/resumeKey.ts` has `loadResumeKey(sessionId, surface)`, `saveResumeKey(sessionId, surface, key)` and `clearResumeKeys()`. The key is `holomush-resume:<sessionId>:<surface>` in sessionStorage, and the surface is `terminal` or `workspace`. The terminal page and `altSessions.svelte.ts` pass the stored key to `streamEvents` and save the key of each resume-key frame. `authStore.ts` calls `clearResumeKeys()` where it removes `holomush-session`. A duplicated tab copies sessionStorage, so both tabs present one key, and D3 gives the second tab its own.
 
@@ -131,13 +147,27 @@ Three mechanisms:
   ```
 
   `*eventbus.Subsystem` implements it. At the end of a Subscribe, the handler first removes its connection row, and then calls `sessionStore.Get`. If that returns the code `SESSION_NOT_FOUND`, the handler calls `DeleteSessionConsumer` for its key in effect, with a context that the stream does not cancel. A nil remover skips the step.
-- A deleted session row deletes the consumers that no registered connection reads. `PostgresSessionStore` gets `SetDeleteHook(func(ctx context.Context, sessionID string, liveResumeKeys []string))`. `Delete` and `DeleteByCharacter` run one transaction: `DELETE FROM session_connections WHERE session_id = ... RETURNING resume_key`, and then the DELETE of the session row. After a commit that deleted a session row, they call the hook. `internal/eventbus` gets the function `SessionDeleteHook(remover SessionConsumerRemover) func(context.Context, string, []string)`, which calls `DeleteSessionConsumers` with a 5 second context that the request does not cancel, and logs a failure with the session ID. `cmd/holomush/sub_grpc.go` and the integration test support package (`internal/testsupport/integrationtest/harness.go`) both set it with `SetDeleteHook`. The hook never fails the deletion.
+- A deleted session row deletes the consumers that no registered connection reads. `PostgresSessionStore` gets `SetDeleteHook(func(ctx context.Context, sessionID string, liveResumeKeys []string))`. `Delete` and `DeleteByCharacter` share one transaction helper. It locks the session row first with `SELECT id FROM sessions ... FOR UPDATE` (by the ID, or by the character and the status), which is the lock order of INV-SCENE-27. Then it runs `DELETE FROM session_connections WHERE session_id = ... RETURNING resume_key`, and then the DELETE of the session row. A row with a NULL key, which a connection from before the upgrade has, adds nothing to the list. After a commit that deleted a session row, they call the hook. `internal/eventbus` gets the function `SessionDeleteHook(remover SessionConsumerRemover) func(context.Context, string, []string)`, which calls `DeleteSessionConsumers` with a 5 second context that the request does not cancel, and logs a failure with the session ID. `cmd/holomush/sub_grpc.go` and the integration test support package (`internal/testsupport/integrationtest/harness.go`) both set it with `SetDeleteHook`. The hook never fails the deletion.
 
 The order closes the race between the two: either the transaction sees the row of a stream, so the hook keeps that consumer and the stream deletes it at its end, or the row is gone, so the hook deletes the consumer.
 
-`DeleteSessionConsumers` lists the consumer names of the stream, and deletes each name that equals `session_<sessionID>` or starts with `session_<sessionID>_`, except the names of `keepResumeKeys`. A consumer that is gone already is not an error. A consumer with a registered reader is kept on purpose: a delete under a live reader ends its stream before the session-ended event arrives.
+`DeleteSessionConsumers` reads `sessionConsumerInfos` (D2), and deletes each consumer except the ones of `keepResumeKeys`. It tries each one, and returns the joined errors. A consumer that is gone already is not an error. A consumer with a registered reader is kept on purpose: a delete under a live reader ends its stream before the session-ended event arrives.
 
 The existing hooks `WithDisconnectHook` and `ReaperConfig.OnExpired` do not serve, because they do not run for each deletion of a session row. `DeleteByCharacter` has callers outside them.
+
+A session row that PostgreSQL deletes by the cascade from `player_sessions` runs no hook. A stream of such a session still deletes its own consumer at its end, and the idle expiry removes the rest.
+
+The integration test support package gets what the specs of the tasks need:
+
+```go
+// OpenExtraStream opens one more Subscribe stream on the session, with a fresh connection ID and the given resume key.
+func (s *Session) OpenExtraStream(ctx context.Context, resumeKey string) *ExtraStream
+func (e *ExtraStream) ResumeKey() string // the key of the resume-key frame
+func (e *ExtraStream) WaitForEvent(ctx context.Context, eventType string) *corev1.EventFrame
+func (e *ExtraStream) Close()
+// SessionConsumerNames returns the names of the consumers of one session on the EVENTS stream.
+func (s *Server) SessionConsumerNames(ctx context.Context, sessionID string) []string
+```
 
 ### D6: Invariants and the old contract
 
@@ -153,9 +183,10 @@ Each place that states the consumer name `session_<sessionID>` as the contract:
 ## Risks / Trade-offs
 
 - [A sparse filter] A new consumer starts after the furthest acknowledged position of the session. If the other connections matched no event for a long time, that position is old, and the new connection replays its own events from there. → Never before the scope floor, and never a loss.
-- [Listing consumer names] Step 4 of D2 and `DeleteSessionConsumers` list every consumer name of the stream. → Step 4 runs only for a resume key that has no consumer, and the deletion only at the end of a session.
+- [Listing consumer names] `sessionConsumerInfos` lists every consumer name of the stream, at each open with a resume key and at the end of a session. → One list request for each Subscribe, and none for an event.
+- [A continuing consumer that is gone] The consumer of the presented key then resumes at its own position and delivers again what the continuing consumer showed. → Only after the idle expiry of the continuing consumer, and never a loss.
 - [More consumers] One consumer for each connection, and one more for each reassigned key until its idle expiry. → Bounded by the 1 hour idle expiry and the deletion with the session.
-- [A reload after a duplicated tab] The first tab keeps its key and its consumer, so it resumes. If its consumer was continued and acknowledged nothing since, it starts after the furthest reader of the session. → The web client loads history up to the attach moment.
+- [A reload after a duplicated tab] The first tab keeps its key and its consumer, so it resumes. If its consumer was continued and its acknowledged position did not move, it starts after the furthest reader of the session. → The web client loads history up to the attach moment.
 - [Two telnet clients on one session] Both derive the same key, so the second gets a random key at each Subscribe, and its consumer stays until the idle expiry. → Bounded, and rare.
 - [The upgrade] A core that restarts with the new code finds the consumer `session_<sessionID>` of each live session, and step 4 of D2 continues after its acknowledged position. → No gap. The old consumer is deleted with its session or after its 24 hour idle time.
 - [A half-open telnet socket] The gateway acknowledges events for a client that is gone. → Unchanged from today.
@@ -179,9 +210,11 @@ Each place that states the consumer name `session_<sessionID>` as the contract:
 - `internal/eventbus/subscriber.go`: `WithSessionInactiveThreshold`, `jsConsumerLookupAdapter`, `AckSyncForTest`.
 - `internal/eventbus/eventbustest/embedded.go`: `eventbustest.New`, `AwaitAckedSeq`.
 - `internal/eventbus/subscriber_test.go`: `newTestEnvelope`, `freshSessionID`, `testIdentity`.
-- `internal/eventbus/crypto/dek/store.go`: `IsUniqueViolation`, whose body moves to `internal/pgerr/pgerr.go` (new).
+- `internal/pgerr/pgerr.go` (new), with the check of `dek.IsUniqueViolation` (`internal/eventbus/crypto/dek/store.go`) as its model.
+- `internal/store/session_store.go`: the lock order of `RemoveConnectionAndCount`.
+- `test/integration/session/lifecycle_harness_test.go`: the suite that starts `integrationtest.Start`.
 - `internal/grpc/scope_floor.go`: `maxStreamScopeFloor`.
-- `internal/ulidgen/ulidgen.go`: `New`.
+- `internal/ulidgen/ulidgen.go`: `New`, and the new `ParseCanonical` and `Derive`.
 - `internal/testsupport/integrationtest/session.go`: the Subscribe call with a connection ID.
 - `web/src/lib/stores/authStore.ts`: the sessionStorage pattern.
 - `web/src/lib/resumeKey.ts` (new).
@@ -202,6 +235,8 @@ I4: A consumer name holds only a session ID and a canonical ULID. Enforced: `int
 
 - The client type of web streams: GitHub issue 5266.
 - A history load for telnet.
+- The consumers of a session row that the cascade from `player_sessions` deletes, when no stream reads them: the idle expiry removes them.
+- A stream that outlives its connection row. The lease sweep removes a row only when the gateway stops the lease refresh, and a second Subscribe with the same key then shares the consumer until the first stream ends.
 - A repeat for two telnet clients on one session: if the first client acknowledged events of its own after the second one joined, it can see again what the second one showed.
 - A NATS server whose clock differs from the clock of core, for the start by time of the first consumer of a session: unchanged from today.
 - Whether GitHub issues 4646 and 4942 close: the pull request reports the repeated E2E runs, and the operator decides.
