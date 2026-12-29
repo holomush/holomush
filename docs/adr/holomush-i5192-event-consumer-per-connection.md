@@ -7,7 +7,7 @@
 **Status:** Accepted
 **Decision:** holomush-i5192
 **Deciders:** HoloMUSH Contributors
-**Amends:** holomush-ghpx (the statement that Subscribe creates one durable consumer for each session)
+**Amends:** holomush-ghpx (the statement that Subscribe creates one durable consumer for each session), holomush-85exr (a re-Subscribe now presents a resume key, and core reopens the consumer of that key)
 
 ## Context
 
@@ -33,7 +33,7 @@ The resume key is a ULID that the client keeps. The connection ID stays a fresh 
 
 1. Idle expiry. JetStream removes a consumer that no stream reads for `event_bus.session_consumer_idle_expiry`. The default is one hour, and the value stays below the stream retention.
 2. The end of a stream whose session is gone. The Subscribe handler removes its connection row, and then reads the session. If the session does not exist, it deletes its own consumer.
-3. The deletion of a session row. The session store deletes the session and its connection rows in one transaction, and then calls a hook that deletes each consumer of the session that no registered connection reads.
+3. The deletion of a session row. The session store deletes the session and its connection rows in one transaction. It then calls a hook. The hook deletes each consumer of the session that no registered connection reads.
 
 ### How the number of consumers is bounded
 
