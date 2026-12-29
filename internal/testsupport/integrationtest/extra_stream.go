@@ -125,3 +125,32 @@ func (s *Server) SessionConsumerNames(ctx context.Context, sessionID string) []s
 	}
 	return names
 }
+
+// awaitAckedInterval is the time between two reads of the consumer info in
+// AwaitConsumerAcked.
+const awaitAckedInterval = 5 * time.Millisecond
+
+// AwaitConsumerAcked blocks until the server recorded the acknowledgement of
+// each event that it delivered to the consumer of the resume key, and it
+// delivered at least one. A test calls it before a step that reads the
+// acknowledged position of that consumer. It fails the test at the deadline
+// of ctx.
+func (s *Server) AwaitConsumerAcked(ctx context.Context, sessionID, resumeKey string) {
+	s.t.Helper()
+	name := "session_" + sessionID + "_" + resumeKey
+	for {
+		cons, err := s.bus.JS.Consumer(ctx, eventbus.StreamName, name)
+		if err == nil {
+			info, infoErr := cons.Info(ctx)
+			if infoErr == nil && info.Delivered.Consumer > 0 && info.AckFloor.Consumer == info.Delivered.Consumer {
+				return
+			}
+		}
+		select {
+		case <-ctx.Done():
+			s.t.Fatalf("integrationtest.Server.AwaitConsumerAcked: consumer %s has deliveries without an acknowledgement (err=%v)", name, err)
+			return
+		case <-time.After(awaitAckedInterval):
+		}
+	}
+}

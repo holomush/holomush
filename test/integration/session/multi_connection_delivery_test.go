@@ -55,7 +55,10 @@ var _ = Describe("Two connections on one session", func() {
 		Expect(sess.WaitForEvent(ctx, marker).GetId()).
 			To(Equal(firstTab.WaitForEvent(ctx, marker).GetId()))
 
-		// A duplicated tab presents the key of the first tab.
+		// A duplicated tab presents the key of the first tab. Its consumer
+		// starts after the acknowledged position of the first tab, so that
+		// position must hold event one before the duplicate opens.
+		ts.AwaitConsumerAcked(ctx, sess.SessionID, firstKey)
 		duplicate := sess.OpenExtraStream(ctx, firstKey)
 		Expect(duplicate.ResumeKey()).NotTo(Equal(firstKey),
 			"core must assign another key while the first tab holds its key")
