@@ -330,6 +330,12 @@ const (
 	// encrypted; the ping requires no decryption). Drives workspace unread
 	// badges; lossy by design (clients re-sync via ListMyScenes snapshots).
 	ControlSignal_CONTROL_SIGNAL_SCENE_ACTIVITY ControlSignal = 3
+	// CONTROL_SIGNAL_RESUME_KEY reports the resume key in effect for this
+	// stream. Core sends it before any event, and only for a request that
+	// carried a connection ID. ControlFrame.resume_key holds the key: the
+	// presented one, a new one when the presented key was in use, or the
+	// connection ID when the request carried no key.
+	ControlSignal_CONTROL_SIGNAL_RESUME_KEY ControlSignal = 4
 )
 
 // Enum value maps for ControlSignal.
@@ -339,12 +345,14 @@ var (
 		1: "CONTROL_SIGNAL_REPLAY_COMPLETE",
 		2: "CONTROL_SIGNAL_STREAM_CLOSED",
 		3: "CONTROL_SIGNAL_SCENE_ACTIVITY",
+		4: "CONTROL_SIGNAL_RESUME_KEY",
 	}
 	ControlSignal_value = map[string]int32{
 		"CONTROL_SIGNAL_UNSPECIFIED":     0,
 		"CONTROL_SIGNAL_REPLAY_COMPLETE": 1,
 		"CONTROL_SIGNAL_STREAM_CLOSED":   2,
 		"CONTROL_SIGNAL_SCENE_ACTIVITY":  3,
+		"CONTROL_SIGNAL_RESUME_KEY":      4,
 	}
 )
 
@@ -666,7 +674,16 @@ type SubscribeRequest struct {
 	ConnectionId string `protobuf:"bytes,6,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
 	// client_type describes the connecting client for observability and routing:
 	// "terminal", "telnet", or future client types.
-	ClientType    string `protobuf:"bytes,7,opt,name=client_type,json=clientType,proto3" json:"client_type,omitempty"`
+	ClientType string `protobuf:"bytes,7,opt,name=client_type,json=clientType,proto3" json:"client_type,omitempty"`
+	// resume_key names the durable event consumer that this stream reads. A
+	// client that presents the same key after a reconnect resumes after its
+	// last acknowledged event. It is a ULID in canonical text form, and it is
+	// read only when connection_id is set. Another value is rejected with
+	// SUBSCRIBE_INVALID_CONNECTION. When another registered connection of the
+	// session holds the key, core assigns a new key and reports it in a
+	// CONTROL_SIGNAL_RESUME_KEY frame. Empty means that the connection ID is
+	// the key, so the stream reads a consumer of its own.
+	ResumeKey     string `protobuf:"bytes,8,opt,name=resume_key,json=resumeKey,proto3" json:"resume_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -732,6 +749,13 @@ func (x *SubscribeRequest) GetConnectionId() string {
 func (x *SubscribeRequest) GetClientType() string {
 	if x != nil {
 		return x.ClientType
+	}
+	return ""
+}
+
+func (x *SubscribeRequest) GetResumeKey() string {
+	if x != nil {
+		return x.ResumeKey
 	}
 	return ""
 }
@@ -1425,7 +1449,11 @@ type ControlFrame struct {
 	// scene_id identifies the scene that produced a SCENE_ACTIVITY signal; the
 	// bare scene ULID (not a subject). Set ONLY on
 	// CONTROL_SIGNAL_SCENE_ACTIVITY; clients reading other signals MUST ignore it.
-	SceneId       string `protobuf:"bytes,4,opt,name=scene_id,json=sceneId,proto3" json:"scene_id,omitempty"`
+	SceneId string `protobuf:"bytes,4,opt,name=scene_id,json=sceneId,proto3" json:"scene_id,omitempty"`
+	// resume_key is the resume key in effect for the stream. Set ONLY on
+	// CONTROL_SIGNAL_RESUME_KEY. The client keeps it and presents it on its
+	// next Subscribe.
+	ResumeKey     string `protobuf:"bytes,5,opt,name=resume_key,json=resumeKey,proto3" json:"resume_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1484,6 +1512,13 @@ func (x *ControlFrame) GetAttachMomentMs() int64 {
 func (x *ControlFrame) GetSceneId() string {
 	if x != nil {
 		return x.SceneId
+	}
+	return ""
+}
+
+func (x *ControlFrame) GetResumeKey() string {
+	if x != nil {
+		return x.ResumeKey
 	}
 	return ""
 }
@@ -4248,7 +4283,7 @@ const file_holomush_core_v1_core_proto_rawDesc = "" +
 	"\x15HandleCommandResponse\x122\n" +
 	"\x04meta\x18\x01 \x01(\v2\x1e.holomush.core.v1.ResponseMetaR\x04meta\x12\x18\n" +
 	"\asuccess\x18\x02 \x01(\bR\asuccess\x12\x14\n" +
-	"\x05error\x18\x04 \x01(\tR\x05errorJ\x04\b\x03\x10\x04\"\x85\x02\n" +
+	"\x05error\x18\x04 \x01(\tR\x05errorJ\x04\b\x03\x10\x04\"\xa4\x02\n" +
 	"\x10SubscribeRequest\x121\n" +
 	"\x04meta\x18\x01 \x01(\v2\x1d.holomush.core.v1.RequestMetaR\x04meta\x12\x1d\n" +
 	"\n" +
@@ -4256,7 +4291,9 @@ const file_holomush_core_v1_core_proto_rawDesc = "" +
 	"\x14player_session_token\x18\x05 \x01(\tR\x12playerSessionToken\x12#\n" +
 	"\rconnection_id\x18\x06 \x01(\tR\fconnectionId\x12\x1f\n" +
 	"\vclient_type\x18\a \x01(\tR\n" +
-	"clientTypeJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\astreamsR\x12replay_from_cursor\"\xab\x03\n" +
+	"clientType\x12\x1d\n" +
+	"\n" +
+	"resume_key\x18\b \x01(\tR\tresumeKeyJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\astreamsR\x12replay_from_cursor\"\xab\x03\n" +
 	"\n" +
 	"EventFrame\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
@@ -4315,12 +4352,14 @@ const file_holomush_core_v1_core_proto_rawDesc = "" +
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\rdisplayTarget\x12,\n" +
 	"\rsource_plugin\x18\x05 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\fsourcePlugin\x12;\n" +
 	"\x15source_plugin_version\x18\x06 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x13sourcePluginVersion:\x8d\x01\xbaH\x89\x01\x1a\x86\x01\n" +
-	",rendering_metadata.label_required_for_speech\x12)label must be set when format is 'speech'\x1a+this.format != 'speech' || this.label != ''\"\xa6\x01\n" +
+	",rendering_metadata.label_required_for_speech\x12)label must be set when format is 'speech'\x1a+this.format != 'speech' || this.label != ''\"\xc5\x01\n" +
 	"\fControlFrame\x127\n" +
 	"\x06signal\x18\x01 \x01(\x0e2\x1f.holomush.core.v1.ControlSignalR\x06signal\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12(\n" +
 	"\x10attach_moment_ms\x18\x03 \x01(\x03R\x0eattachMomentMs\x12\x19\n" +
-	"\bscene_id\x18\x04 \x01(\tR\asceneId\"\x8e\x01\n" +
+	"\bscene_id\x18\x04 \x01(\tR\asceneId\x12\x1d\n" +
+	"\n" +
+	"resume_key\x18\x05 \x01(\tR\tresumeKey\"\x8e\x01\n" +
 	"\x11SubscribeResponse\x124\n" +
 	"\x05event\x18\x01 \x01(\v2\x1c.holomush.core.v1.EventFrameH\x00R\x05event\x12:\n" +
 	"\acontrol\x18\x02 \x01(\v2\x1e.holomush.core.v1.ControlFrameH\x00R\acontrolB\a\n" +
@@ -4534,12 +4573,13 @@ const file_holomush_core_v1_core_proto_rawDesc = "" +
 	"\x1aPRESENCE_STATE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15PRESENCE_STATE_ACTIVE\x10\x01\x12\x1b\n" +
 	"\x17PRESENCE_STATE_DETACHED\x10\x02\x12\x1b\n" +
-	"\x17PRESENCE_STATE_INACTIVE\x10\x03*\x98\x01\n" +
+	"\x17PRESENCE_STATE_INACTIVE\x10\x03*\xb7\x01\n" +
 	"\rControlSignal\x12\x1e\n" +
 	"\x1aCONTROL_SIGNAL_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eCONTROL_SIGNAL_REPLAY_COMPLETE\x10\x01\x12 \n" +
 	"\x1cCONTROL_SIGNAL_STREAM_CLOSED\x10\x02\x12!\n" +
-	"\x1dCONTROL_SIGNAL_SCENE_ACTIVITY\x10\x032\xad\x13\n" +
+	"\x1dCONTROL_SIGNAL_SCENE_ACTIVITY\x10\x03\x12\x1d\n" +
+	"\x19CONTROL_SIGNAL_RESUME_KEY\x10\x042\xad\x13\n" +
 	"\vCoreService\x12`\n" +
 	"\rHandleCommand\x12&.holomush.core.v1.HandleCommandRequest\x1a'.holomush.core.v1.HandleCommandResponse\x12V\n" +
 	"\tSubscribe\x12\".holomush.core.v1.SubscribeRequest\x1a#.holomush.core.v1.SubscribeResponse0\x01\x12W\n" +

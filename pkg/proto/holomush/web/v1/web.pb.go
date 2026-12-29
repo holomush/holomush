@@ -142,6 +142,12 @@ const (
 	// Carries scene_id only — no event content. Drives workspace unread badges;
 	// lossy by design (clients re-sync via ListMyScenes snapshots).
 	ControlSignal_CONTROL_SIGNAL_SCENE_ACTIVITY ControlSignal = 6
+	// CONTROL_SIGNAL_RESUME_KEY reports the resume key in effect for this
+	// stream. The gateway forwards it from core before any event, and again
+	// after each reconnect to core. ControlFrame.resume_key holds the key. It
+	// differs from the presented key when another stream of the session held
+	// that key.
+	ControlSignal_CONTROL_SIGNAL_RESUME_KEY ControlSignal = 7
 )
 
 // Enum value maps for ControlSignal.
@@ -154,6 +160,7 @@ var (
 		4: "CONTROL_SIGNAL_RECONNECTING",
 		5: "CONTROL_SIGNAL_RECONNECTED",
 		6: "CONTROL_SIGNAL_SCENE_ACTIVITY",
+		7: "CONTROL_SIGNAL_RESUME_KEY",
 	}
 	ControlSignal_value = map[string]int32{
 		"CONTROL_SIGNAL_UNSPECIFIED":     0,
@@ -163,6 +170,7 @@ var (
 		"CONTROL_SIGNAL_RECONNECTING":    4,
 		"CONTROL_SIGNAL_RECONNECTED":     5,
 		"CONTROL_SIGNAL_SCENE_ACTIVITY":  6,
+		"CONTROL_SIGNAL_RESUME_KEY":      7,
 	}
 )
 
@@ -346,7 +354,11 @@ type ControlFrame struct {
 	// scene_id identifies the scene that produced a SCENE_ACTIVITY signal;
 	// the bare scene ULID (not a subject). Set ONLY on
 	// CONTROL_SIGNAL_SCENE_ACTIVITY; clients reading other signals MUST ignore it.
-	SceneId       string `protobuf:"bytes,5,opt,name=scene_id,json=sceneId,proto3" json:"scene_id,omitempty"`
+	SceneId string `protobuf:"bytes,5,opt,name=scene_id,json=sceneId,proto3" json:"scene_id,omitempty"`
+	// resume_key is the resume key in effect for the stream. Set ONLY on
+	// CONTROL_SIGNAL_RESUME_KEY. The client stores it and presents it in
+	// StreamEventsRequest.resume_key on its next open of the same surface.
+	ResumeKey     string `protobuf:"bytes,6,opt,name=resume_key,json=resumeKey,proto3" json:"resume_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -412,6 +424,13 @@ func (x *ControlFrame) GetAttachMomentMs() int64 {
 func (x *ControlFrame) GetSceneId() string {
 	if x != nil {
 		return x.SceneId
+	}
+	return ""
+}
+
+func (x *ControlFrame) GetResumeKey() string {
+	if x != nil {
+		return x.ResumeKey
 	}
 	return ""
 }
@@ -560,7 +579,13 @@ func (x *SendCommandResponse) GetErrorMessage() string {
 type StreamEventsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// session_id identifies the in-game session whose event stream to attach.
-	SessionId     string `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	SessionId string `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// resume_key names the durable event consumer of this stream. A client that
+	// presents the same key after a reload resumes after its last acknowledged
+	// event. It is a ULID in canonical text form, and the gateway passes it to
+	// core unchanged. The gateway drops another value. With no key, core uses
+	// the connection ID of the stream as the key.
+	ResumeKey     string `protobuf:"bytes,3,opt,name=resume_key,json=resumeKey,proto3" json:"resume_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -598,6 +623,13 @@ func (*StreamEventsRequest) Descriptor() ([]byte, []int) {
 func (x *StreamEventsRequest) GetSessionId() string {
 	if x != nil {
 		return x.SessionId
+	}
+	return ""
+}
+
+func (x *StreamEventsRequest) GetResumeKey() string {
+	if x != nil {
+		return x.ResumeKey
 	}
 	return ""
 }
@@ -8425,13 +8457,15 @@ var File_holomush_web_v1_web_proto protoreflect.FileDescriptor
 
 const file_holomush_web_v1_web_proto_rawDesc = "" +
 	"\n" +
-	"\x19holomush/web/v1/web.proto\x12\x0fholomush.web.v1\x1a\x1bbuf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a)holomush/adminportal/v1/adminportal.proto\x1a1holomush/characteraccess/v1/characteraccess.proto\x1a\x1dholomush/scene/v1/scene.proto\"\xca\x01\n" +
+	"\x19holomush/web/v1/web.proto\x12\x0fholomush.web.v1\x1a\x1bbuf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a)holomush/adminportal/v1/adminportal.proto\x1a1holomush/characteraccess/v1/characteraccess.proto\x1a\x1dholomush/scene/v1/scene.proto\"\xe9\x01\n" +
 	"\fControlFrame\x126\n" +
 	"\x06signal\x18\x01 \x01(\x0e2\x1e.holomush.web.v1.ControlSignalR\x06signal\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12#\n" +
 	"\rconnection_id\x18\x03 \x01(\tR\fconnectionId\x12(\n" +
 	"\x10attach_moment_ms\x18\x04 \x01(\x03R\x0eattachMomentMs\x12\x19\n" +
-	"\bscene_id\x18\x05 \x01(\tR\asceneId\"l\n" +
+	"\bscene_id\x18\x05 \x01(\tR\asceneId\x12\x1d\n" +
+	"\n" +
+	"resume_key\x18\x06 \x01(\tR\tresumeKey\"l\n" +
 	"\x12SendCommandRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x12\n" +
@@ -8440,10 +8474,12 @@ const file_holomush_web_v1_web_proto_rawDesc = "" +
 	"\x13SendCommandResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x16\n" +
 	"\x06output\x18\x02 \x01(\tR\x06output\x12#\n" +
-	"\rerror_message\x18\x03 \x01(\tR\ferrorMessage\"N\n" +
+	"\rerror_message\x18\x03 \x01(\tR\ferrorMessage\"m\n" +
 	"\x13StreamEventsRequest\x12\x1d\n" +
 	"\n" +
-	"session_id\x18\x01 \x01(\tR\tsessionIdJ\x04\b\x02\x10\x03R\x12replay_from_cursor\"\xe4\x02\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
+	"\n" +
+	"resume_key\x18\x03 \x01(\tR\tresumeKeyJ\x04\b\x02\x10\x03R\x12replay_from_cursor\"\xe4\x02\n" +
 	"\tGameEvent\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x1a\n" +
 	"\bcategory\x18\x02 \x01(\tR\bcategory\x12\x16\n" +
@@ -8986,7 +9022,7 @@ const file_holomush_web_v1_web_proto_rawDesc = "" +
 	"\x16EVENT_CHANNEL_TERMINAL\x10\x01\x12\x17\n" +
 	"\x13EVENT_CHANNEL_STATE\x10\x02\x12\x16\n" +
 	"\x12EVENT_CHANNEL_BOTH\x10\x03\x12\x1c\n" +
-	"\x18EVENT_CHANNEL_AUDIT_ONLY\x10\x04*\xfb\x01\n" +
+	"\x18EVENT_CHANNEL_AUDIT_ONLY\x10\x04*\x9a\x02\n" +
 	"\rControlSignal\x12\x1e\n" +
 	"\x1aCONTROL_SIGNAL_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eCONTROL_SIGNAL_REPLAY_COMPLETE\x10\x01\x12 \n" +
@@ -8994,7 +9030,8 @@ const file_holomush_web_v1_web_proto_rawDesc = "" +
 	"\x1cCONTROL_SIGNAL_STREAM_OPENED\x10\x03\x12\x1f\n" +
 	"\x1bCONTROL_SIGNAL_RECONNECTING\x10\x04\x12\x1e\n" +
 	"\x1aCONTROL_SIGNAL_RECONNECTED\x10\x05\x12!\n" +
-	"\x1dCONTROL_SIGNAL_SCENE_ACTIVITY\x10\x06*}\n" +
+	"\x1dCONTROL_SIGNAL_SCENE_ACTIVITY\x10\x06\x12\x1d\n" +
+	"\x19CONTROL_SIGNAL_RESUME_KEY\x10\a*}\n" +
 	"\x12WebPresenceContext\x12$\n" +
 	" WEB_PRESENCE_CONTEXT_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dWEB_PRESENCE_CONTEXT_LOCATION\x10\x01\x12\x1e\n" +

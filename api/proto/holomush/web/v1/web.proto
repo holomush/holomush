@@ -77,6 +77,12 @@ enum ControlSignal {
   // Carries scene_id only — no event content. Drives workspace unread badges;
   // lossy by design (clients re-sync via ListMyScenes snapshots).
   CONTROL_SIGNAL_SCENE_ACTIVITY = 6;
+  // CONTROL_SIGNAL_RESUME_KEY reports the resume key in effect for this
+  // stream. The gateway forwards it from core before any event, and again
+  // after each reconnect to core. ControlFrame.resume_key holds the key. It
+  // differs from the presented key when another stream of the session held
+  // that key.
+  CONTROL_SIGNAL_RESUME_KEY = 7;
 }
 
 // ControlFrame is the out-of-band stream-lifecycle message carried in the
@@ -111,6 +117,10 @@ message ControlFrame {
   // the bare scene ULID (not a subject). Set ONLY on
   // CONTROL_SIGNAL_SCENE_ACTIVITY; clients reading other signals MUST ignore it.
   string scene_id = 5;
+  // resume_key is the resume key in effect for the stream. Set ONLY on
+  // CONTROL_SIGNAL_RESUME_KEY. The client stores it and presents it in
+  // StreamEventsRequest.resume_key on its next open of the same surface.
+  string resume_key = 6;
 }
 
 // WebService is the ConnectRPC surface the SvelteKit web client speaks to. Per
@@ -487,6 +497,12 @@ message StreamEventsRequest {
   // Field 2 (replay_from_cursor) removed — server chooses replay policy.
   reserved 2;
   reserved "replay_from_cursor";
+  // resume_key names the durable event consumer of this stream. A client that
+  // presents the same key after a reload resumes after its last acknowledged
+  // event. It is a ULID in canonical text form, and the gateway passes it to
+  // core unchanged. The gateway drops another value. With no key, core uses
+  // the connection ID of the stream as the key.
+  string resume_key = 3;
 }
 
 // GameEvent is the web-facing rendering of a single core EventFrame, flattened

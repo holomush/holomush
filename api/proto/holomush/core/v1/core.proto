@@ -253,6 +253,16 @@ message SubscribeRequest {
   // client_type describes the connecting client for observability and routing:
   // "terminal", "telnet", or future client types.
   string client_type = 7;
+
+  // resume_key names the durable event consumer that this stream reads. A
+  // client that presents the same key after a reconnect resumes after its
+  // last acknowledged event. It is a ULID in canonical text form, and it is
+  // read only when connection_id is set. Another value is rejected with
+  // SUBSCRIBE_INVALID_CONNECTION. When another registered connection of the
+  // session holds the key, core assigns a new key and reports it in a
+  // CONTROL_SIGNAL_RESUME_KEY frame. Empty means that the connection ID is
+  // the key, so the stream reads a consumer of its own.
+  string resume_key = 8;
 }
 
 // EventFrame is one delivered game event. The same shape is produced by both
@@ -563,6 +573,13 @@ enum ControlSignal {
   // encrypted; the ping requires no decryption). Drives workspace unread
   // badges; lossy by design (clients re-sync via ListMyScenes snapshots).
   CONTROL_SIGNAL_SCENE_ACTIVITY = 3;
+
+  // CONTROL_SIGNAL_RESUME_KEY reports the resume key in effect for this
+  // stream. Core sends it before any event, and only for a request that
+  // carried a connection ID. ControlFrame.resume_key holds the key: the
+  // presented one, a new one when the presented key was in use, or the
+  // connection ID when the request carried no key.
+  CONTROL_SIGNAL_RESUME_KEY = 4;
 }
 
 // ControlFrame is a non-event control message delivered on the Subscribe stream.
@@ -587,6 +604,11 @@ message ControlFrame {
   // bare scene ULID (not a subject). Set ONLY on
   // CONTROL_SIGNAL_SCENE_ACTIVITY; clients reading other signals MUST ignore it.
   string scene_id = 4;
+
+  // resume_key is the resume key in effect for the stream. Set ONLY on
+  // CONTROL_SIGNAL_RESUME_KEY. The client keeps it and presents it on its
+  // next Subscribe.
+  string resume_key = 5;
 }
 
 // SubscribeResponse is one item on the Subscribe stream: either a game event or
