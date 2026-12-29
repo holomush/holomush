@@ -96,26 +96,34 @@ func (s *JetStreamSubscriber) resolveStart(
 		return 0, nil, false, err
 	}
 	ownName := sessionConsumerName(sessionID, o.ResumeKey)
-	fromName := sessionConsumerName(sessionID, o.ContinueFrom)
+	plainName := sessionConsumerName(sessionID, "")
+	fromName := ""
+	if o.ContinueFrom != "" {
+		fromName = sessionConsumerName(sessionID, o.ContinueFrom)
+	}
 	var own, from *jetstream.ConsumerInfo
 	var furthest uint64
-	others := make([]*jetstream.ConsumerInfo, 0, len(infos))
+	// keyed holds the other consumers with a resume key. The limit counts
+	// only those.
+	keyed := make([]*jetstream.ConsumerInfo, 0, len(infos))
 	for _, info := range infos {
 		furthest = max(furthest, info.AckFloor.Stream)
-		if info.Name == ownName {
+		switch info.Name {
+		case ownName:
 			own = info
 			continue
-		}
-		others = append(others, info)
-		if info.Name == fromName && o.ContinueFrom != "" {
+		case fromName:
 			from = info
+		}
+		if info.Name != plainName {
+			keyed = append(keyed, info)
 		}
 	}
 	if own != nil && !continuationNames(infos, o.ResumeKey, own) {
 		return 0, nil, false, nil
 	}
 	// The open creates a consumer.
-	if roomErr := s.makeRoom(ctx, sessionID, others, fromName); roomErr != nil {
+	if roomErr := s.makeRoom(ctx, sessionID, keyed, fromName, o.LiveKeys); roomErr != nil {
 		return 0, nil, false, roomErr
 	}
 
@@ -153,6 +161,8 @@ func (s *JetStreamSubscriber) confirmWithinLimit(ctx context.Context, sessionID,
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), consumerLimitCheckTimeout)
 	defer cancel()
 	_, names, countErr := s.sessionConsumerNames(ctx, sessionID)
+	// The consumer without a resume key is outside the limit.
+	names = slices.DeleteFunc(names, func(n string) bool { return n == sessionConsumerName(sessionID, "") })
 	if countErr == nil && len(names) <= s.consumerLimit {
 		return nil
 	}
@@ -191,29 +201,52 @@ func ConfirmWithinLimitForTest(ctx context.Context, sub Subscriber, sessionID, r
 	return s.confirmWithinLimit(ctx, sessionID, sessionConsumerName(sessionID, resumeKey))
 }
 
-// makeRoom keeps a session below its consumer limit before an open creates a
-// consumer. others are the consumers of the session without the one to
-// create. An idle consumer has no waiting pull request, so no stream reads
-// it. makeRoom deletes idle consumers, the one that was active longest ago
+// makeRoom keeps a session at its consumer limit before an open creates a
+// consumer. keyed are the consumers of the session with a resume key,
+// without the one to create. The consumer without a resume key is outside
+// the limit: makeRoom does not count it and does not delete it.
+//
+// A consumer is idle when no pull request waits on it and no registered
+// connection holds its resume key. The count of waiting pull requests alone
+// is not enough, because it is zero for a live stream between two pull
+// requests. liveKeys gives the keys of the registered connections. A caller
+// registers its connection before it opens and removes it after its stream
+// ends, so each live stream has its key there. makeRoom reads the keys
+// after the caller listed the consumers.
+//
+// makeRoom deletes idle consumers, the one that was active longest ago
 // first, and never the one named keep. It fails with
 // EVENTBUS_SESSION_CONSUMER_LIMIT when too few consumers are idle.
 func (s *JetStreamSubscriber) makeRoom(
-	ctx context.Context, sessionID string, others []*jetstream.ConsumerInfo, keep string,
+	ctx context.Context, sessionID string, keyed []*jetstream.ConsumerInfo, keep string,
+	liveKeys func(ctx context.Context) ([]string, error),
 ) error {
-	excess := len(others) - s.consumerLimit + 1
+	excess := len(keyed) - s.consumerLimit + 1
 	if excess <= 0 {
 		return nil
 	}
-	idle := make([]*jetstream.ConsumerInfo, 0, len(others))
-	for _, info := range others {
-		if info.NumWaiting == 0 && info.Name != keep {
+	live := map[string]bool{}
+	if liveKeys != nil {
+		keys, err := liveKeys(ctx)
+		if err != nil {
+			return oops.Code("EVENTBUS_SESSION_CONSUMER_FAILED").
+				With("session_id", sessionID).Wrap(err)
+		}
+		for _, key := range keys {
+			live[sessionConsumerName(sessionID, key)] = true
+		}
+	}
+	idle := make([]*jetstream.ConsumerInfo, 0, len(keyed))
+	for _, info := range keyed {
+		if info.NumWaiting == 0 && info.Name != keep && !live[info.Name] {
 			idle = append(idle, info)
 		}
 	}
 	if len(idle) < excess {
 		return oops.Code("EVENTBUS_SESSION_CONSUMER_LIMIT").
 			With("session_id", sessionID).With("limit", s.consumerLimit).
-			Errorf("the session has %d event consumers, and a stream reads each of them", len(others))
+			Errorf("the session has %d event consumers with a resume key, and %d of them can make room",
+				len(keyed), len(idle))
 	}
 	slices.SortFunc(idle, func(a, b *jetstream.ConsumerInfo) int {
 		return lastActive(a).Compare(lastActive(b))

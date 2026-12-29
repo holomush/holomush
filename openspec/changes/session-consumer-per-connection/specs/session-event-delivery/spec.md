@@ -164,6 +164,11 @@ When a web client opens an event stream, it SHALL present the resume key that th
 - **WHEN** one tab holds a terminal stream and a workspace stream of the same session
 - **THEN** each of the two surfaces keeps and presents its own resume key
 
+#### Scenario: The end of one session in a tab with two
+
+- **WHEN** a browser tab holds a terminal key for one session and a workspace key for another session, and the first session ends
+- **THEN** the tab no longer holds the terminal key, and it still holds the workspace key of the other session
+
 #### Scenario: A resume key that is not a ULID
 
 - **WHEN** a web client presents a resume key that is not a canonical ULID
@@ -198,6 +203,11 @@ When the session store deletes a session row, core SHALL delete every consumer o
 - **WHEN** the event bus is configured with an idle expiry of 7 minutes and opens a session consumer
 - **THEN** the inactive threshold of the consumer is 7 minutes
 
+#### Scenario: A stream without a connection ID
+
+- **WHEN** a Subscribe stream with no connection ID ends, and its session row no longer exists
+- **THEN** core deletes the consumer `session_<sessionID>`
+
 #### Scenario: A consumer deletion fails
 
 - **WHEN** the session store deletes a session row, and the deletion of one of its two consumers fails
@@ -210,22 +220,37 @@ When the session store deletes a session row, core SHALL delete every consumer o
 
 ### Requirement: A session has a consumer limit
 
-The event bus SHALL keep the consumers of one session at or below the limit of the setting `event_bus.session_consumer_limit`, whose default is 16. When an open creates a consumer at the limit, the event bus SHALL first delete the idle consumer that was active longest ago. A consumer is idle when no stream reads it. When no consumer is idle, the open SHALL fail with the code `EVENTBUS_SESSION_CONSUMER_LIMIT`. A reopen SHALL delete no consumer.
+A session SHALL have at most `event_bus.session_consumer_limit` consumers with a resume key. An open that creates a consumer at the limit SHALL first delete the idle consumer that was active longest ago. A consumer is idle when no registered connection holds its resume key and no pull request waits on it. With no idle consumer, the open SHALL fail with the code `EVENTBUS_SESSION_CONSUMER_LIMIT`. A reopen SHALL delete no consumer.
 
 #### Scenario: An idle consumer makes room
 
-- **WHEN** the limit is 3, a session has one consumer with a reader and two idle consumers, and a stream opens with a new resume key
-- **THEN** the idle consumer that was active longest ago no longer exists, and the other three consumers exist
+- **WHEN** the limit is 3, a session has three idle consumers, only the first one delivered an event after all three existed, and a stream opens with a new resume key
+- **THEN** the second consumer no longer exists, and the other three consumers exist
 
-#### Scenario: Each consumer has a reader
+#### Scenario: A registered connection holds each key
 
-- **WHEN** the limit is 2, a stream reads each of the two consumers of a session, and a stream opens with a new resume key
+- **WHEN** the limit is 2, a registered connection holds the key of each of the two consumers of a session, and a stream opens with a new resume key
 - **THEN** the open fails with the code `EVENTBUS_SESSION_CONSUMER_LIMIT`, both consumers exist, and no consumer of the new key exists
+
+#### Scenario: A live key with no waiting pull request
+
+- **WHEN** the limit is 2, a session has two consumers with no waiting pull request, a registered connection holds the key of the first one, and a stream opens with a new resume key
+- **THEN** the first consumer exists, the second one no longer exists, and the consumer of the new key exists
+
+#### Scenario: The lookup of the live keys fails
+
+- **WHEN** the limit is 1, a session has one idle consumer, the lookup of the registered connections fails, and a stream opens with a new resume key
+- **THEN** the open fails with the code `EVENTBUS_SESSION_CONSUMER_FAILED`, the consumer exists, and no consumer of the new key exists
+
+#### Scenario: The consumer without a resume key
+
+- **WHEN** the limit is 1, a session has the consumer `session_<sessionID>`, and two streams open one after the other, each with a new resume key
+- **THEN** both opens succeed, the consumer of the first key no longer exists, and the consumer `session_<sessionID>` exists
 
 #### Scenario: A reopen at the limit
 
-- **WHEN** the limit is 2, a session has two idle consumers, and a stream opens with the resume key of the first one
-- **THEN** both consumers exist
+- **WHEN** the limit is 2, a session has two idle consumers, and a stream opens with the resume key of the second one
+- **THEN** both consumers exist, and the creation time of the first one is unchanged
 
 #### Scenario: Another session at the limit
 
@@ -234,15 +259,20 @@ The event bus SHALL keep the consumers of one session at or below the limit of t
 
 #### Scenario: Opens at the same time
 
-- **WHEN** the limit is 2, three opens with new resume keys each created a consumer on one session, and one of them counts the consumers after its creation
-- **THEN** that open fails with the code `EVENTBUS_SESSION_CONSUMER_LIMIT`, its consumer no longer exists, and the other two consumers exist
+- **WHEN** the limit is 1, and another open creates a consumer on the session while an open with a new resume key creates its own
+- **THEN** that open fails with the code `EVENTBUS_SESSION_CONSUMER_LIMIT`, and its consumer no longer exists
 
 #### Scenario: The caller cancels after the creation
 
-- **WHEN** the limit is 1, two opens each created a consumer on one session, and the second one counts the consumers with a cancelled context
-- **THEN** that open fails with the code `EVENTBUS_SESSION_CONSUMER_LIMIT`, its consumer no longer exists, and the first consumer exists
+- **WHEN** the limit is 1, another open creates a consumer on the session while an open with a new resume key creates its own, and the caller of that open cancels its context
+- **THEN** that open fails with the code `EVENTBUS_SESSION_CONSUMER_LIMIT`, and its consumer no longer exists
+
+#### Scenario: The creation returns an error
+
+- **WHEN** the creation of a consumer returns an error after the server applied it
+- **THEN** the open fails with the code `EVENTBUS_SESSION_CONSUMER_FAILED`, and the consumer no longer exists
 
 #### Scenario: Limit default and setting
 
 - **WHEN** the event bus configuration gives no consumer limit
-- **THEN** the limit is 16, and a configured limit of 1 makes the second open with a new key fail while a stream reads the first consumer
+- **THEN** the limit is 16, and a configured limit of 1 makes the second open with a new key fail while a registered connection holds the first key

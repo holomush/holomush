@@ -418,13 +418,15 @@ func TestSubsystemSubscriberUsesTheConfiguredConsumerLimit(t *testing.T) {
 	t.Cleanup(func() { _ = bus.Stop(context.Background()) })
 	sessionID := freshSessionID()
 	filters := []eventbus.Subject{eventbus.Subject("events.main.a.b")}
+	firstKey := freshSessionID()
 	first, err := bus.Subscriber().OpenSession(ctx, sessionID, testIdentity(), filters, time.Time{},
-		eventbus.WithResumeKey(freshSessionID()))
+		eventbus.WithResumeKey(firstKey))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = first.Close() })
 
 	_, err = bus.Subscriber().OpenSession(ctx, sessionID, testIdentity(), filters, time.Time{},
-		eventbus.WithResumeKey(freshSessionID()))
+		eventbus.WithResumeKey(freshSessionID()),
+		eventbus.WithLiveKeys(func(context.Context) ([]string, error) { return []string{firstKey}, nil }))
 
 	errutil.AssertErrorCode(t, err, "EVENTBUS_SESSION_CONSUMER_LIMIT")
 }

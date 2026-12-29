@@ -61,6 +61,31 @@ func TestPostgresListConnectionsBySession(t *testing.T) {
 	assert.Len(t, conns, 2)
 }
 
+func TestListConnectionsBySessionReturnsTheResumeKeyOfEachConnection(t *testing.T) {
+	t.Parallel()
+	pool := freshMigratedPool(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	s := store.NewPostgresSessionStore(pool)
+	sessionID := "sess-pg-list-keys"
+	require.NoError(t, s.Set(ctx, sessionID, &session.Info{ID: sessionID, Status: session.StatusActive}))
+	keys := []string{ulid.Make().String(), ulid.Make().String()}
+	for _, key := range keys {
+		require.NoError(t, s.AddConnection(ctx, &session.Connection{
+			ID: ulid.Make(), SessionID: sessionID, ClientType: "terminal", Streams: []string{}, ResumeKey: key,
+		}))
+	}
+
+	conns, err := s.ListConnectionsBySession(ctx, sessionID)
+
+	require.NoError(t, err)
+	got := make([]string, 0, len(conns))
+	for _, conn := range conns {
+		got = append(got, conn.ResumeKey)
+	}
+	assert.ElementsMatch(t, keys, got)
+}
+
 // TestPostgresUpdateSessionConnection_HappyPath exercises the
 // GetConnection + UpdateSessionConnection round-trip: mutator updates
 // both Connection.FocusKey and Info.PresentingFocus inside a single

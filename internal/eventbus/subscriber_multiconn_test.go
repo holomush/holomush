@@ -92,6 +92,19 @@ func (m *multiConn) take(stream eventbus.SessionStream, n int) []string {
 	return got
 }
 
+// createConsumer creates the consumer of the resume key on the session
+// without the event bus, as an open of another process does.
+func (m *multiConn) createConsumer(resumeKey string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), multiConnDeadline)
+	defer cancel()
+	_, err := m.embedded.JS.CreateOrUpdateConsumer(ctx, eventbus.StreamName, jetstream.ConsumerConfig{
+		Durable:        m.consumerName(resumeKey),
+		AckPolicy:      jetstream.AckExplicitPolicy,
+		FilterSubjects: []string{string(multiConnSubject)},
+	})
+	return err
+}
+
 func (m *multiConn) consumerName(resumeKey string) string {
 	if resumeKey == "" {
 		return "session_" + m.sessionID
@@ -269,12 +282,17 @@ func TestNewConsumerStartsAfterTheFurthestReaderOfItsSession(t *testing.T) {
 	})
 }
 
-func TestOpenWithoutAResumeKeyKeepsTheSessionConsumerName(t *testing.T) {
+func TestOpenWithoutAResumeKeyKeepsTheSessionConsumerNameAndItsStart(t *testing.T) {
 	m := newMultiConn(t)
+	keyed := m.open(eventbus.WithResumeKey(freshSessionID()))
+	all := m.publish(multiConnSubject, 3)
+	require.Equal(t, all, m.take(keyed, 3))
 
-	m.open()
+	plain := m.open()
 
 	assert.Equal(t, "session_"+m.sessionID, m.consumerInfo("").Name)
+	assert.Equal(t, all, m.take(plain, 3),
+		"an open without a resume key starts as before, not after the furthest reader of the session")
 }
 
 func TestContinuedConsumerIsReplacedWhenItsAckedPositionIsUnchanged(t *testing.T) {

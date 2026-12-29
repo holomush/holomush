@@ -886,3 +886,34 @@ func topLevelCode(err error) string {
 	code, _ := oopsErr.Code().(string)
 	return code
 }
+
+func TestSubscribeWithoutAConnectionIDDeletesItsConsumerWhenItsSessionIsGone(t *testing.T) {
+	t.Parallel()
+	f := newResumeKeyFixture(t)
+	stream, cancel, errCh := f.subscribe("", "")
+	require.Equal(t, corev1.ControlSignal_CONTROL_SIGNAL_REPLAY_COMPLETE, f.nextFrame(stream).GetControl().GetSignal())
+	require.NoError(t, f.store.Delete(context.Background(), "s1"))
+
+	require.NoError(t, f.finish(cancel, errCh))
+
+	assert.Equal(t, [][2]string{{"s1", ""}}, f.remover.calls())
+}
+
+func TestSubscribeGivesTheBusTheResumeKeysOfTheRegisteredConnections(t *testing.T) {
+	t.Parallel()
+	f := newResumeKeyFixture(t)
+	otherKey, ownKey := ulidgen.New().String(), ulidgen.New().String()
+	require.NoError(t, f.store.AddConnection(context.Background(), &session.Connection{
+		ID: ulidgen.New(), SessionID: "s1", ClientType: "terminal", Streams: []string{}, ResumeKey: otherKey,
+	}))
+	stream, cancel, errCh := f.subscribe(ulidgen.New().String(), ownKey)
+	require.Equal(t, corev1.ControlSignal_CONTROL_SIGNAL_RESUME_KEY, f.nextFrame(stream).GetControl().GetSignal())
+	require.Equal(t, corev1.ControlSignal_CONTROL_SIGNAL_REPLAY_COMPLETE, f.nextFrame(stream).GetControl().GetSignal())
+	require.NotNil(t, f.sub.openOpts.LiveKeys, "the open must carry the lookup of live keys")
+
+	keys, err := f.sub.openOpts.LiveKeys(context.Background())
+
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{otherKey, ownKey}, keys)
+	require.NoError(t, f.finish(cancel, errCh))
+}

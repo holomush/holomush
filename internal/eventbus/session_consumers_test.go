@@ -111,28 +111,34 @@ func limitedConn(t *testing.T, limit int) *multiConn {
 	return m
 }
 
+// liveKeys returns a lookup that reports keys as the resume keys of the
+// registered connections of the session.
+func liveKeys(keys ...string) eventbus.SessionOpenOption {
+	return eventbus.WithLiveKeys(func(context.Context) ([]string, error) { return keys, nil })
+}
+
 func TestOpenAtTheConsumerLimitDeletesTheIdleConsumerThatWasActiveLongestAgo(t *testing.T) {
 	m := limitedConn(t, 3)
 	keys := []string{freshSessionID(), freshSessionID(), freshSessionID(), freshSessionID()}
-	// The first consumer never delivers an event, so its creation is its
-	// last activity. The second one delivers an event after that.
-	require.NoError(t, m.open(eventbus.WithResumeKey(keys[0])).Close())
-	second := m.open(eventbus.WithResumeKey(keys[1]))
-	third := m.open(eventbus.WithResumeKey(keys[2]))
+	// The first consumer has the lowest name and the earliest creation, and
+	// it is the only one that delivers an event after all three exist. So
+	// the second one was active longest ago.
+	first := m.open(eventbus.WithResumeKey(keys[0]))
+	require.NoError(t, m.open(eventbus.WithResumeKey(keys[1])).Close())
+	require.NoError(t, m.open(eventbus.WithResumeKey(keys[2])).Close())
 	m.publish(multiConnSubject, 1)
-	m.take(second, 1)
-	m.take(third, 1)
-	require.NoError(t, second.Close())
+	m.take(first, 1)
+	require.NoError(t, first.Close())
 
-	m.open(eventbus.WithResumeKey(keys[3]))
+	m.open(eventbus.WithResumeKey(keys[3]), liveKeys())
 
-	assert.False(t, consumerExists(t, m, m.sessionID, keys[0]), "the idle consumer that was active longest ago must go")
-	assert.True(t, consumerExists(t, m, m.sessionID, keys[1]), "one deletion makes room, so the other idle consumer must stay")
-	assert.True(t, consumerExists(t, m, m.sessionID, keys[2]))
+	assert.False(t, consumerExists(t, m, m.sessionID, keys[1]), "the idle consumer that was active longest ago must go")
+	assert.True(t, consumerExists(t, m, m.sessionID, keys[0]), "a delivery is activity, so the first consumer must stay")
+	assert.True(t, consumerExists(t, m, m.sessionID, keys[2]), "one deletion makes room, so the other idle consumer must stay")
 	assert.True(t, consumerExists(t, m, m.sessionID, keys[3]))
 }
 
-func TestOpenAtTheConsumerLimitFailsWhenAStreamReadsEachConsumer(t *testing.T) {
+func TestOpenAtTheConsumerLimitFailsWhenARegisteredConnectionHoldsEachKey(t *testing.T) {
 	m := limitedConn(t, 2)
 	keys := []string{freshSessionID(), freshSessionID()}
 	m.open(eventbus.WithResumeKey(keys[0]))
@@ -140,11 +146,44 @@ func TestOpenAtTheConsumerLimitFailsWhenAStreamReadsEachConsumer(t *testing.T) {
 	newKey := freshSessionID()
 
 	_, err := m.sub.OpenSession(context.Background(), m.sessionID, testIdentity(),
-		[]eventbus.Subject{multiConnSubject}, time.Time{}, eventbus.WithResumeKey(newKey))
+		[]eventbus.Subject{multiConnSubject}, time.Time{}, eventbus.WithResumeKey(newKey), liveKeys(keys...))
 
 	errutil.AssertErrorCode(t, err, "EVENTBUS_SESSION_CONSUMER_LIMIT")
 	assert.True(t, consumerExists(t, m, m.sessionID, keys[0]), "a consumer with a reader must stay")
 	assert.True(t, consumerExists(t, m, m.sessionID, keys[1]), "a consumer with a reader must stay")
+	assert.False(t, consumerExists(t, m, m.sessionID, newKey))
+}
+
+func TestOpenAtTheConsumerLimitKeepsAConsumerWithNoWaitingPullWhoseKeyIsLive(t *testing.T) {
+	m := limitedConn(t, 2)
+	keys := []string{freshSessionID(), freshSessionID()}
+	// Neither consumer has a waiting pull request. That is also the state
+	// of a live stream between two pull requests.
+	require.NoError(t, m.open(eventbus.WithResumeKey(keys[0])).Close())
+	require.NoError(t, m.open(eventbus.WithResumeKey(keys[1])).Close())
+	newKey := freshSessionID()
+
+	m.open(eventbus.WithResumeKey(newKey), liveKeys(keys[0]))
+
+	assert.True(t, consumerExists(t, m, m.sessionID, keys[0]),
+		"the key of a registered connection must stay, although it was active longest ago")
+	assert.False(t, consumerExists(t, m, m.sessionID, keys[1]))
+	assert.True(t, consumerExists(t, m, m.sessionID, newKey))
+}
+
+func TestOpenAtTheConsumerLimitFailsWhenTheLookupOfLiveKeysFails(t *testing.T) {
+	m := limitedConn(t, 1)
+	key, newKey := freshSessionID(), freshSessionID()
+	require.NoError(t, m.open(eventbus.WithResumeKey(key)).Close())
+	lookupErr := errors.New("the session store is away")
+
+	_, err := m.sub.OpenSession(context.Background(), m.sessionID, testIdentity(),
+		[]eventbus.Subject{multiConnSubject}, time.Time{}, eventbus.WithResumeKey(newKey),
+		eventbus.WithLiveKeys(func(context.Context) ([]string, error) { return nil, lookupErr }))
+
+	errutil.AssertErrorCode(t, err, "EVENTBUS_SESSION_CONSUMER_FAILED")
+	require.ErrorIs(t, err, lookupErr)
+	assert.True(t, consumerExists(t, m, m.sessionID, key), "an open that cannot tell which keys are live must delete none")
 	assert.False(t, consumerExists(t, m, m.sessionID, newKey))
 }
 
@@ -153,10 +192,98 @@ func TestOpenAtTheConsumerLimitReopensAnExistingConsumer(t *testing.T) {
 	keys := []string{freshSessionID(), freshSessionID()}
 	require.NoError(t, m.open(eventbus.WithResumeKey(keys[0])).Close())
 	require.NoError(t, m.open(eventbus.WithResumeKey(keys[1])).Close())
+	created := m.consumerInfo(keys[0]).Created
 
-	m.open(eventbus.WithResumeKey(keys[0]))
+	m.open(eventbus.WithResumeKey(keys[1]), liveKeys())
 
-	assert.True(t, consumerExists(t, m, m.sessionID, keys[1]), "a reopen creates no consumer, so it must delete none")
+	assert.Equal(t, created, m.consumerInfo(keys[0]).Created,
+		"a reopen creates no consumer, so it must delete none, and none must be made again")
+	assert.True(t, consumerExists(t, m, m.sessionID, keys[1]))
+}
+
+func TestOpenAtTheConsumerLimitLeavesTheConsumerWithoutAResumeKeyOutOfTheCount(t *testing.T) {
+	m := limitedConn(t, 1)
+	require.NoError(t, m.open().Close())
+	keys := []string{freshSessionID(), freshSessionID()}
+
+	require.NoError(t, m.open(eventbus.WithResumeKey(keys[0]), liveKeys()).Close())
+
+	assert.True(t, consumerExists(t, m, m.sessionID, keys[0]), "the consumer without a resume key takes no place")
+
+	m.open(eventbus.WithResumeKey(keys[1]), liveKeys())
+
+	assert.False(t, consumerExists(t, m, m.sessionID, keys[0]))
+	assert.True(t, consumerExists(t, m, m.sessionID, keys[1]))
+	assert.Equal(t, "session_"+m.sessionID, m.consumerInfo("").Name,
+		"an open at the limit must not delete the consumer without a resume key")
+}
+
+// racingJetStream is a JetStream whose creation of a consumer runs after
+// first. A test uses first for what another open does at the same time.
+type racingJetStream struct {
+	jetstream.JetStream
+	afterCreate func(ctx context.Context) error
+}
+
+func (r *racingJetStream) CreateOrUpdateConsumer(
+	ctx context.Context, stream string, cfg jetstream.ConsumerConfig,
+) (jetstream.Consumer, error) {
+	cons, err := r.JetStream.CreateOrUpdateConsumer(ctx, stream, cfg)
+	if err != nil {
+		return nil, err
+	}
+	if afterErr := r.afterCreate(ctx); afterErr != nil {
+		return nil, afterErr
+	}
+	return cons, nil
+}
+
+func TestOpenSessionDeletesTheConsumerItCreated(t *testing.T) {
+	replyLost := errors.New("the reply did not arrive")
+	tests := []struct {
+		name     string
+		after    func(m *multiConn, otherKey string, cancel context.CancelFunc) error
+		wantCode string
+	}{
+		{
+			name: "another open put the session over the limit",
+			after: func(m *multiConn, otherKey string, _ context.CancelFunc) error {
+				return m.createConsumer(otherKey)
+			},
+			wantCode: "EVENTBUS_SESSION_CONSUMER_LIMIT",
+		},
+		{
+			name: "the caller cancelled after another open put the session over the limit",
+			after: func(m *multiConn, otherKey string, cancel context.CancelFunc) error {
+				cancel()
+				return m.createConsumer(otherKey)
+			},
+			wantCode: "EVENTBUS_SESSION_CONSUMER_LIMIT",
+		},
+		{
+			name:     "the creation returned an error after the server applied it",
+			after:    func(*multiConn, string, context.CancelFunc) error { return replyLost },
+			wantCode: "EVENTBUS_SESSION_CONSUMER_FAILED",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := newMultiConn(t)
+			key, otherKey := freshSessionID(), freshSessionID()
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			sub := eventbus.NewJetStreamSubscriber(&racingJetStream{
+				JetStream:   m.embedded.JS,
+				afterCreate: func(context.Context) error { return tt.after(m, otherKey, cancel) },
+			}, eventbus.WithSessionConsumerLimit(1))
+
+			_, err := sub.OpenSession(ctx, m.sessionID, testIdentity(),
+				[]eventbus.Subject{multiConnSubject}, time.Time{}, eventbus.WithResumeKey(key))
+
+			errutil.AssertErrorCode(t, err, tt.wantCode)
+			assert.False(t, consumerExists(t, m, m.sessionID, key), "the open must delete the consumer it created")
+		})
+	}
 }
 
 func TestOpenAtTheConsumerLimitKeepsTheConsumersOfAnotherSession(t *testing.T) {

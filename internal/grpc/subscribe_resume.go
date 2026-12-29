@@ -39,6 +39,25 @@ func isResumeKeyInUse(err error) bool {
 	return ok && oopsErr.Code() == "RESUME_KEY_IN_USE"
 }
 
+// liveResumeKeys gives the event bus the lookup of the resume keys that the
+// registered connections of the session hold. An open at the consumer limit
+// keeps the consumers of those keys.
+func (h *SubscribeHandler) liveResumeKeys(sessionID string) eventbus.SessionOpenOption {
+	return eventbus.WithLiveKeys(func(ctx context.Context) ([]string, error) {
+		conns, err := h.sessionStore.ListConnectionsBySession(ctx, sessionID)
+		if err != nil {
+			return nil, oops.Code("SUBSCRIBE_LIST_CONNECTIONS_FAILED").With("session_id", sessionID).Wrap(err)
+		}
+		keys := make([]string, 0, len(conns))
+		for _, conn := range conns {
+			if conn.ResumeKey != "" {
+				keys = append(keys, conn.ResumeKey)
+			}
+		}
+		return keys, nil
+	})
+}
+
 // deleteConsumerOfGoneSession deletes the event consumer of a stream at its
 // end when the session row is gone. The caller removes its connection row
 // first, so a session deletion either saw that row, and leaves the consumer

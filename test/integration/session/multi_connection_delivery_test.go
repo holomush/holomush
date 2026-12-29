@@ -65,6 +65,12 @@ var _ = Describe("Two connections on one session", func() {
 		second := firstTab.WaitForEvent(ctx, marker)
 		Expect(duplicate.WaitForEvent(ctx, marker).GetId()).To(Equal(second.GetId()))
 		Expect(sess.WaitForEvent(ctx, marker).GetId()).To(Equal(second.GetId()))
+
+		// The end of the duplicate must leave the first tab its consumer.
+		duplicate.Close()
+		emit(sess, "three")
+
+		Expect(firstTab.WaitForEvent(ctx, marker).GetId()).To(Equal(sess.WaitForEvent(ctx, marker).GetId()))
 	})
 
 	It("deletes the consumers of a session that ends and keeps the consumers of another session", func() {

@@ -1383,7 +1383,7 @@ func (s *PostgresSessionStore) ListConnectionsBySession(ctx context.Context, ses
 	// ULIDs scanned as TEXT then ulid.Parse (CRIT-A); player_session_id
 	// omitted (CRIT-B — Connection has no PlayerSessionID field).
 	rows, err := s.pool.Query(ctx, `
-        SELECT id, session_id, client_type, streams, focus_key, connected_at
+        SELECT id, session_id, client_type, streams, focus_key, connected_at, COALESCE(resume_key, '')
         FROM session_connections
         WHERE session_id = $1
     `, sessionID)
@@ -1401,8 +1401,9 @@ func (s *PostgresSessionStore) ListConnectionsBySession(ctx context.Context, ses
 			streams     []string
 			fkJSON      []byte
 			connectedAt pgnanos.Time
+			resumeKey   string
 		)
-		if err := rows.Scan(&idStr, &sid, &ct, &streams, &fkJSON, &connectedAt); err != nil {
+		if err := rows.Scan(&idStr, &sid, &ct, &streams, &fkJSON, &connectedAt, &resumeKey); err != nil {
 			return nil, oops.Code("CONNECTION_SCAN_FAILED").Wrap(err)
 		}
 		id, perr := ulid.Parse(idStr)
@@ -1420,6 +1421,7 @@ func (s *PostgresSessionStore) ListConnectionsBySession(ctx context.Context, ses
 		conn := session.Connection{
 			ID: id, SessionID: sid, ClientType: ct,
 			Streams: streams, FocusKey: fk, ConnectedAt: connectedAt.Time(),
+			ResumeKey: resumeKey,
 		}
 		out = append(out, &conn)
 	}

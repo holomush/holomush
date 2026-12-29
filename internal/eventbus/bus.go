@@ -71,6 +71,10 @@ type SessionOpenOptions struct {
 	// consumer that does not exist yet starts after the acknowledged position
 	// of that one.
 	ContinueFrom string
+	// LiveKeys returns the resume keys that a registered connection of the
+	// session holds. An open at the consumer limit calls it, and it never
+	// deletes the consumer of one of those keys.
+	LiveKeys func(ctx context.Context) ([]string, error)
 }
 
 // SessionOpenOption sets one field of SessionOpenOptions.
@@ -85,6 +89,12 @@ func WithResumeKey(key string) SessionOpenOption {
 // consumer of key.
 func ContinuingFrom(key string) SessionOpenOption {
 	return func(o *SessionOpenOptions) { o.ContinueFrom = key }
+}
+
+// WithLiveKeys sets the lookup of the resume keys that a registered
+// connection of the session holds.
+func WithLiveKeys(lookup func(ctx context.Context) ([]string, error)) SessionOpenOption {
+	return func(o *SessionOpenOptions) { o.LiveKeys = lookup }
 }
 
 // ApplySessionOpenOptions returns the options that opts set. An implementation

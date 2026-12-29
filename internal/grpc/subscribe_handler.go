@@ -357,6 +357,11 @@ func (h *SubscribeHandler) Subscribe(req *corev1.SubscribeRequest, stream grpc.S
 	// a connection_id + client_type. Gate removal uses a fresh context so
 	// stream context cancellation does not abort cleanup.
 	var openOpts []eventbus.SessionOpenOption
+	if req.GetConnectionId() == "" {
+		// A stream without a connection ID reads the consumer without a
+		// resume key, and no connection row records it.
+		defer h.deleteConsumerOfGoneSession(context.WithoutCancel(ctx), req.GetSessionId(), "")
+	}
 	if req.GetConnectionId() != "" {
 		connID, parseErr := ulid.Parse(req.GetConnectionId())
 		if parseErr != nil || req.GetClientType() == "" {
@@ -405,7 +410,7 @@ func (h *SubscribeHandler) Subscribe(req *corev1.SubscribeRequest, stream grpc.S
 				Wrap(addErr)
 		}
 		addSpan.End()
-		openOpts = append(openOpts, eventbus.WithResumeKey(resumeKey))
+		openOpts = append(openOpts, eventbus.WithResumeKey(resumeKey), h.liveResumeKeys(req.GetSessionId()))
 		defer func() {
 			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
 			defer cancel()
