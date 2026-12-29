@@ -380,6 +380,7 @@ invariants.
 | `INV-EVENTBUS-28` | New event subjects MUST use the NATS dot-style form events.<game_id>.<domain>.<entity-id>[.<facet>...]; colon-style is legacy and translated at the EventSink boundary. | `INV-S4` | pending |
 | `INV-EVENTBUS-29` | External-mode boot fails closed: mode:external with an unreachable NATS server, or a provision:false stream-config mismatch, refuses to Start and leaves conn/js nil — no embedded fallback (CLUSTER-01, D-02/D-03). | — | bound |
 | `INV-EVENTBUS-30` | DLQ capture never drops: an audit message exhausting MaxDeliver is Term'd only after a successful DLQ publish; a failed DLQ publish leaves the message un-acked and retained in the source EVENTS stream until StreamMaxAge (not redelivered or auto-retried past the MaxDeliver ceiling), so no audit record is Term'd without a durable capture (CLUSTER-04, D-09). | — | bound |
+| `INV-EVENTBUS-31` | Each connection on a session receives every event that matches its filters: two connections of one session never share a durable consumer, so JetStream gives an event to each of them and not to only one. | — | bound |
 
 ### `INV-CLUSTER`
 

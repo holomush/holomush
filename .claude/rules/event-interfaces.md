@@ -20,9 +20,11 @@ type Publisher interface {
     Publish(ctx context.Context, event Event) error
 }
 
-// Subscriber — used by the gRPC Subscribe handler.
+// Subscriber — used by the gRPC Subscribe handler. Each connection of a
+// session opens its own durable consumer: WithResumeKey names it, and
+// ContinuingFrom names the consumer whose position a new one continues.
 type Subscriber interface {
-    OpenSession(ctx context.Context, sessionID string, identity SessionIdentity, filters []Subject, minFloor time.Time) (SessionStream, error)
+    OpenSession(ctx context.Context, sessionID string, identity SessionIdentity, filters []Subject, minFloor time.Time, opts ...SessionOpenOption) (SessionStream, error)
 }
 
 // HistoryReader — used by the gRPC QueryHistory handler.

@@ -193,6 +193,7 @@ event_bus:
   store_dir: ""           # blank = $XDG_DATA_HOME/holomush/jetstream
   stream_max_age: 720h    # 30-day retention in JetStream
   dupe_window: 30m        # Nats-Msg-Id dedup window
+  session_consumer_idle_expiry: 1h  # JetStream removes a session consumer that no stream reads for this time
   monitor_port: 0         # 0 = disabled; set to expose NATS HTTP monitoring
   prometheus_exporter: true
 ```

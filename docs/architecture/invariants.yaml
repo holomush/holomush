@@ -2904,6 +2904,14 @@ invariants:
       - "internal/eventbus/audit/dlq_capture_integration_test.go"
       - "internal/eventbus/audit/dlq_neverdrop_integration_test.go"
     binding: bound
+  - id: INV-EVENTBUS-31
+    scope: INV-EVENTBUS
+    origin_spec: "openspec/specs/session-event-delivery/spec.md"
+    summary: "Each connection on a session receives every event that matches its filters: two connections of one session never
+      share a durable consumer, so JetStream gives an event to each of them and not to only one."
+    asserted_by:
+      - "internal/eventbus/subscriber_multiconn_test.go"
+    binding: bound
 
   # -- INV-SCENE -- migrated from families P4/P5/P6/FS(+FW)/Y5INX/SH + phase-8 bare INV-N (holomush-hz0v4.14.13).
   # Dense by family: P4-1..13->1..13, P5-1..14->14..27, P6-1..10->28..37, FS-1..8->38..45,
