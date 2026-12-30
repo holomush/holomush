@@ -1,6 +1,6 @@
 # Tasks
 
-Groups 1 to 7 are the first pull request. Group 8 is the second pull request, and it starts after issues 5290 and 5289 close. No task touches the crypto surface. Task 1.6 edits comments of one test file under `internal/access/`, so task 1.7 is the review of the `abac-reviewer` agent.
+Groups 1 to 7 are the first pull request. Group 8 is the second pull request, and it starts after issue 5290 closes. No task touches the crypto surface. Task 1.6 edits comments of one test file under `internal/access/`, so task 1.7 is the review of the `abac-reviewer` agent.
 
 ## 1. Registry and check
 

@@ -277,9 +277,10 @@ This part starts when the tree holds no site that the analyzer reports. Its acce
 - Issue 5290 lists 11 unit sites.
 - Four integration sites, added to issue 5290: `internal/admin/approval/repo_integration_test.go:290`, `test/integration/plugin/lua_resource_limits_integration_test.go:56`, `test/integration/plugin/lua_resource_limits_integration_test.go:69` and `internal/testsupport/integrationtest/harness_smoke_test.go:202`.
 - Four unit sites on a duration from `Sub`, added to issue 5290: `internal/telnet/deadline_reader_test.go:61`, `internal/telnet/gateway_handler_test.go:2759`, `cmd/holomush/gateway_test.go:803` and `cmd/holomush/gateway_test.go:807`. The first two limit how far a deadline is in the future, and the last two limit a backoff gap. All four depend on the wall clock of the runner.
-- The p99 test at `internal/command/alias_test.go:1047`, which the fix of issue 5289 removes.
 
-So this part waits for issue 5290 and issue 5289. Task 8.2 runs the analyzer over the tree first. A report at that point is a site that no issue lists: it goes to a new issue and is fixed before the group goes on.
+The p99 test of the alias cache is gone: pull request 5292 removed it for issue 5289.
+
+So this part waits for issue 5290. Task 8.2 runs the analyzer over the tree first. A report at that point is a site that no issue lists: it goes to a new issue and is fixed before the group goes on.
 
 Alternative: a text search in a shell task. It cannot follow a duration through a variable or a slice, which is the shape that failed in issue 5289.
 
@@ -299,7 +300,7 @@ All rows start `report-only` (D1). Unless a job breaks, the nightly workflow is 
 - [The second lint run compiles the tree a second time and makes `mise run lint:go` slower] → It enables one analyzer only. If the time is a problem, the run moves to a task of its own in the same `lint` group.
 - [`--enable-only` does not accept the name of a module plug-in in the pinned version] → Task 8.3 proves the second run on a planted site. The fallback is a second config file that enables only the analyzer and is passed with `--config`.
 - [The clock skew measure is off by half a round trip] → The round trip is milliseconds and the limit is 5 s.
-- [The local branch for issue 5289 edits two files that this change deletes] → The change that merges second drops those edits. The alias rows of D1 do not depend on that branch.
+- [Pull request 5292 added four alias rows and the package `./internal/command/` to the old benchmark check, which this change deletes] → The four alias rows of D1 hold the same limit, 1000 ns/op, which is the 909 of the old file times its 110%. So the deletion loses no check.
 
 ## Requirement map
 
