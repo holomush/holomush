@@ -125,6 +125,20 @@ joiner's Subscribe stream — the same end-to-end assertion used by the binary
 `dir` is resolved relative to the test package directory (Go runs tests with
 CWD equal to the package directory).
 
+## Run the integration tests
+
+```bash
+mise run test:int                                       # all integration tests
+mise run test:int -- ./internal/store/                  # one package
+mise run test:int -- -run TestName ./internal/store/    # tests that you select
+```
+
+The task runs only the tests in files that need the `integration` build tag.
+`mise run test` runs the other tests. `scripts/integration-test-args.sh` makes
+the selection from the build tags, so a new integration test needs no
+registration. If you pass a `go test` flag, the task does not select tests, and
+your flags decide what runs.
+
 ## Opt into the whole-system plugin tier
 
 The harness supports an opt-in **whole-system** mode that loads all in-tree
