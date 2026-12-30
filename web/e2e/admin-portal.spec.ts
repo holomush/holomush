@@ -56,9 +56,10 @@ async function tapRowOutsideNameCell(page: Page, name: string) {
   // not merely retried.
   //
   // The settle rule is two CONSECUTIVE identical reads. On a slow machine that
-  // costs time, not correctness — the assertions below run against the settled read, so a genuinely wrong overlay still fails. A row
-  // that never settles fails the poll with a message saying so, rather than
-  // failing later somewhere less legible.
+  // costs time, not correctness — the assertions below run against the settled
+  // read, so a genuinely wrong overlay still fails. A row that never settles
+  // fails the poll with a message saying so, rather than failing later somewhere
+  // less legible.
   let previous = '';
   let hit!: { x: number; y: number; tag: string; cls: string };
 
@@ -425,7 +426,7 @@ test.describe('admin portal — the band boundaries', () => {
    * Both measured columns carry `transition: width 180ms ease`
    * (SectionRail.svelte, admin/+layout.svelte). Do not infer "ended" from equal
    * consecutive widths: a transition that has not visibly started also reads
-   * the same twice, and the old width was then returned as the answer (#5285).
+   * the same twice, at the width from before the resize.
    *
    * The poll decides only WHEN to measure, never WHAT the answer should be — the
    * expectations below still do all the judging, so a slower transition costs
