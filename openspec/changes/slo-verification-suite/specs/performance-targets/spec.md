@@ -58,6 +58,11 @@ WHEN the command of a job has written the measurements file, the check SHALL com
 - **WHEN** a row reads the metric `goroutine_growth` with the limit 50, and the file holds `{"goroutine_growth": 50}`
 - **THEN** the row has the result `pass`
 
+#### Scenario: The file is empty
+
+- **WHEN** the command of a job succeeds and leaves an empty measurements file, or a file that holds `null`
+- **THEN** every metric row of the job has the result `not-measured`, and the check still prints its table
+
 #### Scenario: The file holds a metric that no row reads
 
 - **WHEN** the file holds `{"audit_lag_p99_seconds": 1.2, "extra": 9}` and no row reads `extra`
@@ -91,6 +96,11 @@ WHEN a blocking row of the job missed, the check SHALL end the job with a failur
 - **WHEN** a job has one `blocking` row with the result `miss` and one with `pass`
 - **THEN** the check ends with a failure status and writes both rows to the results file
 
+#### Scenario: A blocking row was not measured
+
+- **WHEN** a job has one `blocking` row with the result `not-measured`
+- **THEN** the check ends with a failure status
+
 #### Scenario: Only a report-only row missed
 
 - **WHEN** the only missed row of a job is `report-only` with the tracking issue 5056
@@ -114,6 +124,11 @@ WHEN the report runs, it SHALL keep exactly one open issue with the label `slo-m
 
 - **WHEN** the target missed again and its issue is open
 - **THEN** the report adds one comment with the new value and the link of the run, and creates no issue
+
+#### Scenario: A row that was not measured keeps its issue
+
+- **WHEN** the results file of a job holds a blocking target with the result `not-measured`, and the issue of that target is open
+- **THEN** the report adds a comment and does not close the issue
 
 #### Scenario: A pass closes the issue
 
@@ -162,6 +177,21 @@ WHILE the latest finished run of the nightly workflow on `main` did not succeed,
 - **WHEN** the latest finished nightly run succeeded 4 days ago
 - **THEN** the plan gives no `tag` operation and ends with a failure status
 
+#### Scenario: The run is exactly at the limit
+
+- **WHEN** the latest finished nightly run succeeded exactly 3 days ago
+- **THEN** the plan gives the `tag` operation, and one second later it gives none
+
+#### Scenario: Only another branch is green
+
+- **WHEN** the latest finished nightly run on `main` failed, and a newer run of the same workflow on another branch succeeded
+- **THEN** the plan gives no `tag` operation
+
+#### Scenario: A newer run is still in progress
+
+- **WHEN** the latest finished nightly run on `main` succeeded 1 day ago, and a newer run on `main` is in progress
+- **THEN** the plan gives the `tag` operation
+
 #### Scenario: No run exists
 
 - **WHEN** the nightly workflow has no finished run on `main`
@@ -199,6 +229,11 @@ The lint SHALL report an assertion or a failing branch that puts an upper limit 
 
 - **WHEN** a test appends `time.Since(start).Nanoseconds()` to a slice, sorts it, reads `p99` from it, and holds `if p99 > limit { t.Errorf(...) }`
 - **THEN** the lint reports the comparison
+
+#### Scenario: A limit is one side of a compound condition
+
+- **WHEN** a test holds `gap := b.Sub(a)` and `assert.True(t, gap >= 50*time.Millisecond && gap <= 200*time.Millisecond)`
+- **THEN** the lint reports the assertion
 
 #### Scenario: A lower limit is allowed
 

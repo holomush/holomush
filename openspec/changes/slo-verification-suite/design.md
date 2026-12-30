@@ -43,7 +43,7 @@ targets:
   - id: policy.single-policy-evaluation
     summary: Policy evaluation with one policy
     source: docs/specs/decisions/epic7/general/023-performance-targets.md
-    limit: 220000
+    limit: 200000
     unit: ns/op
     state: report-only
     tracking: 5291
@@ -68,13 +68,13 @@ The first rows, all `report-only`:
 
 | id | limit | unit | job | bench name or metric | tracking |
 | --- | --- | --- | --- | --- | --- |
-| `policy.single-policy-evaluation` | 220000 | ns/op | bench | `BenchmarkSinglePolicyEvaluation` | 5291 |
-| `policy.condition-evaluation` | 1100000 | ns/op | bench | `BenchmarkConditionEvaluation` | 5291 |
-| `policy.fifty-policy-evaluation` | 220000 | ns/op | bench | `BenchmarkFiftyPolicyEvaluation` | 5291 |
-| `policy.attribute-resolution` | 220000 | ns/op | bench | `BenchmarkAttributeResolution` | 5291 |
-| `policy.worst-case-nested-if` | 27500000 | ns/op | bench | `BenchmarkWorstCase_NestedIf` | 5291 |
-| `policy.worst-case-all-policies-match` | 11000000 | ns/op | bench | `BenchmarkWorstCase_AllPoliciesMatch` | 5291 |
-| `policy.evaluate-end-to-end` | 1100000 | ns/op | bench | `BenchmarkEvaluateEndToEnd` | 5291 |
+| `policy.single-policy-evaluation` | 200000 | ns/op | bench | `BenchmarkSinglePolicyEvaluation` | 5291 |
+| `policy.condition-evaluation` | 1000000 | ns/op | bench | `BenchmarkConditionEvaluation` | 5291 |
+| `policy.fifty-policy-evaluation` | 200000 | ns/op | bench | `BenchmarkFiftyPolicyEvaluation` | 5291 |
+| `policy.attribute-resolution` | 200000 | ns/op | bench | `BenchmarkAttributeResolution` | 5291 |
+| `policy.worst-case-nested-if` | 25000000 | ns/op | bench | `BenchmarkWorstCase_NestedIf` | 5291 |
+| `policy.worst-case-all-policies-match` | 10000000 | ns/op | bench | `BenchmarkWorstCase_AllPoliciesMatch` | 5291 |
+| `policy.evaluate-end-to-end` | 1000000 | ns/op | bench | `BenchmarkEvaluateEndToEnd` | 5291 |
 | `command.alias-resolve.system-alias` | 1000 | ns/op | bench | `BenchmarkAliasCache_Resolve/system_alias` | 5291 |
 | `command.alias-resolve.player-alias` | 1000 | ns/op | bench | `BenchmarkAliasCache_Resolve/player_alias` | 5291 |
 | `command.alias-resolve.registered-command` | 1000 | ns/op | bench | `BenchmarkAliasCache_Resolve/registered_command` | 5291 |
@@ -83,7 +83,7 @@ The first rows, all `report-only`:
 | `event-log.soak-heap-growth` | 52428800 | bytes | soak | `heap_growth_bytes` | 5056 |
 | `event-log.soak-goroutine-growth` | 50 | count | soak | `goroutine_growth` | 5056 |
 
-The policy rows use the package `./internal/access/policy/` and the source `docs/specs/decisions/epic7/general/023-performance-targets.md`. Each policy limit is the row of `.benchmarks/baseline.txt` times 1.1, which is the limit that the old script enforced. The alias rows use the package `./internal/command/` and the source `docs/specs/2026-02-02-commands-behaviors-design.md`, which states the target of 1 µs. The soak rows use the source `docs/superpowers/specs/2026-04-18-jetstream-event-log-design.md`.
+The policy rows use the package `./internal/access/policy/` and the source `docs/specs/decisions/epic7/general/023-performance-targets.md`. Each policy limit is the number of its row in `.benchmarks/baseline.txt`, which that file calls the maximum acceptable value. The old script added 10% on top, and the registry does not, so the condition row is the 1 ms of the source. The source states no number for the single, fifty, worst-case and end-to-end rows, and for those the registry row is the statement of the target. `internal/access/policy/engine_bench_test.go` holds a second set of targets in its comments (lines 14-20 and the `Target:` line above each benchmark), and three of them differ from the enforced values. The change replaces those comments with one line that names the registry, so that no limit stays in the test file. The alias rows use the package `./internal/command/` and the source `docs/specs/2026-02-02-commands-behaviors-design.md`, which states the target of 1 µs. The soak rows use the source `docs/superpowers/specs/2026-04-18-jetstream-event-log-design.md`.
 
 Alternatives:
 
@@ -101,23 +101,23 @@ One Python module with the standard library only, in the style of `scripts/relea
 | `load(path=REGISTRY) -> list[dict]` | Reads the file with `yq -o=json . <path>`. Raises `ValueError` that names the id for each defect that the requirement "The registry is the only source of a limit" lists. `REGISTRY` is `Path("docs/architecture/performance-targets.yaml")`. |
 | `bench_values(output: str) -> dict[str, float]` | Reads `go test -bench` output. For each line `Benchmark<name>[-<procs>] <iterations> <value> ns/op` it collects the value under the printed name. It returns the median per name, from `statistics.median`. |
 | `bench_value(values: dict[str, float], name: str) -> float \| None` | Returns the value of `name`, or of the one printed name that is `name` plus `-<digits>`. With no such name it returns `None`. |
-| `measure(rows: list[dict], command: list[str]) -> dict[str, float]` | For each distinct `bench.package` it runs `mise run test:bench` with `BENCH_PACKAGE=<package>`, `BENCH_COUNT=5` and `BENCH_TIME=1s`, and reads the output with `bench_values`. A run that fails gives no value for the rows of that package. If a row has a `metric`, it runs `command` with `SLO_MEASUREMENTS_FILE` set to a new temporary path, and reads the JSON object of that file. A command that fails, or a file that is missing, gives no value for any metric row. A value that is not a number is ignored. The result maps a row id to its value. |
+| `measure(rows: list[dict], command: list[str]) -> dict[str, float]` | For each distinct `bench.package` it runs `mise run test:bench` with `BENCH_PACKAGE=<package>`, `BENCH_COUNT=5` and `BENCH_TIME=1s`, and reads the output with `bench_values`. A run that ends with a failure status gives no value for the rows of that package, whatever it printed. If a row has a `metric`, it runs `command` with `SLO_MEASUREMENTS_FILE` set to a path in a new temporary directory, so no file exists before the command writes one. It then reads the file. A command that fails gives no value for any metric row. A file that is missing, empty, not JSON or not a JSON object also gives no value, and raises nothing. A value is used only if it is an `int` or a `float` and not a `bool`. The result maps a row id to its value. |
 | `judge(rows: list[dict], values: dict[str, float]) -> list[dict]` | Returns one result per row with the keys `id`, `job`, `limit`, `unit`, `state`, `tracking`, `value` and `result`. With a value at or under the limit, `result` is `pass`. With a value above the limit, it is `miss`. With no value, it is `not-measured`. |
 | `table(results: list[dict]) -> str` | A Markdown table with one line per result: target, limit, value, state and result. For a row with a tracking issue, the line also shows `#<tracking>`. |
-| `check(job: str, command: list[str], out: Path \| None) -> int` | Loads the registry, takes the rows of `job`, measures, judges and prints the table. If `GITHUB_STEP_SUMMARY` is set, it appends the table to that file. If `out` is given, it writes `{"job": job, "results": [...]}` to it. If a `blocking` result is not `pass`, it returns 1. In each other case it returns 0. If no row names `job`, or a row has a `metric` and `command` is empty, it raises `ValueError`. |
-| `plan(rows: list[dict], files: list[dict], issues: list[dict]) -> list[tuple]` | Pure. `files` are the parsed results files, and `issues` are the open issues with the label, as `{"number", "title"}`. It returns the operations in order: `("create", title, body)`, `("comment", number, body)` and `("close", number, body)`. The rules are in D4. |
-| `report(results: Path, run_url: str, assignee: str) -> int` | Reads each `*.json` in the directory `results` (a missing directory is an empty list), reads the open issues with `gh`, calls `plan`, and runs each operation with `gh`. Returns 0. A failed `gh` call raises `subprocess.CalledProcessError`. |
-| `gh(*args: str) -> str` | `subprocess.check_output(["gh", *args], text=True)`. The one place that calls `gh`. |
+| `check(job: str, command: list[str], out: Path \| None) -> int` | Loads the registry, takes the rows of `job`, measures, judges and prints the table. If `GITHUB_STEP_SUMMARY` is set, it appends the table to that file. If `out` is given, it creates the parent directory of `out` and writes `{"job": job, "results": [...]}` to it. If a `blocking` result is not `pass`, it returns 1. In each other case it returns 0. If no row names `job`, or a row has a `metric` and `command` is empty, it raises `ValueError`. |
+| `plan(rows: list[dict], files: list[dict], issues: list[dict], run_url: str) -> list[tuple]` | Pure. `files` are the parsed results files, and `issues` are the open issues with the label, as `{"number", "title"}`. It returns the operations in order: `("create", title, body)`, `("comment", number, body)` and `("close", number, body)`. Each body holds `run_url`. The rules are in D4. |
+| `report(results: Path, run_url: str, assignee: str) -> int` | Reads each `*.json` under the directory `results`, in sub-directories too (a missing directory is an empty list), reads the open issues with `gh`, calls `plan`, and runs each operation with `gh`. Returns 0. A failed `gh` call raises `subprocess.CalledProcessError`. |
+| `run` and `REPO` | Imported from `scripts/release.py`, which is in the same directory. `report` calls `run("gh", ...)`, so the script holds no second copy of the repository name or of the `gh` call. |
 | `sh(args: list[str], env: dict[str, str], capture: bool) -> subprocess.CompletedProcess` | `subprocess.run(args, env={**os.environ, **env}, text=True, capture_output=capture, check=False)`. The one place that starts a measuring command. `measure` calls it with `capture=True` for a benchmark run and with `capture=False` for the command of a job. |
 | `main(argv: list[str]) -> int` | Sub-commands `run <job> [--out <file>] [-- <command>...]` and `report --results <dir> --run-url <url> [--assignee <login>]`. A `ValueError` prints its message and returns 2. |
 
-Constants: `REPO = "holomush/holomush"`, `LABEL = "slo-miss"`.
+Constant: `LABEL = "slo-miss"`.
 
 The mise task `slo` in `mise.toml` runs `python3 scripts/slo.py`, so a person runs `mise run slo -- run bench`.
 
 Why Python: the house rule puts scripts in Python, and nothing in the check needs a compiled tool. Why `mise run test:bench` and not a new `go test` line: the task exists and takes the package, the count and the time from the environment.
 
-Enforced by: `scripts/tests/test_slo.py`. Each test replaces `sh` and `gh` with `monkeypatch`, so no test starts a benchmark or calls GitHub.
+Enforced by: `scripts/tests/test_slo.py`. Each test replaces `slo.sh` and `slo.run` with `monkeypatch`, so no test starts a benchmark or calls GitHub.
 
 ### D3: The measurements file is the contract for every measuring tool
 
@@ -146,7 +146,7 @@ Enforced by: review of the load test change, and the test of `measure` and `judg
 4. For a wanted title with an open issue: `("comment", number, body)`. With none: `("create", title, body)`. With two open issues of one title, the lower number gets the comment.
 5. For an open issue whose title starts with `SLO missed: ` or `SLO run failed: ` and is not wanted: `("close", number, body)`.
 
-The body of a target issue holds the limit, the value or `not measured`, the source and the link of the run. `report` runs these commands in order, each with `-R holomush/holomush`:
+The body of a target issue holds the limit, the value or `not measured`, the source and `run_url`. The body of a job issue and of each comment holds `run_url` too. `report` runs these commands in order, each with `-R holomush/holomush`:
 
 - `gh label create slo-miss --force --color B60205 --description "A missed performance target"`
 - `gh issue list --label slo-miss --state open --limit 200 --json number,title`
@@ -197,7 +197,7 @@ Enforced by: review, and the nightly run.
 | `soak` | `namespace-profile-linux-amd64-8x16` | `mise run slo -- run soak --out slo-results/soak.json -- mise run soak:eventbus` |
 | `report` | `namespace-profile-linux-amd64-2x4` | `mise run slo -- report --results slo-results --run-url "$RUN_URL" --assignee "$SLO_ASSIGNEE"` |
 
-`bench` and `soak` use the checkout, setup and cache steps that the `soak` job of `.github/workflows/nightly-soak.yml` uses today, and `soak` keeps the Testcontainers Cloud step. Each uploads `slo-results` with `actions/upload-artifact` under `if: always()`, with the pin that `.github/workflows/ci.yaml` uses. `report` has `needs: [bench, soak]`, `if: ${{ !cancelled() }}`, the job permission `issues: write`, downloads the artifacts into `slo-results` with `actions/download-artifact` at the pin of `.github/workflows/release.yaml`, and gets `GH_TOKEN` from `github.token`, `RUN_URL` from the run, and `SLO_ASSIGNEE` from the repository variable of that name.
+`bench` and `soak` use the checkout, setup and cache steps that the `soak` job of `.github/workflows/nightly-soak.yml` uses today, and `soak` keeps the Testcontainers Cloud step. Each uploads the directory `slo-results` with `actions/upload-artifact` under `if: always()`, with the pin that `.github/workflows/ci.yaml` uses. The artifact names are `slo-bench` and `slo-soak`, because one run cannot hold two artifacts of one name. `report` has `needs: [bench, soak]`, the condition `${{ !cancelled() && github.ref == 'refs/heads/main' }}` and the job permission `issues: write`. It downloads with `actions/download-artifact` at the pin of `.github/workflows/release.yaml`, with `pattern: slo-*`, `path: slo-results` and `merge-multiple: true`. `report` reads sub-directories too (D2), so the layout of the download cannot hide a file. It gets `GH_TOKEN` from `github.token`, `RUN_URL` from the run, and `SLO_ASSIGNEE` from the repository variable of that name. The workflow has `concurrency` with the group `slo-nightly` and `cancel-in-progress: false`, so two runs never report at once. A run that a person starts on another branch measures and reports nothing to GitHub.
 
 The workflow is red in three cases: a measuring job has a blocking miss, a job breaks, or the report fails.
 
@@ -225,7 +225,10 @@ def nightly(now=None):
     latest = runs[0]
     require(latest["conclusion"] == "success", f"Nightly SLO run failed: {latest['url']}")
     age = (now or datetime.now(timezone.utc)) - datetime.fromisoformat(latest["updatedAt"])
-    require(age <= NIGHTLY_MAX_AGE, f"Nightly SLO run is older than 3 days: {latest['url']}")
+    require(
+        age <= NIGHTLY_MAX_AGE,
+        f"Nightly SLO run is older than {NIGHTLY_MAX_AGE.days} days: {latest['url']}",
+    )
 ```
 
 `"nightly": nightly` joins the table in `main`. `eligible()` calls `nightly()` as its last statement. `gh run list` gives the newest run first, and a run on `main` that a person started is a run of the same workflow and branch, so it counts.
@@ -236,7 +239,7 @@ def nightly(now=None):
 
 `.github/workflows/issue-gate.yaml` adds `actions: read` to its `permissions`, because `eligible` now lists runs.
 
-The `gh` substitute in `scripts/tests/support.py` answers a `run list` whose `--workflow` is `slo-nightly.yml` with the list `state["nightly"]`. The fixture `flow` of `scripts/tests/test_release_pr.py` gives each state a passing nightly run by default, so the tests that exist keep their meaning.
+The `gh` substitute in `scripts/tests/support.py` answers a `run list` whose `--workflow` is `slo-nightly.yml` from the list `state["nightly"]`. Each entry holds `headBranch`, `status`, `conclusion`, `updatedAt` and `url`. The substitute returns the entries whose `headBranch` equals `--branch` and whose `status` equals `--status`, and at most `--limit` of them, so a test fails if the rule loses a filter. The fixture `flow` of `scripts/tests/test_release_pr.py` gives each state one fresh successful run on `main` by default, so the tests that exist keep their meaning.
 
 Relation to the change `harden-release-and-deployment`: its capability `release-integrity` owns who may authorize a tag. This rule adds one more condition before the tag and changes none of its requirements, so it lives in the capability of this change.
 
@@ -249,16 +252,16 @@ Enforced by: tests of `nightly` and `eligible` in `scripts/tests/test_release.py
 
 ### D8: The lint `wallclocklimit` and the written rule
 
-A new analyzer package `gorules/analyzers/wallclocklimit` with the files `plugin.go`, `wallclocklimit.go` and `wallclocklimit_test.go`, in the layout of `gorules/analyzers/noremoteclockcompare`. It exports `var Analyzer *analysis.Analyzer` with the name `wallclocklimit` and the load mode `register.LoadModeTypesInfo`. `gorules/plugin.go` gets its blank import. `.golangci.yaml` gets `wallclocklimit` in `linters.enable` and an entry in `linters.settings.custom` with `type: module`. No exclusion rule names it, so it runs on `_test.go` files.
+A new analyzer package `gorules/analyzers/wallclocklimit` with the files `plugin.go`, `wallclocklimit.go` and `wallclocklimit_test.go`, in the layout of `gorules/analyzers/noremoteclockcompare`. It exports `var Analyzer *analysis.Analyzer` with the name `wallclocklimit` and the load mode `register.LoadModeTypesInfo`. It resolves calls with the shared helpers `IsCallToFQSym` and `IsCallToMethod` of `gorules/analyzers/internal/holomushlint/ast.go`, as `gorules/analyzers/ulidmakeforbidden/ulidmakeforbidden.go` does, and adds no resolution code of its own. `gorules/plugin.go` gets its blank import. `.golangci.yaml` gets `wallclocklimit` in `linters.enable` and an entry in `linters.settings.custom` with `type: module`. No exclusion rule names it, so it runs on `_test.go` files.
 
 The analysis, per file whose name ends in `_test.go`, and per function declaration with the function literals inside it:
 
-1. These expressions are elapsed: a call of `time.Since`, a call of the method `Sub` of `time.Time`, a call of the method `Nanoseconds`, `Microseconds`, `Milliseconds` or `Seconds` on an elapsed expression, a conversion, a parenthesis or an arithmetic expression that holds an elapsed expression, an identifier of a tainted variable, or an index of a tainted variable.
+1. These expressions are elapsed: a call of `time.Since` (`holomushlint.IsCallToFQSym(pass, call, "time", "Since")`), a call of the method `Sub` of `time.Time` (`holomushlint.IsCallToMethod(pass, call, "time", "Time", "Sub")`), a call of the method `Nanoseconds`, `Microseconds`, `Milliseconds` or `Seconds` on an elapsed expression, a conversion, a parenthesis or an arithmetic expression that holds an elapsed expression, an identifier of a tainted variable, or an index of a tainted variable.
 2. These variables are tainted: a variable that gets an elapsed expression by assignment, a variable that gets one through `append`, and a variable with an element that gets one by assignment. The pass repeats to a fixed point.
 3. It reports a call of `Less`, `LessOrEqual`, `Lessf` or `LessOrEqualf` of `github.com/stretchr/testify/assert` or `github.com/stretchr/testify/require` (package function or method) whose first compared value is elapsed, and a call of `Greater`, `GreaterOrEqual`, `Greaterf` or `GreaterOrEqualf` whose second compared value is elapsed.
 4. For a `To` or `Should` call on `Expect(<elapsed>)`, it reports an argument that is a call of `BeNumerically` of `github.com/onsi/gomega` with the first argument `"<"` or `"<="`.
-5. It reports a comparison `<elapsed> < x`, `<elapsed> <= x`, `x > <elapsed>` or `x >= <elapsed>` that is an argument of `True` or `Truef` of the two testify packages.
-6. It reports a comparison `<elapsed> > x`, `<elapsed> >= x`, `x < <elapsed>` or `x <= <elapsed>` that is the condition of an `if` whose body calls `Error`, `Errorf`, `Fatal`, `Fatalf`, `Fail` or `FailNow` on a `testing.TB`, or `Fail` of `github.com/onsi/ginkgo/v2`.
+5. It reports a comparison `<elapsed> < x`, `<elapsed> <= x`, `x > <elapsed>` or `x >= <elapsed>` in an argument of `True` or `Truef` of the two testify packages. The comparison can be the argument itself or an operand inside it, at any depth of `&&`, `||`, `!` and parentheses.
+6. It reports a comparison `<elapsed> > x`, `<elapsed> >= x`, `x < <elapsed>` or `x <= <elapsed>` in the condition of an `if`, as the condition itself or as an operand at any depth of `&&`, `||`, `!` and parentheses, when the body calls `Error`, `Errorf`, `Fatal`, `Fatalf`, `Fail` or `FailNow` on a `testing.TB`, or `Fail` of `github.com/onsi/ginkgo/v2`.
 7. It skips each function literal that is an argument of `Test` of `testing/synctest`.
 
 The message is `upper limit on elapsed wall-clock time in a test; use a fake clock, or register a performance target in docs/architecture/performance-targets.yaml`.
@@ -269,7 +272,14 @@ The test data follows the other analyzers: `testdata/src/example.com/positive/po
 
 The rule itself goes into `.claude/rules/testing.md` and into the new page `site/src/content/docs/contributing/how-to/performance-targets.md`: a test of the unit, integration or E2E lane sets no upper limit on elapsed wall-clock time, and a performance target is a row of the registry. Playwright has no such site today (`rg -n 'toBeLessThan' web/e2e web/src` gives no elapsed-time hit), so review alone enforces the rule there.
 
-Issue 5290 closes first, and then this part starts. Its acceptance is a clean `mise run lint` with no `//nolint:wallclocklimit` in the tree. Issue 5290 lists 11 unit sites, and 4 integration sites are added to it: `internal/admin/approval/repo_integration_test.go:290`, `test/integration/plugin/lua_resource_limits_integration_test.go:56`, `test/integration/plugin/lua_resource_limits_integration_test.go:69` and `internal/testsupport/integrationtest/harness_smoke_test.go:202`.
+This part starts when the tree holds no site that the analyzer reports. Its acceptance is a clean `mise run lint` with no `//nolint:wallclocklimit` in the tree. The known sites at this commit, by owner:
+
+- Issue 5290 lists 11 unit sites.
+- Four integration sites, added to issue 5290: `internal/admin/approval/repo_integration_test.go:290`, `test/integration/plugin/lua_resource_limits_integration_test.go:56`, `test/integration/plugin/lua_resource_limits_integration_test.go:69` and `internal/testsupport/integrationtest/harness_smoke_test.go:202`.
+- Four unit sites on a duration from `Sub`, added to issue 5290: `internal/telnet/deadline_reader_test.go:61`, `internal/telnet/gateway_handler_test.go:2759`, `cmd/holomush/gateway_test.go:803` and `cmd/holomush/gateway_test.go:807`. The first two limit how far a deadline is in the future, and the last two limit a backoff gap. All four depend on the wall clock of the runner.
+- The p99 test at `internal/command/alias_test.go:1047`, which the fix of issue 5289 removes.
+
+So this part waits for issue 5290 and issue 5289. Task 8.2 runs the analyzer over the tree first. A report at that point is a site that no issue lists: it goes to a new issue and is fixed before the group goes on.
 
 Alternative: a text search in a shell task. It cannot follow a duration through a variable or a slice, which is the shape that failed in issue 5289.
 
@@ -310,7 +320,7 @@ All rows start `report-only` (D1). Unless a job breaks, the nightly workflow is 
 ## Reuse
 
 - `docs/architecture/performance-targets.yaml` (new) follows the place and the one-row-per-entry shape of `docs/architecture/invariants.yaml`.
-- `scripts/slo.py` (new) follows `scripts/release.py`: standard library only, YAML through `yq -o=json`, `gh` through `subprocess`, a `ValueError` for a refusal.
+- `scripts/slo.py` (new) follows `scripts/release.py`: standard library only, YAML through `yq -o=json`, a `ValueError` for a refusal. It imports `REPO` and `run` from that module for its `gh` calls.
 - `scripts/tests/test_slo.py` (new) follows `scripts/tests/test_release.py`: it imports the module and replaces its process calls with `monkeypatch`.
 - The benchmark run reuses the task `test:bench` of `mise.toml`. `scripts/check-benchmark-regression.sh` (removed) gave the output parse that `bench_values` ports.
 - `.benchmarks/baseline.txt` (removed) gave the seven policy limits.
@@ -318,21 +328,22 @@ All rows start `report-only` (D1). Unless a job breaks, the nightly workflow is 
 - `.github/workflows/benchmark-check.yml` (removed) is replaced by the job `bench`.
 - The release rule extends `scripts/release.py` and `scripts/release-pr.sh`, and its tests extend `scripts/tests/support.py`, `scripts/tests/test_release.py` and `scripts/tests/test_release_pr.py`.
 - `gorules/analyzers/wallclocklimit/plugin.go` (new) follows `gorules/analyzers/noremoteclockcompare/plugin.go`.
-- `gorules/analyzers/wallclocklimit/wallclocklimit.go` (new) follows `gorules/analyzers/noremoteclockcompare/noremoteclockcompare.go`.
+- `gorules/analyzers/wallclocklimit/wallclocklimit.go` (new) follows the layout of `gorules/analyzers/noremoteclockcompare/noremoteclockcompare.go` and resolves calls with `gorules/analyzers/internal/holomushlint/ast.go`.
 - `gorules/analyzers/wallclocklimit/wallclocklimit_test.go` (new) follows `gorules/analyzers/noremoteclockcompare/noremoteclockcompare_test.go`.
 - `site/src/content/docs/contributing/how-to/performance-targets.md` (new) follows `site/src/content/docs/contributing/how-to/quarantine.md`.
 
 ## Invariants
 
 - I1: A limit of a performance target is written only in the registry. Enforced: `scripts/slo.py` (new). Test: none: a test of this property reads test files and workflow files for numbers, which is a test of text. Review holds it.
-- I2: A row with no value never counts as a pass. Enforced: `scripts/slo.py` (new). Test: `test_a_row_with_no_value_is_not_measured` in `scripts/tests/test_slo.py` (new).
-- I3: If a blocking row is not `pass`, the job ends with a failure status, whatever the other rows hold. Enforced: `scripts/slo.py` (new). Test: `test_a_blocking_miss_fails_the_job` in `scripts/tests/test_slo.py` (new).
-- I4: The release plan writes no `tag` operation without a successful nightly run of at most 3 days. Enforced: `scripts/release-pr.sh`. Test: `test_no_tag_without_a_passing_nightly_run` in `scripts/tests/test_release_pr.py`.
-- I5: The report never closes the issue of a blocking row that has no result. Enforced: `scripts/slo.py` (new). Test: `test_a_job_with_no_results_file_counts_as_missed` in `scripts/tests/test_slo.py` (new).
+- I2: A row with no value never counts as a pass. Enforced: `scripts/slo.py` (new). Test: `test_a_row_with_no_value_is_not_measured` and `test_a_blocking_row_with_no_value_fails_the_job` in `scripts/tests/test_slo.py` (new).
+- I3: If a blocking row is not `pass`, the job ends with a failure status, whatever the other rows hold. Enforced: `scripts/slo.py` (new). Test: `test_a_blocking_miss_fails_the_job` and `test_a_blocking_row_with_no_value_fails_the_job` in `scripts/tests/test_slo.py` (new).
+- I4: The release plan writes no `tag` operation without a successful finished nightly run on `main` of at most 3 days. Enforced: `scripts/release-pr.sh`. Test: `test_no_tag_without_a_passing_nightly_run`, `test_a_green_run_of_another_branch_gives_no_tag` and `test_nightly_turns_at_exactly_three_days` in `scripts/tests/test_release_pr.py` and `scripts/tests/test_release.py`.
+- I5: The report never closes the issue of a blocking row that has no result. Enforced: `scripts/slo.py` (new). Test: `test_a_job_with_no_results_file_counts_as_missed` and `test_a_blocking_row_that_was_not_measured_keeps_its_issue` in `scripts/tests/test_slo.py` (new).
 
 ## Not covered
 
 - A benchmark name that ends in `-<digits>` by itself, such as a sub-benchmark `size-8`. On a machine with one processor Go prints no suffix, and the row can then match two printed names. The CI runners have more than one processor, and no row has such a name.
+- Two runs that report at the same moment. The concurrency group of the workflow prevents it for this workflow, and nothing else calls the report.
 - Two open issues with one title. The report comments on the lower number and leaves the other. A person closes the duplicate.
 - An issue that lost the label `slo-miss`. The report does not find it and can open a second one.
 - A nightly run that a person cancelled. Its conclusion is not `success`, so the release rule refuses until the next finished run.

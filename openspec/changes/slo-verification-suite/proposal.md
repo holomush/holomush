@@ -11,7 +11,7 @@ The performance targets of the project are spread over specs and tests, and each
 - Add the workflow `slo-nightly.yml` at 06:00 UTC with a benchmark job, a soak job and a report job. The soak job moves there from `nightly-soak.yml`.
 - Change the soak test so that it writes audit lag p99, heap growth and goroutine growth to the measurements file. It keeps its correctness assertions and loses its two limits. Audit lag p99 gets its first check.
 - Stop a release at the tag while the latest finished nightly run on `main` failed or is older than 3 days. The check on the release pull request shows the same result as an early warning.
-- Add the Go analyzer `wallclocklimit`, which reports an upper limit on an elapsed wall-clock time in a unit or integration test. This part starts after [#5290](https://github.com/holomush/holomush/issues/5290) closes.
+- Add the Go analyzer `wallclocklimit`, which reports an upper limit on an elapsed wall-clock time in a unit or integration test. This part starts after [#5290](https://github.com/holomush/holomush/issues/5290) and #5289 close.
 - Connect the unbuilt k6 load tests ([#5132](https://github.com/holomush/holomush/issues/5132)) to the suite: k6 measures and writes the measurements file, and the registry judges. Rewrite INV-TELEMETRY-4 and INV-TELEMETRY-5 to say so.
 - **BREAKING** Delete `.github/workflows/benchmark-check.yml`, `scripts/check-benchmark-regression.sh` and `.benchmarks/baseline.txt`. `mise run slo -- run bench` replaces the manual benchmark check.
 
@@ -35,7 +35,7 @@ Not in this change:
 ## Impact
 
 - New: `docs/architecture/performance-targets.yaml`, `scripts/slo.py`, `scripts/tests/test_slo.py`, `.github/workflows/slo-nightly.yml`, `gorules/analyzers/wallclocklimit/`, the mise task `slo`, and a contributor page for performance targets.
-- Changed: `scripts/release.py`, `scripts/release-pr.sh`, `.github/workflows/release-pr.yaml`, `.github/workflows/issue-gate.yaml`, `.github/workflows/nightly-soak.yml`, `test/integration/eventbus_e2e/soak_test.go`, `mise.toml`, `.golangci.yaml`, `gorules/plugin.go`, `docs/architecture/invariants.yaml`, `.claude/rules/testing.md`, and the release guide.
+- Changed: `scripts/release.py`, `scripts/release-pr.sh`, `.github/workflows/release-pr.yaml`, `.github/workflows/issue-gate.yaml`, `.github/workflows/nightly-soak.yml`, `test/integration/eventbus_e2e/soak_test.go`, the comments of `internal/access/policy/engine_bench_test.go`, `mise.toml`, `.golangci.yaml`, `gorules/plugin.go`, `docs/architecture/invariants.yaml`, `.claude/rules/testing.md`, and the release guide.
 - Removed: `.github/workflows/benchmark-check.yml`, `scripts/check-benchmark-regression.sh`, `.benchmarks/baseline.txt`.
 - No product code changes. No new dependency: the script uses the Python standard library, `yq`, `gh` and `mise`, which the repository already pins.
 - A release needs a finished nightly run. After the merge, the first run of `slo-nightly.yml` is started by hand.
