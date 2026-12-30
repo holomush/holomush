@@ -1,0 +1,3 @@
+schema: spec-driven-reviewed
+created: 2026-12-30
+goal: "Build an SLO verification suite: one registry of performance targets, checked nightly"
