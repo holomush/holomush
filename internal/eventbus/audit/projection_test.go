@@ -22,7 +22,6 @@ import (
 	"github.com/holomush/holomush/internal/eventbus/audit"
 	"github.com/holomush/holomush/internal/eventbus/eventbustest"
 	"github.com/holomush/holomush/internal/pgnanos"
-	"github.com/holomush/holomush/internal/testsupport/quarantinetest"
 	"github.com/holomush/holomush/test/testutil"
 )
 
@@ -131,7 +130,6 @@ func countAuditRows(t *testing.T, pool *pgxpool.Pool) int {
 // waits for the projection to drain, then asserts the row fields match
 // the headers and metadata we published.
 func TestProjectionDrainsPublishedMessageToAuditTable(t *testing.T) {
-	quarantinetest.Skip(t, "holomush-1nl7")
 	shared := testutil.SharedPostgres(t)
 	connStr := testutil.FreshDatabase(t, shared)
 	pool := openPool(t, connStr)
@@ -209,7 +207,6 @@ func TestProjectionIsIdempotentOnDuplicate(t *testing.T) {
 //   - Even if the same message were redelivered, ON CONFLICT DO NOTHING
 //     is the safety net.
 func TestProjectionResumesAfterRestart(t *testing.T) {
-	quarantinetest.Skip(t, "holomush-q55b")
 	shared := testutil.SharedPostgres(t)
 	connStr := testutil.FreshDatabase(t, shared)
 	pool := openPool(t, connStr)
@@ -299,10 +296,9 @@ func TestProjectionAckSkipsPluginOwnedSubjects(t *testing.T) {
 	assert.Equal(t, 1, hostCount,
 		"host-owned message must be persisted by host projection")
 
-	// AwaitDrained waits until NumPending and NumAckPending are both
-	// zero, so a successful return already implies the host acked the
-	// plugin-owned message — if it hadn't, NumAckPending would stay
-	// >0 until AckWait expired.
+	// AwaitDrained waits until the ack floor reaches the stream's last
+	// sequence, so a successful return already implies the host acked the
+	// plugin-owned message.
 }
 
 // publishTestMessageWithExtraHeaders publishes a message stamped with the

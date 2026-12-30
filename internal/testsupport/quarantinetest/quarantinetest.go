@@ -23,8 +23,8 @@ const EnvVar = "HOLOMUSH_RUN_QUARANTINED"
 func Enabled() bool { return os.Getenv(EnvVar) == "1" }
 
 // Skip skips the test as quarantined unless Enabled(). bead MUST be the
-// tracking bead id (e.g. "holomush-q55b") and MUST appear in
-// test/quarantine.yaml.
+// marker token (holomush-i<issue-number> for a new entry) and MUST appear
+// in test/quarantine.yaml.
 func Skip(t *testing.T, bead string) {
 	t.Helper()
 	if !Enabled() {

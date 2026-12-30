@@ -444,9 +444,7 @@ func (p *projection) drain(ctx context.Context) error {
 // view can briefly report NumPending==0 and NumAckPending==0 before it
 // has synced with the stream and observed the new message. A check that
 // only looks at consumer pending counts returns "drained" in that window,
-// causing tests to query the audit table before the INSERT has run
-// (observed flake: TestProjectionDrainsPublishedMessageToAuditTable
-// returning sql.ErrNoRows on projection_test.go:159, bd holomush-1nl7).
+// causing tests to query the audit table before the INSERT has run.
 //
 // Stream.Info() is authoritative for "is there a message?" — if a publish
 // has been ack'd by the server, LastSeq reflects it. We wait until the

@@ -303,3 +303,51 @@ func TestAwaitDrainedTimeoutReportsLastConsistentSnapshotAndInfoErrors(t *testin
 		assert.Contains(t, rec.msg, "(2 polls had an info error; last: stream info down)")
 	})
 }
+
+func TestAwaitDrainedWaitsForAckFloorAndOutstandingAcks(t *testing.T) {
+	t.Parallel()
+	info := func(floor, lastSeq uint64, ackPending int) drainPoll {
+		return drainPoll{
+			c: &jetstream.ConsumerInfo{NumAckPending: ackPending, AckFloor: jetstream.SequenceInfo{Stream: floor}},
+			s: &jetstream.StreamInfo{State: jetstream.StreamState{LastSeq: lastSeq}},
+		}
+	}
+	tests := []struct {
+		name      string
+		polls     []drainPoll
+		wantPolls int
+	}{
+		{
+			// JetStream raises NumPending after the PubAck, so a consumer can
+			// report 0/0 for a message that it has not delivered yet.
+			name:      "keeps waiting when pending counts are zero but the published message is not acked",
+			polls:     []drainPoll{info(0, 1, 0), info(0, 1, 0), info(1, 1, 0)},
+			wantPolls: 3,
+		},
+		{
+			name:      "returns on the first poll when a resumed consumer already acked the last message",
+			polls:     []drainPoll{info(1, 1, 0)},
+			wantPolls: 1,
+		},
+		{
+			name:      "keeps waiting while an ack is outstanding",
+			polls:     []drainPoll{info(1, 1, 1), info(1, 1, 0)},
+			wantPolls: 2,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				script := &drainScript{polls: tt.polls}
+				p := &projection{js: drainJS{script: script}, consumer: drainConsumer{script: script}}
+				rec := &fatalRecorder{}
+
+				p.awaitDrained(rec, 10*AwaitPollInterval)
+
+				assert.Empty(t, rec.msg)
+				assert.Equal(t, tt.wantPolls, script.consumerCalls)
+			})
+		})
+	}
+}
