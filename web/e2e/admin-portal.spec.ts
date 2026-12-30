@@ -57,7 +57,7 @@ async function tapRowOutsideNameCell(page: Page, name: string) {
   //
   // The settle rule is two CONSECUTIVE identical reads. That cannot see a
   // re-render that has not started yet: `gotoAdminCharacters` rules that out by
-  // awaiting the search response, and the table draws no rows while a search is
+  // awaiting the search response, and the table draws only skeletons while one is
   // in flight. The assertions below run against the settled read, so a genuinely
   // wrong overlay still fails. A row that never settles fails the poll with a
   // message saying so, rather than failing later somewhere less legible.
