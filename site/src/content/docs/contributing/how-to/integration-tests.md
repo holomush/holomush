@@ -136,8 +136,12 @@ mise run test:int -- -run TestName ./internal/store/    # tests that you select
 The task runs only the tests in files that need the `integration` build tag.
 `mise run test` runs the other tests. `scripts/integration-test-args.sh` makes
 the selection from the build tags, so a new integration test needs no
-registration. If you pass a `go test` flag, the task does not select tests, and
-your flags decide what runs.
+registration. If you pass a `go test` flag, the task adds no filter, and your
+flags decide what runs. A package with no integration test is an error.
+
+Put the build tag on the file that holds the `Test` function. An untagged `Test`
+function that runs cases from a tagged file is not selected, unless it starts a
+Ginkgo suite.
 
 ## Opt into the whole-system plugin tier
 

@@ -42,7 +42,7 @@ authoritative.
 
 `mise run test` does NOT compile `//go:build integration` files. When refactoring shared types, interfaces, or packages, always run `mise run test:int` to catch breakage that unit tests miss.
 
-`mise run test:int` runs only the tests in files with that build tag, and the untagged tests run in `mise run test`. After a change to unit tests, run `mise run test`. If you pass a `go test` flag, such as `-run`, the task selects no tests for you.
+`mise run test:int` filters out the tests in untagged files, because `mise run test` runs them. After a change to unit tests, run `mise run test`. If you pass a `go test` flag, such as `-run`, the task adds no filter, and your flags decide what runs.
 
 ## Test Files
 

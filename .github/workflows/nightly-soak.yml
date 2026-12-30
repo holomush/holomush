@@ -85,6 +85,11 @@ jobs:
       # Run the quarantined Go specs (health signal only; never gates merge).
       # continue-on-error: known-flaky by definition — a red here is expected
       # and must not fail the nightly workflow.
+      - name: Run quarantined unit tests
+        continue-on-error: true
+        env:
+          HOLOMUSH_RUN_QUARANTINED: "1"
+        run: mise run test
       - name: Run quarantined integration specs
         continue-on-error: true
         env:

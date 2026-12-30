@@ -89,6 +89,7 @@ Quarantined specs are **excluded from gating CI** and from `mise run pr-prep:ful
 - **Locally**: set `HOLOMUSH_RUN_QUARANTINED=1` before running any test command to include quarantined specs.
 
 ```bash
+HOLOMUSH_RUN_QUARANTINED=1 mise run test
 HOLOMUSH_RUN_QUARANTINED=1 mise run test:int
 HOLOMUSH_RUN_QUARANTINED=1 mise run test:e2e
 ```
