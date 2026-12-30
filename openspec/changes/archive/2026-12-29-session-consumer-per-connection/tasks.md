@@ -56,7 +56,7 @@ Each task writes its test first and runs it to a failure before the implementati
 
 ## Post-merge
 
-- [ ] 6.1 Run the acceptance command of the proposal on `main`. Verify with `mise run test -- -run '^(TestTwoConnectionsOnOneSessionBothSeeEveryEvent|TestReopenedConnectionResumesAfterItsLastAckedEvent|TestContinuingConsumerStartsAfterTheAckedPositionOfTheNamedKey|TestDeleteSessionConsumersRemovesEveryConsumerOfThatSessionOnly)$' ./internal/eventbus/`. Covers: Each connection receives every matching event
+- [x] 6.1 Run the acceptance command of the proposal on `main`. Verify with `mise run test -- -run '^(TestTwoConnectionsOnOneSessionBothSeeEveryEvent|TestReopenedConnectionResumesAfterItsLastAckedEvent|TestContinuingConsumerStartsAfterTheAckedPositionOfTheNamedKey|TestDeleteSessionConsumersRemovesEveryConsumerOfThatSessionOnly)$' ./internal/eventbus/`. Covers: Each connection receives every matching event
 
 ## Workflow follow-up
 
