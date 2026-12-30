@@ -55,11 +55,12 @@ async function tapRowOutsideNameCell(page: Page, name: string) {
   // tell a settled row from one caught mid-swap, which is why this is polled and
   // not merely retried.
   //
-  // Same discipline as `columnsAt`: require two CONSECUTIVE identical reads. On a
-  // slow machine that costs time, not correctness — the assertions below run
-  // against the settled read, so a genuinely wrong overlay still fails. A row
-  // that never settles fails the poll with a message saying so, rather than
-  // failing later somewhere less legible.
+  // The settle rule is two CONSECUTIVE identical reads. That cannot see a
+  // re-render that has not started yet: `gotoAdminCharacters` rules that out by
+  // awaiting the search response, and the table draws only skeletons while one is
+  // in flight. The assertions below run against the settled read, so a genuinely
+  // wrong overlay still fails. A row that never settles fails the poll with a
+  // message saying so, rather than failing later somewhere less legible.
   let previous = '';
   let hit!: { x: number; y: number; tag: string; cls: string };
 
@@ -385,69 +386,74 @@ test.describe('admin portal — the band boundaries', () => {
   const NAV_COL = '.adminnav-col';
 
   /**
-   * Read BOTH column widths in ONE evaluate.
+   * Read BOTH column widths, and whether the page is still on its way to them,
+   * in ONE evaluate.
    *
-   * One evaluate, not two, because every assertion below compares the two
+   * One evaluate, not several, because every assertion below compares the two
    * columns to each other (`Math.abs(nav - rail) <= 1`, `full.nav > full.rail`).
-   * Two separate reads can land in two different animation frames, at which
-   * point the comparison is between two different moments and a passing layout
-   * can read as a divergence.
+   * Separate reads can land in different animation frames, at which point the
+   * comparison is between two different moments and a passing layout can read as
+   * a divergence.
+   *
+   * `settled` needs both halves. The viewport check rules out a read from before
+   * the resize reached the page. `getAnimations()` flushes pending style first,
+   * so from then on it lists the width transition from the moment it is created,
+   * including the time before its first visible change.
    *
    * A missing element reports -1 rather than throwing, so its absence fails the
    * assertion that names the column instead of the measurement helper.
    */
-  async function readColumns(page: Page) {
+  async function readColumns(page: Page, viewportWidth: number) {
     return page.evaluate(
-      ([railSel, navSel]) => {
-        const width = (sel: string) => {
-          const el = document.querySelector(sel);
-          return el === null ? -1 : el.getBoundingClientRect().width;
+      ([railSel, navSel, expected]) => {
+        const rail = document.querySelector(railSel);
+        const nav = document.querySelector(navSel);
+        const moving = [rail, nav].some((el) => el !== null && el.getAnimations().length > 0);
+        const width = (el: Element | null) => (el === null ? -1 : el.getBoundingClientRect().width);
+        return {
+          settled: window.innerWidth === expected && !moving,
+          rail: width(rail),
+          nav: width(nav),
         };
-        return { rail: width(railSel), nav: width(navSel) };
       },
-      [RAIL, NAV_COL] as const,
+      [RAIL, NAV_COL, viewportWidth] as const,
     );
   }
 
   /**
-   * Set the viewport and return both column widths, sampled once they have
-   * stopped moving.
+   * Set the viewport and return both column widths, sampled once their width
+   * transitions have ended.
    *
    * Both measured columns carry `transition: width 180ms ease`
-   * (SectionRail.svelte, admin/+layout.svelte:119). This used to wait a fixed
-   * 300ms — a wall-clock guess with 120ms of headroom over a 180ms animation,
-   * which under CI load reads mid-animation and fails looking exactly like a
-   * real divergence. It already invalidated one UAT pass.
+   * (SectionRail.svelte, admin/+layout.svelte). Do not infer "ended" from equal
+   * consecutive widths: a transition that has not visibly started also reads
+   * the same twice, at the width from before the resize.
    *
-   * Settling is now OBSERVED: poll the pair until two consecutive samples are
-   * identical, then take one final paired sample. The poll decides only WHEN to
-   * measure, never WHAT the answer should be — the expectations below still do
-   * all the judging, so a slower transition costs time rather than correctness
-   * and a genuinely wrong width still fails.
+   * The poll decides only WHEN to measure, never WHAT the answer should be — the
+   * expectations below still do all the judging, so a slower transition costs
+   * time rather than correctness and a genuinely wrong width still fails.
    */
   async function columnsAt(page: Page, width: number) {
     await page.setViewportSize({ width, height: 900 });
 
-    let previous = '';
+    let columns!: Awaited<ReturnType<typeof readColumns>>;
     await expect
       .poll(
         async () => {
-          const current = JSON.stringify(await readColumns(page));
-          const stable = previous !== '' && current === previous;
-          previous = current;
-          return stable;
+          columns = await readColumns(page, width);
+          return columns.settled;
         },
         {
           message:
-            `the rail and admin nav column widths never stopped changing at ${width}px — ` +
-            'a transition that never completes, or a layout thrashing between two states',
+            `the rail and admin nav columns never settled at ${width}px — the viewport never ` +
+            'reached that width, or a width transition never completed',
           intervals: [50, 50, 100, 100, 250],
           timeout: 10_000,
         },
       )
       .toBe(true);
 
-    return readColumns(page);
+    return columns;
   }
 
   test('collapses both columns at 767 and restores both at 768, and the Sheet flips with them', async ({
