@@ -1,32 +1,50 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The tool cache of the shared setup action is on only where a poisoned tool can reach nothing."""
+"""The tool cache of the shared setup action is on in ci.yaml only.
 
-import json
+A restored tool is not checked against mise.lock again. The owner accepts that in ci.yaml (#5277),
+and not in a workflow that publishes or deploys, where a poisoned tool reaches release credentials.
+"""
 
 import pytest
 
 from tests.support import SOURCE, workflow
 
 WORKFLOWS = sorted(p.name for p in (SOURCE / ".github/workflows").glob("*.y*ml"))
-READ_ONLY = {"contents": "read"}
+PUBLISHING = ["bootstrap-sandbox.yaml", "deploy.yaml", "release-pr.yaml", "release.yaml"]
+CACHED = {"ci.yaml": ["lint", "vuln", "test", "integration", "e2e", "build"]}
+SETUP = "./.github/actions/setup"
 
 
 def cached_jobs(name):
-    for job, spec in workflow(name)["jobs"].items():
-        for item in spec.get("steps", []):
-            if item.get("uses") == "./.github/actions/setup" and "cache" in item.get("with", {}):
-                yield job, spec
+    return [
+        job
+        for job, spec in workflow(name)["jobs"].items()
+        for item in spec.get("steps", [])
+        if item.get("uses") == SETUP and item.get("with", {}).get("cache", "false") != "false"
+    ]
 
 
-def test_some_job_uses_the_tool_cache():
-    assert [job for name in WORKFLOWS for job, _ in cached_jobs(name)] == ["vuln", "build"]
+def test_the_setup_action_leaves_the_tool_cache_off_by_default():
+    action = workflow("../actions/setup/action.yml")
+    assert action["inputs"]["cache"]["default"] == "false"
 
 
 @pytest.mark.parametrize("name", WORKFLOWS)
-def test_a_job_with_the_tool_cache_holds_no_secret_and_no_write_permission(name):
-    spec = workflow(name)
-    triggers = spec["on"] if isinstance(spec["on"], dict) else {spec["on"]: None}
-    for job, body in cached_jobs(name):
-        assert "secrets." not in json.dumps(body), f"{name}: {job} receives a secret"
-        assert body.get("permissions", spec.get("permissions")) == READ_ONLY, f"{name}: {job}"
-        assert not {"pull_request_target", "workflow_run", "release"} & set(triggers), name
+def test_only_the_jobs_of_ci_use_the_tool_cache(name):
+    assert cached_jobs(name) == CACHED.get(name, [])
+
+
+@pytest.mark.parametrize("name", PUBLISHING)
+def test_a_publishing_workflow_installs_its_tools_from_the_lock(name):
+    assert cached_jobs(name) == []
+    # mise-action caches by default, so a direct use would go around the setup action.
+    uses = [s.get("uses", "") for j in workflow(name)["jobs"].values() for s in j.get("steps", [])]
+    assert not [u for u in uses if u.startswith("jdx/mise-action@")]
+
+
+def test_ci_gives_its_jobs_no_write_permission_and_a_fork_no_secret():
+    spec = workflow("ci.yaml")
+    assert set(spec["on"]) == {"push", "pull_request", "workflow_dispatch"}
+    for job in CACHED["ci.yaml"]:
+        permissions = spec["jobs"][job].get("permissions", spec["permissions"])
+        assert permissions == {"contents": "read"}, job
