@@ -13,18 +13,6 @@
 # entries: list of { id, kind (go|ginkgo|playwright), bead (marker token),
 #                    issue (GitHub issue number), since, reason }
 entries:
-  - id: TestProjectionResumesAfterRestart
-    kind: go
-    bead: holomush-q55b
-    issue: 4613
-    since: 2026-05-25
-    reason: consumer-info eventual-consistency race on restart (5zpf closed as dup)
-  - id: TestProjectionDrainsPublishedMessageToAuditTable
-    kind: go
-    bead: holomush-1nl7
-    issue: 4598
-    since: 2026-05-25
-    reason: AwaitDrained cold-start race
   - id: ConcurrentUp allows at least one concurrent Up to succeed
     kind: ginkgo
     bead: holomush-pqzv
