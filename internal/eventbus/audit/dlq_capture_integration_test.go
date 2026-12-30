@@ -41,20 +41,15 @@ func publishPoison(t *testing.T, js jetstream.JetStream, subject string) {
 	require.NoError(t, err)
 }
 
-// dlqStreamMsgs returns the message count of the DLQ stream, or -1 if the
-// stream cannot be read yet.
+// dlqStreamMsgs returns the message count of the DLQ stream.
 func dlqStreamMsgs(t *testing.T, js jetstream.JetStream) int64 {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
 	stream, err := js.Stream(ctx, dlqStreamName)
-	if err != nil {
-		return -1
-	}
+	require.NoError(t, err)
 	info, err := stream.Info(ctx)
-	if err != nil {
-		return -1
-	}
+	require.NoError(t, err)
 	return int64(info.State.Msgs)
 }
 
@@ -89,9 +84,9 @@ func TestProjectionCapturesPoisonToDLQAfterMaxDeliver(t *testing.T) {
 
 	// After MaxDeliver (2) delivery attempts × ~200ms AckWait, the final
 	// attempt captures the message to the DLQ. Capture increments the counter
-	// only after the DLQ publish is acknowledged, so the counter is the last
-	// signal: once it moves, the message is already in the stream. Waiting on
-	// the stream instead would race the increment.
+	// only after the DLQ publish is acknowledged, so once the counter moves the
+	// message is already in the stream. Waiting on the stream instead would
+	// race the increment.
 	require.Eventually(t, func() bool {
 		return testutil.ToFloat64(audit.DLQMessagesTotal) > before
 	}, 10*time.Second, 100*time.Millisecond,
