@@ -22,6 +22,7 @@ Not in this change:
 - A history or trend view of results, and a benchmark gate on pull requests.
 - A failure report for the race and quarantine jobs of `nightly-soak.yml`.
 - A lint of the registry, and any test that reads the registry, a workflow file or a document.
+- A lint for the E2E lane. Issue #5291 asks for one, and this change gives the Playwright and vitest files the written rule only. The Go analyzer cannot read them.
 - The step that makes `Issue Gate` a required check ([#4895](https://github.com/holomush/holomush/issues/4895)).
 
 ## Capabilities
