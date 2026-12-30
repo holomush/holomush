@@ -1029,10 +1029,6 @@ func TestAliasCache_ResolvePrefixAliasEdgeCases(t *testing.T) {
 	}
 }
 
-// The latency target for this path ("Alias resolution from cache MUST complete
-// in <1us") is held by BenchmarkAliasCache_Resolve and its rows in
-// .benchmarks/baseline.txt, which scripts/check-benchmark-regression.sh
-// compares. A wall-clock limit does not belong in the unit lane.
 func TestAliasCacheResolveExpandsSystemAliasWhenRegistryHoldsOtherCommands(t *testing.T) {
 	cache := NewAliasCache()
 	playerID := ulid.MustNew(1, nil)
@@ -1327,6 +1323,8 @@ func TestValidateAliasEntries(t *testing.T) {
 	})
 }
 
+// The sub-benchmark names are keys in .benchmarks/baseline.txt, which
+// scripts/check-benchmark-regression.sh reads.
 func BenchmarkAliasCache_Resolve(b *testing.B) {
 	cache := NewAliasCache()
 	playerID := ulid.MustNew(1, nil)
@@ -1340,8 +1338,9 @@ func BenchmarkAliasCache_Resolve(b *testing.B) {
 		"e": "east",
 		"w": "west",
 	})
-	_ = cache.SetPlayerAlias(playerID, "aa", "attack all")
-
+	if err := cache.SetPlayerAlias(playerID, "aa", "attack all"); err != nil {
+		b.Fatal(err)
+	}
 	if err := registry.Register(CommandEntry{Name: "look", handler: testHandler, Source: "core"}); err != nil {
 		b.Fatal(err)
 	}
