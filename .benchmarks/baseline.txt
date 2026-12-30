@@ -10,6 +10,7 @@
 #
 # To regenerate from actual measurements:
 #   go test -bench=. -benchmem -count=3 ./internal/access/policy/ -run=^$ -benchtime=1s
+#   go test -bench=. -benchmem -count=3 ./internal/command/ -run=^$ -benchtime=1s
 #
 BenchmarkSinglePolicyEvaluation 200000
 BenchmarkConditionEvaluation 1000000
@@ -18,3 +19,8 @@ BenchmarkAttributeResolution 200000
 BenchmarkWorstCase_NestedIf 25000000
 BenchmarkWorstCase_AllPoliciesMatch 10000000
 BenchmarkEvaluateEndToEnd 1000000
+# Alias resolution from cache: the spec target is <1us. 909 * 110% = 1000 ns.
+BenchmarkAliasCache_Resolve/system_alias 909
+BenchmarkAliasCache_Resolve/player_alias 909
+BenchmarkAliasCache_Resolve/registered_command 909
+BenchmarkAliasCache_Resolve/no_match 909

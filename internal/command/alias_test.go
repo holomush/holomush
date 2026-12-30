@@ -5,10 +5,8 @@ package command
 
 import (
 	"context"
-	"slices"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/oklog/ulid/v2"
 	"github.com/stretchr/testify/assert"
@@ -1031,29 +1029,11 @@ func TestAliasCache_ResolvePrefixAliasEdgeCases(t *testing.T) {
 	}
 }
 
-// TestAliasCache_Resolve_PerformanceTarget asserts that alias resolution from
-// cache completes within acceptable latency bounds.
-//
-// The spec states: "Alias resolution from cache MUST complete in <1us".
-// This test uses a generous 10us threshold to account for CI variability
-// (shared runners, virtualization overhead, CPU throttling). The benchmark
-// BenchmarkAliasCache_Resolve provides more precise measurements for local
-// development.
-//
-// Hardware assumptions: This test is designed to pass on modern hardware
-// (2020+ x86_64 or ARM64) with at least 1 GHz clock speed. CI environments
-// with severely constrained CPU (e.g., burstable instances under load) may
-// need the threshold adjusted.
-func TestAliasCacheResolvePerformanceTarget(t *testing.T) {
-	if testing.Short() {
-		t.Skip("skipping performance test in short mode")
-	}
-
+func TestAliasCacheResolveExpandsSystemAliasWhenRegistryHoldsOtherCommands(t *testing.T) {
 	cache := NewAliasCache()
 	playerID := ulid.MustNew(1, nil)
 	registry := NewRegistry()
 
-	// Set up realistic alias data
 	cache.LoadSystemAliases(map[string]string{
 		"l": "look",
 		"n": "north",
@@ -1061,43 +1041,14 @@ func TestAliasCacheResolvePerformanceTarget(t *testing.T) {
 		"e": "east",
 		"w": "west",
 	})
-	_ = cache.SetPlayerAlias(playerID, "aa", "attack all")
-	_ = registry.Register(CommandEntry{Name: "look", Source: "core"})
+	require.NoError(t, cache.SetPlayerAlias(playerID, "aa", "attack all"))
+	require.NoError(t, registry.Register(CommandEntry{Name: "look", handler: testHandler, Source: "core"}))
 
-	// Warm up the cache (ensure any lazy initialization is done)
-	for range 100 {
-		cache.Resolve(playerID, "n", registry)
-	}
+	result := cache.Resolve(playerID, "n", registry)
 
-	// Run enough iterations to get a stable measurement
-	const iterations = 10000
-	const maxP99Ns = 50_000 // 50us threshold (spec says <1us, generous for shared CI runners)
-
-	// Collect individual timings for p99 calculation
-	timings := make([]int64, iterations)
-	for i := range iterations {
-		start := time.Now()
-		cache.Resolve(playerID, "n", registry)
-		timings[i] = time.Since(start).Nanoseconds()
-	}
-
-	// Sort and compute p99
-	slices.Sort(timings)
-	p99Index := int(float64(iterations) * 0.99)
-	p99Ns := timings[p99Index]
-
-	t.Logf(
-		"alias resolution p99=%dns, median=%dns, max=%dns (threshold=%dns)",
-		p99Ns,
-		timings[iterations/2],
-		timings[iterations-1],
-		maxP99Ns,
-	)
-
-	if p99Ns > int64(maxP99Ns) {
-		t.Errorf("alias resolution p99 latency %dns exceeds %dns threshold",
-			p99Ns, maxP99Ns)
-	}
+	assert.Equal(t, "north", result.Resolved)
+	assert.True(t, result.WasAlias)
+	assert.Equal(t, "n", result.AliasUsed)
 }
 
 func TestAliasCache_LoadSystemAliasesValidated(t *testing.T) {
@@ -1372,6 +1323,8 @@ func TestValidateAliasEntries(t *testing.T) {
 	})
 }
 
+// The sub-benchmark names are keys in .benchmarks/baseline.txt, which
+// scripts/check-benchmark-regression.sh reads.
 func BenchmarkAliasCache_Resolve(b *testing.B) {
 	cache := NewAliasCache()
 	playerID := ulid.MustNew(1, nil)
@@ -1385,10 +1338,12 @@ func BenchmarkAliasCache_Resolve(b *testing.B) {
 		"e": "east",
 		"w": "west",
 	})
-	_ = cache.SetPlayerAlias(playerID, "aa", "attack all")
-
-	// Register a command
-	_ = registry.Register(CommandEntry{Name: "look", Source: "core"})
+	if err := cache.SetPlayerAlias(playerID, "aa", "attack all"); err != nil {
+		b.Fatal(err)
+	}
+	if err := registry.Register(CommandEntry{Name: "look", handler: testHandler, Source: "core"}); err != nil {
+		b.Fatal(err)
+	}
 
 	b.Run("system_alias", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {

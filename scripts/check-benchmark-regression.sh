@@ -4,13 +4,14 @@
 #
 # Benchmark regression check script.
 # Runs Go benchmarks and compares results against baseline values.
-# Exits 1 if any benchmark exceeds 110% of its baseline.
+# Exits 1 if any benchmark exceeds 110% of its baseline, or if a baseline
+# row has no benchmark result.
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BASELINE_FILE="${REPO_ROOT}/.benchmarks/baseline.txt"
-BENCH_PACKAGE="./internal/access/policy/"
+BENCH_PACKAGES=(./internal/access/policy/ ./internal/command/)
 
 if [ ! -f "${BASELINE_FILE}" ]; then
     echo "ERROR: Baseline file not found: ${BASELINE_FILE}"
@@ -43,7 +44,15 @@ echo ""
 echo "Running benchmarks (count=3, benchtime=1s)..."
 echo ""
 
-BENCH_OUTPUT=$(cd "${REPO_ROOT}" && BENCH_PACKAGE="$BENCH_PACKAGE" mise run test:bench 2>&1)
+BENCH_OUTPUT=""
+for bench_package in "${BENCH_PACKAGES[@]}"; do
+    if ! package_output=$(cd "${REPO_ROOT}" && BENCH_PACKAGE="${bench_package}" mise run test:bench 2>&1); then
+        echo "${package_output}"
+        echo "ERROR: benchmarks failed in ${bench_package}"
+        exit 1
+    fi
+    BENCH_OUTPUT+="${package_output}"$'\n'
+done
 
 echo "${BENCH_OUTPUT}"
 echo ""
@@ -89,8 +98,9 @@ for bench_name in "${!baselines[@]}"; do
     threshold=$(awk "BEGIN {printf \"%.0f\", ${baseline_ns} * 1.1}")
 
     if [ -z "${totals[${bench_name}]:-}" ]; then
-        printf "%-45s %12s %12s %12s %8s\n" "${bench_name}" "${baseline_ns}" "MISSING" "${threshold}" "SKIP"
-        echo "  WARNING: Benchmark ${bench_name} not found in results"
+        printf "%-45s %12s %12s %12s %8s\n" "${bench_name}" "${baseline_ns}" "MISSING" "${threshold}" "FAIL"
+        echo "  ERROR: Benchmark ${bench_name} not found in results"
+        failures=$((failures + 1))
         continue
     fi
 
@@ -117,7 +127,7 @@ echo "Results: ${passed} passed, ${failures} failed"
 
 if [ ${failures} -gt 0 ]; then
     echo ""
-    echo "FAILED: ${failures} benchmark(s) exceeded 110% of baseline"
+    echo "FAILED: ${failures} benchmark(s) exceeded 110% of baseline or did not run"
     exit 1
 fi
 
