@@ -1,9 +1,17 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 HoloMUSH Contributors
-#MISE description = "Run integration tests (needs Docker for testcontainers)"
+#MISE description = "Run integration tests only (needs Docker for testcontainers; pass packages after --, or go test flags to select tests yourself)"
 #MISE depends = ["plugin:build:host"]
 #MISE wait_for = ["check"]
 set -euo pipefail
 export HOLOMUSH_REQUIRE_PLUGINS=1
-gotestsum --format pkgname -- ${RACE:-} -tags=integration -count=1 -coverprofile=coverage-int.out -covermode=atomic -coverpkg=./... "${@:-./...}"
+
+[ $# -gt 0 ] || set -- ./...
+# With a go test flag, the caller selects the tests.
+if [[ " $*" != *" -"* ]]; then
+  selected="$(scripts/integration-test-args.sh "$@")"
+  set --
+  while IFS= read -r arg; do set -- "$@" "$arg"; done <<<"$selected"
+fi
+gotestsum --format pkgname -- ${RACE:-} -tags=integration -count=1 -coverprofile=coverage-int.out -covermode=atomic -coverpkg=./... "$@"
