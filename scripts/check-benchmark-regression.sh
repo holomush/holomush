@@ -10,7 +10,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BASELINE_FILE="${REPO_ROOT}/.benchmarks/baseline.txt"
-BENCH_PACKAGE="./internal/access/policy/"
+BENCH_PACKAGES=(./internal/access/policy/ ./internal/command/)
 
 if [ ! -f "${BASELINE_FILE}" ]; then
     echo "ERROR: Baseline file not found: ${BASELINE_FILE}"
@@ -43,7 +43,11 @@ echo ""
 echo "Running benchmarks (count=3, benchtime=1s)..."
 echo ""
 
-BENCH_OUTPUT=$(cd "${REPO_ROOT}" && BENCH_PACKAGE="$BENCH_PACKAGE" mise run test:bench 2>&1)
+BENCH_OUTPUT=""
+for bench_package in "${BENCH_PACKAGES[@]}"; do
+    BENCH_OUTPUT+=$(cd "${REPO_ROOT}" && BENCH_PACKAGE="${bench_package}" mise run test:bench 2>&1)
+    BENCH_OUTPUT+=$'\n'
+done
 
 echo "${BENCH_OUTPUT}"
 echo ""
