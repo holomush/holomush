@@ -67,7 +67,7 @@ judge: 0 questions, 0.000 USD
 
 | task | requirements | reviewed | ran | exit | commit |
 |---|---|---|---|---|---|
-| 6.1 | Each connection receives every matching event | mise run test -- -run '^(TestTwoConnectionsOnOneSessionBothSeeEveryEvent\|TestReopenedConnectionResumesAfterItsLastAckedEvent\|TestContinuingConsumerStartsAfterTheAckedPositionOfTheNamedKey\|TestDeleteSessionConsumersRemovesEveryConsumerOfThatSessionOnly)$' ./internal/eventbus/ |  |  |  |
+| 6.1 | Each connection receives every matching event | mise run test -- -run '^(TestTwoConnectionsOnOneSessionBothSeeEveryEvent\|TestReopenedConnectionResumesAfterItsLastAckedEvent\|TestContinuingConsumerStartsAfterTheAckedPositionOfTheNamedKey\|TestDeleteSessionConsumersRemovesEveryConsumerOfThatSessionOnly)$' ./internal/eventbus/ | mise run test -- -run '^(TestTwoConnectionsOnOneSessionBothSeeEveryEvent\|TestReopenedConnectionResumesAfterItsLastAckedEvent\|TestContinuingConsumerStartsAfterTheAckedPositionOfTheNamedKey\|TestDeleteSessionConsumersRemovesEveryConsumerOfThatSessionOnly)$' ./internal/eventbus/ | 0 | 6bed83ca269b0e82aeb31f58154b4b639c919a8a |
 
 ## Coverage matrix
 
