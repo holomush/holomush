@@ -5,7 +5,8 @@ inputs:
   cache:
     description: >-
       Restore and save the installed tools with the GitHub cache. A restored tool is not checked against mise.lock again,
-      so only a job with read-only permissions and no secret sets this. scripts/tests/test_ci_setup.py checks it.
+      so only the jobs of ci.yaml set this. A workflow that publishes or deploys leaves it off, because a poisoned tool there
+      reaches release credentials. scripts/tests/test_ci_setup.py checks it.
     default: "false"
 runs:
   using: composite
