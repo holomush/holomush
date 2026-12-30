@@ -41,20 +41,15 @@ func publishPoison(t *testing.T, js jetstream.JetStream, subject string) {
 	require.NoError(t, err)
 }
 
-// dlqStreamMsgs returns the message count of the DLQ stream, or -1 if the
-// stream cannot be read yet.
+// dlqStreamMsgs returns the message count of the DLQ stream.
 func dlqStreamMsgs(t *testing.T, js jetstream.JetStream) int64 {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
 	stream, err := js.Stream(ctx, dlqStreamName)
-	if err != nil {
-		return -1
-	}
+	require.NoError(t, err)
 	info, err := stream.Info(ctx)
-	if err != nil {
-		return -1
-	}
+	require.NoError(t, err)
 	return int64(info.State.Msgs)
 }
 
@@ -88,22 +83,20 @@ func TestProjectionCapturesPoisonToDLQAfterMaxDeliver(t *testing.T) {
 	publishPoison(t, bus.JS, "events.main.poison")
 
 	// After MaxDeliver (2) delivery attempts × ~200ms AckWait, the final
-	// attempt captures the message to the DLQ. Poll the DLQ stream until the
-	// message lands (or fail the test on timeout).
-	deadline := time.Now().Add(10 * time.Second)
-	var msgs int64
-	for time.Now().Before(deadline) {
-		if msgs = dlqStreamMsgs(t, bus.JS); msgs >= 1 {
-			break
-		}
-		<-time.After(100 * time.Millisecond)
-	}
-	require.GreaterOrEqual(t, msgs, int64(1),
-		"poison message should have been captured to EVENTS_AUDIT_DLQ after exhausting MaxDeliver")
+	// attempt captures the message to the DLQ. Capture increments the counter
+	// only after the DLQ publish is acknowledged, so once the counter moves the
+	// message is already in the stream. Waiting on the stream instead would
+	// race the increment.
+	require.Eventually(t, func() bool {
+		return testutil.ToFloat64(audit.DLQMessagesTotal) > before
+	}, 10*time.Second, 100*time.Millisecond,
+		"holomush_audit_dlq_messages_total should increment after the message exhausts MaxDeliver")
 
 	after := testutil.ToFloat64(audit.DLQMessagesTotal)
 	assert.InDelta(t, 1.0, after-before, 0.5,
 		"holomush_audit_dlq_messages_total should increment once for the captured message")
+	assert.Equal(t, int64(1), dlqStreamMsgs(t, bus.JS),
+		"poison message should have been captured to EVENTS_AUDIT_DLQ after exhausting MaxDeliver")
 
 	// The poison message must NOT have been persisted to events_audit
 	// (persist failed on every attempt) — it lives only in the DLQ now.
