@@ -296,10 +296,9 @@ func TestProjectionAckSkipsPluginOwnedSubjects(t *testing.T) {
 	assert.Equal(t, 1, hostCount,
 		"host-owned message must be persisted by host projection")
 
-	// AwaitDrained waits until NumPending and NumAckPending are both
-	// zero, so a successful return already implies the host acked the
-	// plugin-owned message — if it hadn't, NumAckPending would stay
-	// >0 until AckWait expired.
+	// AwaitDrained waits until the ack floor reaches the stream's last
+	// sequence, so a successful return already implies the host acked the
+	// plugin-owned message.
 }
 
 // publishTestMessageWithExtraHeaders publishes a message stamped with the

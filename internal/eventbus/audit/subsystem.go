@@ -480,8 +480,9 @@ func (s *Subsystem) Stop(ctx context.Context) error {
 	return pluginErr
 }
 
-// AwaitDrained is a test-only helper that blocks until the consumer has
-// no pending messages and no acks outstanding, or until timeout.
+// AwaitDrained is a test-only helper that blocks until the consumer's ack
+// floor reaches the stream's last sequence with no acks outstanding, or
+// until timeout.
 //
 // Uses time.After instead of time.Sleep because the forbidigo linter
 // bans time.Sleep across the entire eventbus package tree.
