@@ -68,8 +68,6 @@ const DESKTOP_MEDIA_QUERY = readDesktopMediaQuery();
  * (SectionRail.svelte, admin/+layout.svelte). Absorbing that in a RETRYING
  * assertion — `expect.poll`, below — rather than in a fixed wall-clock sleep is
  * what makes the proof both faster on a quick box and robust on a slow one.
- * Plan 06.1-08 adopts this shape for `admin-portal.spec.ts`'s `BAND_SETTLE_MS`,
- * which this spec deliberately does not copy.
  */
 function widthOf(page: Page, selector: string) {
   return page.locator(selector).first().evaluate((el) => el.getBoundingClientRect().width);

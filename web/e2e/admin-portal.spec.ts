@@ -55,11 +55,12 @@ async function tapRowOutsideNameCell(page: Page, name: string) {
   // tell a settled row from one caught mid-swap, which is why this is polled and
   // not merely retried.
   //
-  // The settle rule is two CONSECUTIVE identical reads. On a slow machine that
-  // costs time, not correctness — the assertions below run against the settled
-  // read, so a genuinely wrong overlay still fails. A row that never settles
-  // fails the poll with a message saying so, rather than failing later somewhere
-  // less legible.
+  // The settle rule is two CONSECUTIVE identical reads. That cannot see a
+  // re-render that has not started yet: `gotoAdminCharacters` rules that out by
+  // awaiting the search response, and the table draws no rows while a search is
+  // in flight. The assertions below run against the settled read, so a genuinely
+  // wrong overlay still fails. A row that never settles fails the poll with a
+  // message saying so, rather than failing later somewhere less legible.
   let previous = '';
   let hit!: { x: number; y: number; tag: string; cls: string };
 
